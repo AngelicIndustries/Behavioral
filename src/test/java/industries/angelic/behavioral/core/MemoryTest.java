@@ -1,0 +1,106 @@
+package industries.angelic.behavioral.core;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import org.junit.Test;
+
+import industries.angelic.behavioral.core.memory.Key;
+import industries.angelic.behavioral.core.memory.Memory;
+import industries.angelic.behavioral.core.memory.Persistence;
+import industries.angelic.behavioral.core.node.Nodes;
+import industries.angelic.behavioral.core.node.Status;
+import industries.angelic.behavioral.core.trace.Trace;
+
+public class MemoryTest {
+
+    private static final Key<Integer> HUNGER = Key.of("hunger", Integer.class, Persistence.PERSIST);
+    private static final Key<String> TARGET = Key.of("target", String.class, Persistence.REDERIVE);
+    private static final Key<Integer> LUNGE_STEP = Key.of("lungeStep", Integer.class, Persistence.TRANSIENT);
+
+    private final Memory memory = new Memory(Trace.NONE);
+
+    @Test
+    public void entriesAreTypedAndRememberWhenTheyWereWritten() {
+        memory.advance(10);
+        memory.set(HUNGER, 3);
+        memory.advance(25);
+
+        assertEquals(Integer.valueOf(3), memory.get(HUNGER));
+        assertEquals(10, memory.writtenAt(HUNGER));
+        assertEquals(15, memory.age(HUNGER));
+        assertEquals(Long.MAX_VALUE, memory.age(TARGET));
+        assertEquals(-1, memory.writtenAt(TARGET));
+        assertEquals("none", memory.get(TARGET, "none"));
+    }
+
+    @Test
+    public void settingNullRemovesTheEntry() {
+        memory.set(TARGET, "player");
+        memory.set(TARGET, null);
+
+        assertFalse(memory.has(TARGET));
+        assertNull(memory.get(TARGET));
+    }
+
+    @Test
+    public void keysWithTheSameNameAreSeparateSlots() {
+        Key<Integer> lungeStep = Key.of("step", Integer.class, Persistence.TRANSIENT);
+        Key<Integer> sonarStep = Key.of("step", Integer.class, Persistence.TRANSIENT);
+        memory.set(lungeStep, 1);
+        memory.set(sonarStep, 2);
+
+        assertEquals(Integer.valueOf(1), memory.get(lungeStep));
+        assertEquals(Integer.valueOf(2), memory.get(sonarStep));
+    }
+
+    @Test(expected = IllegalStateException.class)
+    public void persistedKeysNeedUniqueNames() {
+        memory.set(HUNGER, 1);
+        memory.set(Key.of("hunger", Integer.class, Persistence.PERSIST), 2);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    public void valuesMustMatchTheKeyType() {
+        memory.set((Key) HUNGER, "starving");
+    }
+
+    @Test
+    public void resetForgetsEverythingThatIsNotPersisted() {
+        Agent<TestBody> agent = new Agent<>(
+            new TestBody(),
+            Nodes.condition("idle", a -> a.host().threatened),
+            1L,
+            Trace.NONE);
+        assertEquals(Status.FAILURE, agent.tick());
+        agent.memory()
+            .set(HUNGER, 3);
+        agent.memory()
+            .set(TARGET, "player");
+        agent.memory()
+            .set(LUNGE_STEP, 2);
+
+        agent.reset("reload");
+
+        assertTrue(
+            agent.memory()
+                .has(HUNGER));
+        assertFalse(
+            agent.memory()
+                .has(TARGET));
+        assertFalse(
+            agent.memory()
+                .has(LUNGE_STEP));
+        Map<String, Object> persisted = new LinkedHashMap<>();
+        agent.memory()
+            .forEachPersisted((key, value) -> persisted.put(key.name(), value));
+        assertEquals(1, persisted.size());
+        assertEquals(3, persisted.get("hunger"));
+    }
+}

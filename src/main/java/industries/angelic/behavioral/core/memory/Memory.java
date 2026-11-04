@@ -1,0 +1,136 @@
+package industries.angelic.behavioral.core.memory;
+
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.BiConsumer;
+
+import industries.angelic.behavioral.core.trace.Trace;
+
+/** An agent's blackboard. Every entry remembers the tick it was written, so behaviours can reason about age. */
+public final class Memory {
+
+    private final Map<Key<?>, Entry> entries = new LinkedHashMap<>();
+    private final Trace trace;
+    private long now;
+
+    public Memory(Trace trace) {
+        this.trace = trace;
+    }
+
+    /** Called by the agent at the start of each tick. */
+    public void advance(long tick) {
+        now = tick;
+    }
+
+    public <T> T get(Key<T> key) {
+        Entry entry = entries.get(key);
+        return entry == null ? null
+            : key.type()
+                .cast(entry.value);
+    }
+
+    public <T> T get(Key<T> key, T fallback) {
+        T value = get(key);
+        return value == null ? fallback : value;
+    }
+
+    public boolean has(Key<?> key) {
+        return entries.containsKey(key);
+    }
+
+    /** Stores a value, or removes the entry when the value is null. */
+    public <T> void set(Key<T> key, T value) {
+        if (value == null) {
+            remove(key);
+            return;
+        }
+        if (!key.type()
+            .isInstance(value)) {
+            throw new IllegalArgumentException(
+                "Key " + key
+                    + " holds "
+                    + key.type()
+                        .getName()
+                    + ", not "
+                    + value.getClass()
+                        .getName());
+        }
+        Entry entry = entries.get(key);
+        if (entry == null) {
+            if (key.persistence() == Persistence.PERSIST) {
+                requireUniquePersistedName(key);
+            }
+            entries.put(key, new Entry(value, now));
+        } else {
+            entry.value = value;
+            entry.writtenAt = now;
+        }
+        trace.memoryWritten(key, value);
+    }
+
+    public void remove(Key<?> key) {
+        if (entries.remove(key) != null) {
+            trace.memoryWritten(key, null);
+        }
+    }
+
+    /** The tick the entry was last written, or -1 when there is no entry. */
+    public long writtenAt(Key<?> key) {
+        Entry entry = entries.get(key);
+        return entry == null ? -1 : entry.writtenAt;
+    }
+
+    /** Ticks since the entry was last written, or {@link Long#MAX_VALUE} when there is no entry. */
+    public long age(Key<?> key) {
+        Entry entry = entries.get(key);
+        return entry == null ? Long.MAX_VALUE : now - entry.writtenAt;
+    }
+
+    /** Drops every entry that isn't persisted, as after a reload. */
+    public void forgetUnpersisted() {
+        Iterator<Map.Entry<Key<?>, Entry>> it = entries.entrySet()
+            .iterator();
+        while (it.hasNext()) {
+            Key<?> key = it.next()
+                .getKey();
+            if (key.persistence() != Persistence.PERSIST) {
+                it.remove();
+                trace.memoryWritten(key, null);
+            }
+        }
+    }
+
+    public void forEachPersisted(BiConsumer<Key<?>, Object> action) {
+        for (Map.Entry<Key<?>, Entry> e : entries.entrySet()) {
+            if (e.getKey()
+                .persistence() == Persistence.PERSIST) {
+                action.accept(e.getKey(), e.getValue().value);
+            }
+        }
+    }
+
+    public int size() {
+        return entries.size();
+    }
+
+    private void requireUniquePersistedName(Key<?> key) {
+        for (Key<?> other : entries.keySet()) {
+            if (other.persistence() == Persistence.PERSIST && other.name()
+                .equals(key.name())) {
+                throw new IllegalStateException("Two persisted keys are both named " + key.name());
+            }
+        }
+    }
+
+    private static final class Entry {
+
+        Object value;
+        long writtenAt;
+
+        Entry(Object value, long writtenAt) {
+            this.value = value;
+            this.writtenAt = writtenAt;
+        }
+    }
+}
