@@ -72,6 +72,38 @@ public class MemoryTest {
     }
 
     @Test
+    public void sensorsUpdateMemoryBeforeTheTreeDecides() {
+        Agent<TestBody> agent = new Agent<>(
+            new TestBody(),
+            Nodes.condition(
+                "hasTarget",
+                a -> a.memory()
+                    .has(TARGET)),
+            1L,
+            Trace.NONE);
+        agent.addSensor(
+            a -> a.memory()
+                .set(TARGET, "player"));
+
+        assertEquals(Status.SUCCESS, agent.tick());
+        assertEquals(
+            1,
+            agent.memory()
+                .writtenAt(TARGET));
+    }
+
+    @Test(expected = IllegalStateException.class)
+    public void sensorsCannotMoveTheBody() {
+        Agent<TestBody> agent = new Agent<>(new TestBody(), Nodes.condition("idle", a -> true), 1L, Trace.NONE);
+        agent.actuation()
+            .bind(TestBody.YAW, value -> {});
+        agent.addSensor(
+            a -> a.actuation()
+                .submit(TestBody.YAW, "sensor", 0, 90f));
+        agent.tick();
+    }
+
+    @Test
     public void resetForgetsEverythingThatIsNotPersisted() {
         Agent<TestBody> agent = new Agent<>(
             new TestBody(),

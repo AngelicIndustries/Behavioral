@@ -5,6 +5,8 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Arrays;
+
 import org.junit.Test;
 
 import industries.angelic.behavioral.core.node.Node;
@@ -12,6 +14,7 @@ import industries.angelic.behavioral.core.node.Nodes;
 import industries.angelic.behavioral.core.trace.TraceEvent;
 import industries.angelic.behavioral.core.trace.TraceRecord;
 import industries.angelic.behavioral.core.trace.TraceRecorder;
+import industries.angelic.behavioral.core.trace.TraceSummary;
 
 public class TraceTest {
 
@@ -57,6 +60,19 @@ public class TraceTest {
             "root/flee/run = 180.0 @2",
             last.find(TraceEvent.Kind.CHANNEL_COMMITTED, "yaw")
                 .detail());
+    }
+
+    @Test
+    public void summaryShowsTheActiveLeavesAndCommits() {
+        TraceRecorder trace = new TraceRecorder(8);
+        Agent<TestBody> agent = fleeOrGraze(trace);
+        agent.tick();
+        body.threatened = true;
+        agent.tick();
+
+        assertEquals(
+            Arrays.asList("tick 2", "running root/flee/run", "halted root/graze", "yaw: root/flee/run = 180.0 @2"),
+            TraceSummary.lines(trace.last()));
     }
 
     @Test

@@ -1,5 +1,7 @@
 package industries.angelic.behavioral.core;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.Random;
 
@@ -12,8 +14,8 @@ import industries.angelic.behavioral.core.trace.Trace;
 
 /**
  * One entity's behaviour: its task tree, memory and channels. The host is whatever the tree acts on, normally the
- * entity itself. Each {@link #tick} runs in a fixed order: the tree decides and submits requests, then every bound
- * channel commits exactly once.
+ * entity itself. Each {@link #tick} runs in a fixed order: sensors update memory, the tree decides and submits
+ * requests, then every bound channel commits exactly once.
  */
 public final class Agent<H> {
 
@@ -23,6 +25,7 @@ public final class Agent<H> {
     private final Actuation actuation;
     private final Random random;
     private final Task<H> root;
+    private final List<Sensor<H>> sensors = new ArrayList<>();
     private long tick;
     private boolean ticking;
 
@@ -61,8 +64,36 @@ public final class Agent<H> {
         return tick;
     }
 
+    /** Sensors run in the order they were added. */
+    public void addSensor(Sensor<H> sensor) {
+        sensors.add(Objects.requireNonNull(sensor, "sensor"));
+    }
+
     public boolean isRunning() {
         return root.isRunning();
+    }
+
+    /** The paths of the running tasks that have no running children, i.e. what the agent is doing right now. */
+    public List<String> runningLeaves() {
+        List<String> leaves = new ArrayList<>();
+        collectRunningLeaves(root, leaves);
+        return leaves;
+    }
+
+    private static <H> void collectRunningLeaves(Task<H> task, List<String> leaves) {
+        if (!task.isRunning()) {
+            return;
+        }
+        boolean runningChild = false;
+        for (Task<H> child : task.children()) {
+            if (child.isRunning()) {
+                runningChild = true;
+                collectRunningLeaves(child, leaves);
+            }
+        }
+        if (!runningChild) {
+            leaves.add(task.path());
+        }
     }
 
     public Status tick() {
@@ -74,6 +105,9 @@ public final class Agent<H> {
             tick++;
             trace.beginTick(tick);
             memory.advance(tick);
+            for (Sensor<H> sensor : sensors) {
+                sensor.sense(this);
+            }
             actuation.open();
             Status status = root.tick(this);
             if (status == Status.FAILURE) {

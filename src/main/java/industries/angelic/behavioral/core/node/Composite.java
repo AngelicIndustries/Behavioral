@@ -44,6 +44,11 @@ abstract class Composite<H> extends Node<H> {
             this.children = children;
         }
 
+        @Override
+        public List<Task<H>> children() {
+            return Collections.unmodifiableList(children);
+        }
+
         final void haltAfter(int index, Agent<H> agent) {
             for (int i = index + 1; i < children.size(); i++) {
                 children.get(i)

@@ -4,11 +4,19 @@ import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
+import cpw.mods.fml.common.registry.EntityRegistry;
+import industries.angelic.behavioral.command.CommandBehavioral;
+import industries.angelic.behavioral.network.Network;
+import industries.angelic.behavioral.testmob.EntityTestCow;
 
 public class CommonProxy {
 
     public void preInit(FMLPreInitializationEvent event) {
         Config.loadConfig(Behavioral.confFile);
+        Network.init();
+        if (Behavioral.testEntitiesEnabled()) {
+            EntityRegistry.registerModEntity(EntityTestCow.class, "TestCow", 0, Behavioral.instance, 80, 3, true);
+        }
         Behavioral.LOG.info("Behavioral " + Tags.VERSION);
     }
 
@@ -16,5 +24,7 @@ public class CommonProxy {
 
     public void postInit(FMLPostInitializationEvent event) {}
 
-    public void serverStarting(FMLServerStartingEvent event) {}
+    public void serverStarting(FMLServerStartingEvent event) {
+        event.registerServerCommand(new CommandBehavioral());
+    }
 }

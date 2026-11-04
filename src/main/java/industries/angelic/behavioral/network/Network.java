@@ -1,0 +1,17 @@
+package industries.angelic.behavioral.network;
+
+import cpw.mods.fml.common.network.NetworkRegistry;
+import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
+import cpw.mods.fml.relauncher.Side;
+import industries.angelic.behavioral.Behavioral;
+
+public final class Network {
+
+    public static final SimpleNetworkWrapper CHANNEL = NetworkRegistry.INSTANCE.newSimpleChannel(Behavioral.MODID);
+
+    private Network() {}
+
+    public static void init() {
+        CHANNEL.registerMessage(TraceLinesMessage.Handler.class, TraceLinesMessage.class, 0, Side.CLIENT);
+    }
+}

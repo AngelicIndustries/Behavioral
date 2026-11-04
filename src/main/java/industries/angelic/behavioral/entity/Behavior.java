@@ -1,0 +1,99 @@
+package industries.angelic.behavioral.entity;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+import net.minecraft.entity.EntityLiving;
+
+import industries.angelic.behavioral.core.Sensor;
+import industries.angelic.behavioral.core.memory.Key;
+import industries.angelic.behavioral.core.memory.Persistence;
+import industries.angelic.behavioral.core.motion.WalkProfile;
+import industries.angelic.behavioral.core.node.Node;
+
+/** Everything one entity type's behaviour needs. Immutable and shared by all entities of the type. */
+public final class Behavior<E extends EntityLiving> {
+
+    private final Node<E> root;
+    private final WalkProfile walk;
+    private final List<Sensor<E>> sensors;
+    private final List<Key<?>> persisted;
+
+    private Behavior(Builder<E> builder) {
+        this.root = builder.root;
+        this.walk = builder.walk;
+        this.sensors = Collections.unmodifiableList(new ArrayList<>(builder.sensors));
+        this.persisted = Collections.unmodifiableList(new ArrayList<>(builder.persisted));
+    }
+
+    public static <E extends EntityLiving> Builder<E> builder(Node<E> root) {
+        return new Builder<>(root);
+    }
+
+    public Node<E> root() {
+        return root;
+    }
+
+    public WalkProfile walk() {
+        return walk;
+    }
+
+    public List<Sensor<E>> sensors() {
+        return sensors;
+    }
+
+    /** The persisted keys, needed to read saved memory back with the right types. */
+    public List<Key<?>> persisted() {
+        return persisted;
+    }
+
+    public static final class Builder<E extends EntityLiving> {
+
+        private final Node<E> root;
+        private WalkProfile walk = WalkProfile.DEFAULT;
+        private final List<Sensor<E>> sensors = new ArrayList<>();
+        private final List<Key<?>> persisted = new ArrayList<>();
+        private final Set<String> persistedNames = new HashSet<>();
+
+        private Builder(Node<E> root) {
+            this.root = Objects.requireNonNull(root, "root");
+        }
+
+        public Builder<E> walk(WalkProfile walk) {
+            this.walk = Objects.requireNonNull(walk, "walk");
+            return this;
+        }
+
+        public Builder<E> sensor(Sensor<E> sensor) {
+            sensors.add(Objects.requireNonNull(sensor, "sensor"));
+            return this;
+        }
+
+        public Builder<E> persist(Key<?> key) {
+            if (key.persistence() != Persistence.PERSIST) {
+                throw new IllegalArgumentException("Key " + key + " isn't persistent");
+            }
+            if (!MemoryCodec.supports(key.type())) {
+                throw new IllegalArgumentException(
+                    "Key " + key
+                        + " holds "
+                        + key.type()
+                            .getName()
+                        + ", which can't be saved yet");
+            }
+            if (!persistedNames.add(key.name())) {
+                throw new IllegalArgumentException("Two persisted keys are both named " + key.name());
+            }
+            persisted.add(key);
+            return this;
+        }
+
+        public Behavior<E> build() {
+            return new Behavior<>(this);
+        }
+    }
+}

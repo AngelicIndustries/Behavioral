@@ -16,6 +16,7 @@ public class Config {
 
     // debug
     public static boolean debugMode = false;
+    public static boolean enableTestEntities = false;
 
     public static void loadConfig(File configFile) {
         if (config == null) {
@@ -26,6 +27,11 @@ public class Config {
             .setComment("General settings.");
 
         debugMode = config.getBoolean("debugMode", Categories.debug, debugMode, "Log extra debug information.");
+        enableTestEntities = config.getBoolean(
+            "enableTestEntities",
+            Categories.debug,
+            enableTestEntities,
+            "Register the test mobs outside the dev environment. Must match on client and server. Requires a restart.");
 
         if (config.hasChanged()) {
             config.save();

@@ -1,5 +1,8 @@
 package industries.angelic.behavioral.core.node;
 
+import java.util.Collections;
+import java.util.List;
+
 import industries.angelic.behavioral.core.Agent;
 import industries.angelic.behavioral.core.channel.Channel;
 
@@ -34,6 +37,11 @@ public abstract class Task<H> {
 
     public final boolean isRunning() {
         return running;
+    }
+
+    /** Child tasks in priority order; empty for leaves. */
+    public List<Task<H>> children() {
+        return Collections.emptyList();
     }
 
     public final Status tick(Agent<H> agent) {

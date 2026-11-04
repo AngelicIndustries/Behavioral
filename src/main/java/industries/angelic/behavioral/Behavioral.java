@@ -2,6 +2,8 @@ package industries.angelic.behavioral;
 
 import java.io.File;
 
+import net.minecraft.launchwrapper.Launch;
+
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -25,6 +27,9 @@ public class Behavioral {
     public static final String MODID = "behavioral";
     public static final String MODGROUP = "industries.angelic";
     public static final Logger LOG = LogManager.getLogger(MODID);
+
+    @Mod.Instance(MODID)
+    public static Behavioral instance;
 
     public static File confFile;
 
@@ -60,6 +65,16 @@ public class Behavioral {
 
     public static boolean isDebugMode() {
         return DEBUG_MODE || Config.debugMode;
+    }
+
+    /** True when running from the development workspace. */
+    public static boolean isDevEnvironment() {
+        return Boolean.TRUE.equals(Launch.blackboard.get("fml.deobfuscatedEnvironment"));
+    }
+
+    /** The test mobs are registered in dev, or when enabled in the config. Client and server must agree. */
+    public static boolean testEntitiesEnabled() {
+        return isDevEnvironment() || Config.enableTestEntities;
     }
 
     public static void debug(String message) {

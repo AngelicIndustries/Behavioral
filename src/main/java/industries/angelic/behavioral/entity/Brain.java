@@ -1,0 +1,274 @@
+package industries.angelic.behavioral.entity;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.nbt.NBTTagCompound;
+
+import industries.angelic.behavioral.Behavioral;
+import industries.angelic.behavioral.core.Agent;
+import industries.angelic.behavioral.core.Sensor;
+import industries.angelic.behavioral.core.memory.Key;
+import industries.angelic.behavioral.core.motion.Angles;
+import industries.angelic.behavioral.core.trace.SwitchableTrace;
+import industries.angelic.behavioral.core.trace.TraceRecord;
+import industries.angelic.behavioral.core.trace.TraceRecorder;
+import industries.angelic.behavioral.core.trace.TraceSummary;
+import industries.angelic.behavioral.network.Network;
+import industries.angelic.behavioral.network.TraceLinesMessage;
+
+/**
+ * Runs a {@link Behavior} on one server-side entity. It binds the walker channels, checks that nothing else writes
+ * the body between ticks, saves persisted memory, and streams its trace to a watching player. It only needs an
+ * {@link EntityLiving}, not a particular base class.
+ */
+public final class Brain<E extends EntityLiving> {
+
+    private static final String NBT_KEY = "BehavioralMemory";
+    private static final int RECORD_CAPACITY = 200;
+    private static final int LOGGED_FOREIGN_WRITES = 5;
+    private static final Map<UUID, Brain<?>> WATCHED_BY = new HashMap<>();
+
+    private final E entity;
+    private final Behavior<E> behavior;
+    private final SwitchableTrace trace = new SwitchableTrace();
+    private final Agent<E> agent;
+    private final WalkMotor motor;
+
+    private TraceRecorder recorder;
+    private EntityPlayerMP watcher;
+    private boolean failed;
+    private int foreignWrites;
+
+    private boolean hasCommitted;
+    private float committedYaw;
+    private float committedHeadYaw;
+    private float committedPitch;
+
+    public Brain(E entity, Behavior<E> behavior) {
+        this.entity = entity;
+        this.behavior = behavior;
+        this.agent = new Agent<>(
+            entity,
+            behavior.root(),
+            entity.getRNG()
+                .nextLong(),
+            trace);
+        this.motor = new WalkMotor(entity, behavior.walk());
+        agent.actuation()
+            .bind(Walker.MOVE, motor);
+        agent.actuation()
+            .bind(Walker.LOOK, new LookController(entity, behavior.walk()));
+        agent.addSensor(ownershipCheck());
+        for (Sensor<E> sensor : behavior.sensors()) {
+            agent.addSensor(sensor);
+        }
+    }
+
+    public E entity() {
+        return entity;
+    }
+
+    public Agent<E> agent() {
+        return agent;
+    }
+
+    /** True once the behaviour threw; the brain stays off until the entity reloads. */
+    public boolean hasFailed() {
+        return failed;
+    }
+
+    /** How often a body field changed outside its channel. Should stay zero. */
+    public int foreignWrites() {
+        return foreignWrites;
+    }
+
+    public void tick() {
+        if (failed) {
+            return;
+        }
+        try {
+            agent.tick();
+        } catch (RuntimeException e) {
+            fail(e);
+            return;
+        }
+        hasCommitted = true;
+        committedYaw = entity.rotationYaw;
+        committedHeadYaw = entity.rotationYawHead;
+        committedPitch = entity.rotationPitch;
+        publish();
+    }
+
+    /** Clears the walking inputs without running the behaviour, e.g. while NoAI is set. */
+    public void rest() {
+        motor.rest();
+        hasCommitted = false;
+    }
+
+    public void halt(String reason) {
+        if (!failed) {
+            agent.halt(reason);
+        }
+        hasCommitted = false;
+    }
+
+    public void writeToNBT(NBTTagCompound entityTag) {
+        NBTTagCompound memoryTag = new NBTTagCompound();
+        agent.memory()
+            .forEachPersisted((key, value) -> {
+                try {
+                    MemoryCodec.write(memoryTag, key.name(), value);
+                } catch (IllegalArgumentException e) {
+                    Behavioral.LOG.error("Couldn't save memory {} of {}", key, entity, e);
+                }
+            });
+        entityTag.setTag(NBT_KEY, memoryTag);
+    }
+
+    public void readFromNBT(NBTTagCompound entityTag) {
+        agent.reset("loaded from NBT");
+        hasCommitted = false;
+        if (!entityTag.hasKey(NBT_KEY)) {
+            return;
+        }
+        NBTTagCompound memoryTag = entityTag.getCompoundTag(NBT_KEY);
+        for (Key<?> key : behavior.persisted()) {
+            if (memoryTag.hasKey(key.name())) {
+                MemoryCodec.read(memoryTag, key, agent.memory());
+            }
+        }
+    }
+
+    /** Streams this brain's trace to {@code player}, replacing whatever they watched before. */
+    public void watch(EntityPlayerMP player) {
+        Brain<?> previous = WATCHED_BY.put(player.getUniqueID(), this);
+        if (previous != null && previous != this) {
+            previous.stopWatching();
+        }
+        watcher = player;
+        startRecording();
+    }
+
+    public static void unwatch(EntityPlayerMP player) {
+        Brain<?> brain = WATCHED_BY.remove(player.getUniqueID());
+        if (brain != null) {
+            brain.stopWatching();
+        }
+        Network.CHANNEL.sendTo(new TraceLinesMessage(-1, Collections.emptyList()), player);
+    }
+
+    public static Brain<?> watchedBy(EntityPlayerMP player) {
+        return WATCHED_BY.get(player.getUniqueID());
+    }
+
+    /** Starts keeping recent trace records, for watching or {@link #records()}. */
+    public void startRecording() {
+        if (recorder == null) {
+            recorder = new TraceRecorder(RECORD_CAPACITY);
+            trace.setTarget(recorder);
+        }
+    }
+
+    /** Oldest first; empty unless recording. */
+    public List<TraceRecord> records() {
+        return recorder == null ? Collections.emptyList() : recorder.records();
+    }
+
+    /** One-line state for reports. */
+    public String describe() {
+        List<String> running = agent.runningLeaves();
+        return String.format(
+            Locale.ROOT,
+            "#%d %s (%.1f, %.1f, %.1f) tick %d%s%s, foreign writes %d",
+            entity.getEntityId(),
+            entity.getClass()
+                .getSimpleName(),
+            entity.posX,
+            entity.posY,
+            entity.posZ,
+            agent.currentTick(),
+            failed ? ", FAILED" : "",
+            running.isEmpty() ? "" : ", running " + String.join(", ", running),
+            foreignWrites);
+    }
+
+    /** The persisted memory entries, e.g. {@code grazes=3}. */
+    public String persistedMemory() {
+        List<String> entries = new ArrayList<>();
+        agent.memory()
+            .forEachPersisted((key, value) -> entries.add(key.name() + "=" + value));
+        return entries.isEmpty() ? "none" : String.join(", ", entries);
+    }
+
+    private void stopWatching() {
+        watcher = null;
+    }
+
+    private Sensor<E> ownershipCheck() {
+        return a -> {
+            if (!hasCommitted || entity.ridingEntity != null) {
+                return;
+            }
+            check("rotationYaw", committedYaw, entity.rotationYaw);
+            check("rotationYawHead", committedHeadYaw, entity.rotationYawHead);
+            check("rotationPitch", committedPitch, entity.rotationPitch);
+        };
+    }
+
+    private void check(String field, float committed, float now) {
+        float delta = Angles.difference(committed, now);
+        if (Math.abs(delta) < 1e-3f) {
+            return;
+        }
+        foreignWrites++;
+        String detail = String.format(Locale.ROOT, "changed by %.2f degrees outside its channel", delta);
+        trace.foreignWrite(field, detail);
+        if (foreignWrites <= LOGGED_FOREIGN_WRITES) {
+            Behavioral.LOG.warn("{} of {} {}", field, entity, detail);
+        }
+    }
+
+    private void publish() {
+        if (watcher == null) {
+            return;
+        }
+        if (watcher.playerNetServerHandler == null || watcher.isDead || watcher.worldObj != entity.worldObj) {
+            WATCHED_BY.remove(watcher.getUniqueID(), this);
+            watcher = null;
+            return;
+        }
+        TraceRecord last = recorder.last();
+        if (last == null) {
+            return;
+        }
+        List<String> lines = new ArrayList<>();
+        lines.add(
+            entity.getCommandSenderName() + " #"
+                + entity.getEntityId()
+                + (foreignWrites > 0 ? ", foreign writes " + foreignWrites : ""));
+        lines.addAll(TraceSummary.lines(last));
+        Network.CHANNEL.sendTo(new TraceLinesMessage(entity.getEntityId(), lines), watcher);
+    }
+
+    private void fail(RuntimeException e) {
+        failed = true;
+        Behavioral.LOG.error("The behaviour of {} failed; its AI is off until it reloads", entity, e);
+        try {
+            agent.halt("failure");
+        } catch (RuntimeException haltFailure) {
+            e.addSuppressed(haltFailure);
+        }
+        motor.rest();
+        if (Behavioral.isDevEnvironment()) {
+            throw e;
+        }
+    }
+}

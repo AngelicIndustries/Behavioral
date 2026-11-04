@@ -103,6 +103,11 @@ public final class TraceRecorder implements Trace {
     }
 
     @Override
+    public void foreignWrite(String field, String detail) {
+        add(TraceEvent.Kind.FOREIGN_WRITE, field, detail);
+    }
+
+    @Override
     public void end() {
         if (current == null) {
             return;

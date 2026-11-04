@@ -32,5 +32,8 @@ public interface Trace {
     /** {@code value} is null when the entry was removed. */
     default void memoryWritten(Key<?> key, Object value) {}
 
+    /** A body field changed although its channel didn't write it, e.g. another mod setting the yaw. */
+    default void foreignWrite(String field, String detail) {}
+
     default void end() {}
 }

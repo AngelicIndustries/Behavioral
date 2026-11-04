@@ -1,0 +1,243 @@
+package industries.angelic.behavioral.command;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+
+import net.minecraft.command.CommandBase;
+import net.minecraft.command.CommandException;
+import net.minecraft.command.ICommandSender;
+import net.minecraft.command.WrongUsageException;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.util.MathHelper;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
+
+import industries.angelic.behavioral.Behavioral;
+import industries.angelic.behavioral.core.trace.TraceRecord;
+import industries.angelic.behavioral.entity.BehavioralHost;
+import industries.angelic.behavioral.entity.Brain;
+import industries.angelic.behavioral.testmob.EntityTestCow;
+
+/** Inspects behaviour-driven entities: list them, stream one's trace to the HUD, or dump its trace to a file. */
+public final class CommandBehavioral extends CommandBase {
+
+    private static final double WATCH_RANGE = 32;
+    private static final int MAX_REPORT_LINES = 20;
+
+    @Override
+    public String getCommandName() {
+        return "behavioral";
+    }
+
+    @Override
+    public String getCommandUsage(ICommandSender sender) {
+        return "/behavioral <report | watch [entityId] | unwatch | dump [entityId] | spawn [count]>";
+    }
+
+    @Override
+    public int getRequiredPermissionLevel() {
+        return 2;
+    }
+
+    @Override
+    public void processCommand(ICommandSender sender, String[] args) {
+        if (args.length == 0) {
+            throw new WrongUsageException(getCommandUsage(sender));
+        }
+        switch (args[0]) {
+            case "report":
+                report(sender);
+                break;
+            case "watch":
+                watch(sender, args);
+                break;
+            case "unwatch":
+                Brain.unwatch(getCommandSenderAsPlayer(sender));
+                send(sender, "Stopped watching.");
+                break;
+            case "dump":
+                dump(sender, args);
+                break;
+            case "spawn":
+                spawn(sender, args);
+                break;
+            default:
+                throw new WrongUsageException(getCommandUsage(sender));
+        }
+    }
+
+    @Override
+    @SuppressWarnings("rawtypes")
+    public List addTabCompletionOptions(ICommandSender sender, String[] args) {
+        return args.length == 1 ? getListOfStringsMatchingLastWord(args, "report", "watch", "unwatch", "dump", "spawn")
+            : null;
+    }
+
+    private void report(ICommandSender sender) {
+        List<Brain<?>> brains = allBrains();
+        if (brains.isEmpty()) {
+            send(sender, "No behaviour-driven entities are loaded.");
+            return;
+        }
+        for (int i = 0; i < brains.size() && i < MAX_REPORT_LINES; i++) {
+            send(
+                sender,
+                brains.get(i)
+                    .describe());
+        }
+        if (brains.size() > MAX_REPORT_LINES) {
+            send(sender, "... and " + (brains.size() - MAX_REPORT_LINES) + " more");
+        }
+    }
+
+    private void watch(ICommandSender sender, String[] args) {
+        EntityPlayerMP player = getCommandSenderAsPlayer(sender);
+        Brain<?> brain = args.length > 1 ? brainById(player.worldObj, parseInt(sender, args[1])) : nearest(player);
+        if (brain == null) {
+            throw new CommandException("No behaviour-driven entity found.");
+        }
+        brain.watch(player);
+        send(sender, "Watching " + brain.describe());
+    }
+
+    private void dump(ICommandSender sender, String[] args) {
+        Brain<?> brain;
+        if (args.length > 1) {
+            int id = parseInt(sender, args[1]);
+            brain = null;
+            for (WorldServer world : MinecraftServer.getServer().worldServers) {
+                brain = brainById(world, id);
+                if (brain != null) {
+                    break;
+                }
+            }
+        } else {
+            brain = Brain.watchedBy(getCommandSenderAsPlayer(sender));
+        }
+        if (brain == null) {
+            throw new CommandException("No behaviour-driven entity found. Watch one or pass its id.");
+        }
+        List<TraceRecord> records = brain.records();
+        if (records.isEmpty()) {
+            brain.startRecording();
+            send(sender, "Started recording " + brain.describe() + ". Dump again in a moment.");
+            return;
+        }
+        File dir = MinecraftServer.getServer()
+            .getFile("logs/behavioral");
+        File file = new File(
+            dir,
+            brain.entity()
+                .getClass()
+                .getSimpleName() + "-"
+                + brain.entity()
+                    .getEntityId()
+                + "-tick"
+                + brain.agent()
+                    .currentTick()
+                + ".txt");
+        StringBuilder text = new StringBuilder(brain.describe()).append("\npersisted memory: ")
+            .append(brain.persistedMemory())
+            .append('\n');
+        for (TraceRecord record : records) {
+            text.append('\n')
+                .append(record)
+                .append('\n');
+        }
+        try {
+            Files.createDirectories(dir.toPath());
+            Files.write(
+                file.toPath(),
+                text.toString()
+                    .getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new CommandException("Couldn't write " + file + ": " + e.getMessage());
+        }
+        send(sender, "Wrote " + records.size() + " records to " + file.getPath());
+    }
+
+    /** Spawns test cows around the sender, or around the overworld spawn from the console. */
+    private void spawn(ICommandSender sender, String[] args) {
+        if (!Behavioral.testEntitiesEnabled()) {
+            throw new CommandException("Test mobs are disabled; see enableTestEntities in the config.");
+        }
+        int count = args.length > 1 ? parseIntBounded(sender, args[1], 1, 32) : 1;
+        World world;
+        double x;
+        double z;
+        if (sender instanceof Entity) {
+            Entity entity = (Entity) sender;
+            world = entity.worldObj;
+            x = entity.posX;
+            z = entity.posZ;
+        } else {
+            world = MinecraftServer.getServer()
+                .worldServerForDimension(0);
+            ChunkCoordinates spawn = world.getSpawnPoint();
+            x = spawn.posX + 0.5;
+            z = spawn.posZ + 0.5;
+        }
+        for (int i = 0; i < count; i++) {
+            double angle = Math.PI * 2 * i / count;
+            double cx = x + Math.cos(angle) * 4;
+            double cz = z + Math.sin(angle) * 4;
+            int y = world.getTopSolidOrLiquidBlock(MathHelper.floor_double(cx), MathHelper.floor_double(cz));
+            EntityTestCow cow = new EntityTestCow(world);
+            cow.setLocationAndAngles(cx, y, cz, world.rand.nextFloat() * 360f, 0f);
+            world.spawnEntityInWorld(cow);
+            send(
+                sender,
+                "Spawned " + cow.behavioralBrain()
+                    .describe());
+        }
+    }
+
+    private static List<Brain<?>> allBrains() {
+        List<Brain<?>> brains = new ArrayList<>();
+        for (WorldServer world : MinecraftServer.getServer().worldServers) {
+            for (Object o : world.loadedEntityList) {
+                if (o instanceof BehavioralHost) {
+                    Brain<?> brain = ((BehavioralHost) o).behavioralBrain();
+                    if (brain != null) {
+                        brains.add(brain);
+                    }
+                }
+            }
+        }
+        return brains;
+    }
+
+    private static Brain<?> brainById(World world, int id) {
+        Entity entity = world.getEntityByID(id);
+        return entity instanceof BehavioralHost ? ((BehavioralHost) entity).behavioralBrain() : null;
+    }
+
+    private static Brain<?> nearest(EntityPlayerMP player) {
+        Brain<?> best = null;
+        double bestDistance = WATCH_RANGE * WATCH_RANGE;
+        for (Object o : player.worldObj.loadedEntityList) {
+            if (!(o instanceof BehavioralHost)) {
+                continue;
+            }
+            double distance = player.getDistanceSqToEntity((Entity) o);
+            Brain<?> brain = ((BehavioralHost) o).behavioralBrain();
+            if (brain != null && distance < bestDistance) {
+                best = brain;
+                bestDistance = distance;
+            }
+        }
+        return best;
+    }
+
+    private static void send(ICommandSender sender, String message) {
+        sender.addChatMessage(new ChatComponentText(message));
+    }
+}
