@@ -22,6 +22,11 @@ public final class SwitchableTrace implements Trace {
     }
 
     @Override
+    public boolean enabled() {
+        return target.enabled();
+    }
+
+    @Override
     public void beginTick(long tick) {
         target.beginTick(tick);
     }
@@ -59,6 +64,11 @@ public final class SwitchableTrace implements Trace {
     @Override
     public void memoryWritten(Key<?> key, Object value) {
         target.memoryWritten(key, value);
+    }
+
+    @Override
+    public void decision(String path, String detail) {
+        target.decision(path, detail);
     }
 
     @Override

@@ -9,7 +9,8 @@ public final class TraceEvent {
         REQUEST_DISCARDED,
         CHANNEL_COMMITTED,
         MEMORY_WRITTEN,
-        FOREIGN_WRITE
+        FOREIGN_WRITE,
+        DECISION
     }
 
     private final Kind kind;

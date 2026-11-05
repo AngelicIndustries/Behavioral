@@ -1,0 +1,220 @@
+package industries.angelic.behavioral.core.decide;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Predicate;
+
+import industries.angelic.behavioral.core.Agent;
+import industries.angelic.behavioral.core.node.Node;
+
+/**
+ * One option for an {@link ActivitySelector}: what the agent could be doing, how much it wants to, and how firmly
+ * it sticks with it once started. Immutable; build with {@link #named}.
+ */
+public final class Activity<H> {
+
+    private final String name;
+    private final int rank;
+    private final Consideration<H> score;
+    private final Node<H> body;
+    private final float inertia;
+    private final int minTicks;
+    private final List<Interrupt<H>> interrupts;
+    private final int interestAfter;
+    private final int interestFadesOver;
+    private final int retryAfter;
+    private final int cooldown;
+    private final boolean resumable;
+
+    private Activity(Builder<H> builder, Node<H> body) {
+        this.name = builder.name;
+        this.rank = builder.rank;
+        this.score = builder.score;
+        this.body = body;
+        this.inertia = builder.inertia;
+        this.minTicks = builder.minTicks;
+        this.interrupts = Collections.unmodifiableList(new ArrayList<>(builder.interrupts));
+        this.interestAfter = builder.interestAfter;
+        this.interestFadesOver = builder.interestFadesOver;
+        this.retryAfter = builder.retryAfter;
+        this.cooldown = builder.cooldown;
+        this.resumable = builder.resumable;
+    }
+
+    public static <H> Builder<H> named(String name) {
+        return new Builder<>(name);
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public int rank() {
+        return rank;
+    }
+
+    public Consideration<H> score() {
+        return score;
+    }
+
+    public Node<H> body() {
+        return body;
+    }
+
+    public float inertia() {
+        return inertia;
+    }
+
+    public int minTicks() {
+        return minTicks;
+    }
+
+    public List<Interrupt<H>> interrupts() {
+        return interrupts;
+    }
+
+    /** The score multiplier after running for {@code ticks}: 1 at first, fading to 0 if interest is limited. */
+    public float interest(long ticks) {
+        if (interestFadesOver <= 0 || ticks <= interestAfter) {
+            return 1f;
+        }
+        return Math.max(0f, 1f - (float) (ticks - interestAfter) / interestFadesOver);
+    }
+
+    public int retryAfter() {
+        return retryAfter;
+    }
+
+    public int cooldown() {
+        return cooldown;
+    }
+
+    public boolean isResumable() {
+        return resumable;
+    }
+
+    @Override
+    public String toString() {
+        return name;
+    }
+
+    /** A condition that forces a re-decision while this activity runs, even before its minimum time is up. */
+    public static final class Interrupt<H> {
+
+        private final String name;
+        private final Predicate<Agent<H>> condition;
+
+        Interrupt(String name, Predicate<Agent<H>> condition) {
+            this.name = Objects.requireNonNull(name, "name");
+            this.condition = Objects.requireNonNull(condition, "condition");
+        }
+
+        public String name() {
+            return name;
+        }
+
+        public boolean fired(Agent<H> agent) {
+            return condition.test(agent);
+        }
+    }
+
+    public static final class Builder<H> {
+
+        private final String name;
+        private int rank;
+        private Consideration<H> score = Consideration.constant(0.5f);
+        private float inertia = 0.1f;
+        private int minTicks = 20;
+        private final List<Interrupt<H>> interrupts = new ArrayList<>();
+        private int interestAfter;
+        private int interestFadesOver;
+        private int retryAfter = 40;
+        private int cooldown;
+        private boolean resumable = true;
+
+        private Builder(String name) {
+            if (name == null || name.isEmpty() || name.indexOf('/') >= 0) {
+                throw new IllegalArgumentException("Activity names must be non-empty and free of '/': " + name);
+            }
+            this.name = name;
+        }
+
+        /** Hard priority: a candidate of a higher rank always pre-empts a lower one at once. Default 0. */
+        public Builder<H> rank(int rank) {
+            this.rank = rank;
+            return this;
+        }
+
+        /** How much the agent wants this, from 0 to 1. Zero means it isn't an option right now. */
+        public Builder<H> score(Consideration<H> score) {
+            this.score = Objects.requireNonNull(score, "score");
+            return this;
+        }
+
+        /** The bonus a same-rank challenger must beat while this runs. Default 0.1. */
+        public Builder<H> inertia(float inertia) {
+            if (inertia < 0f) {
+                throw new IllegalArgumentException("Inertia can't be negative");
+            }
+            this.inertia = inertia;
+            return this;
+        }
+
+        /** Ticks before a same-rank challenger is considered at all, unless an interrupt fires. Default 20. */
+        public Builder<H> minTicks(int ticks) {
+            if (ticks < 0) {
+                throw new IllegalArgumentException("minTicks can't be negative");
+            }
+            this.minTicks = ticks;
+            return this;
+        }
+
+        public Builder<H> interruptWhen(String name, Predicate<Agent<H>> condition) {
+            interrupts.add(new Interrupt<>(name, condition));
+            return this;
+        }
+
+        /**
+         * Interest stays full for {@code afterTicks}, then fades to nothing over {@code fadeTicks}. An activity that
+         * runs out of interest is dropped and waits {@link #retryAfter} ticks before it can be chosen again.
+         */
+        public Builder<H> losesInterest(int afterTicks, int fadeTicks) {
+            if (afterTicks < 0 || fadeTicks <= 0) {
+                throw new IllegalArgumentException("Need afterTicks >= 0 and fadeTicks > 0");
+            }
+            this.interestAfter = afterTicks;
+            this.interestFadesOver = fadeTicks;
+            return this;
+        }
+
+        /** Ticks to wait after failing or losing interest before it can be chosen again. Default 40. */
+        public Builder<H> retryAfter(int ticks) {
+            if (ticks < 0) {
+                throw new IllegalArgumentException("retryAfter can't be negative");
+            }
+            this.retryAfter = ticks;
+            return this;
+        }
+
+        /** Ticks to wait after finishing successfully before it can be chosen again. Default 0. */
+        public Builder<H> cooldown(int ticks) {
+            if (ticks < 0) {
+                throw new IllegalArgumentException("cooldown can't be negative");
+            }
+            this.cooldown = ticks;
+            return this;
+        }
+
+        /** Whether to come back to this after a higher rank interrupted it. Default true. */
+        public Builder<H> resumable(boolean resumable) {
+            this.resumable = resumable;
+            return this;
+        }
+
+        public Activity<H> run(Node<H> body) {
+            return new Activity<>(this, Objects.requireNonNull(body, "body"));
+        }
+    }
+}

@@ -1,6 +1,7 @@
 package industries.angelic.behavioral.core.node;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
@@ -66,6 +67,155 @@ public final class Nodes {
                 return factory.apply(path);
             }
         };
+    }
+
+    /** SUCCESS when the child fails and FAILURE when it succeeds. A failed child's requests are discarded. */
+    public static <H> Node<H> invert(String name, Node<H> child) {
+        return new Decorator<H>(name, child) {
+
+            @Override
+            protected Task<H> createTask(String path) {
+                return new DecoratorTask<H>(path, child.instantiate(path)) {
+
+                    @Override
+                    protected Status onTick(Agent<H> agent) {
+                        int mark = agent.actuation()
+                            .mark();
+                        Status status = this.child.tick(agent);
+                        if (status == Status.FAILURE) {
+                            agent.actuation()
+                                .rollback(mark, this.child.path() + " failed");
+                            return Status.SUCCESS;
+                        }
+                        return status == Status.SUCCESS ? Status.FAILURE : Status.RUNNING;
+                    }
+                };
+            }
+        };
+    }
+
+    /** After the child finishes, either way, fails without ticking it for {@code ticks} ticks. */
+    public static <H> Node<H> cooldown(String name, int ticks, Node<H> child) {
+        requirePositive(ticks, "ticks");
+        return new Decorator<H>(name, child) {
+
+            @Override
+            protected Task<H> createTask(String path) {
+                return new DecoratorTask<H>(path, child.instantiate(path)) {
+
+                    private long readyAt;
+
+                    @Override
+                    protected Status onTick(Agent<H> agent) {
+                        long now = agent.currentTick();
+                        if (now < readyAt) {
+                            return Status.FAILURE;
+                        }
+                        Status status = this.child.tick(agent);
+                        if (status != Status.RUNNING) {
+                            readyAt = now + ticks;
+                        }
+                        return status;
+                    }
+                };
+            }
+        };
+    }
+
+    /** Halts the child and fails once it has run for {@code ticks} ticks. */
+    public static <H> Node<H> timeout(String name, int ticks, Node<H> child) {
+        requirePositive(ticks, "ticks");
+        return new Decorator<H>(name, child) {
+
+            @Override
+            protected Task<H> createTask(String path) {
+                return new DecoratorTask<H>(path, child.instantiate(path)) {
+
+                    private long startedAt;
+
+                    @Override
+                    protected void onStart(Agent<H> agent) {
+                        startedAt = agent.currentTick();
+                    }
+
+                    @Override
+                    protected Status onTick(Agent<H> agent) {
+                        if (agent.currentTick() - startedAt >= ticks) {
+                            this.child.halt(agent);
+                            return Status.FAILURE;
+                        }
+                        return this.child.tick(agent);
+                    }
+                };
+            }
+        };
+    }
+
+    /** Restarts a failed child until it has failed {@code attempts} times in one run. */
+    public static <H> Node<H> retry(String name, int attempts, Node<H> child) {
+        requirePositive(attempts, "attempts");
+        return new Decorator<H>(name, child) {
+
+            @Override
+            protected Task<H> createTask(String path) {
+                return new DecoratorTask<H>(path, child.instantiate(path)) {
+
+                    private int failures;
+
+                    @Override
+                    protected void onStart(Agent<H> agent) {
+                        failures = 0;
+                    }
+
+                    @Override
+                    protected Status onTick(Agent<H> agent) {
+                        int mark = agent.actuation()
+                            .mark();
+                        Status status = this.child.tick(agent);
+                        if (status == Status.FAILURE && ++failures < attempts) {
+                            agent.actuation()
+                                .rollback(mark, this.child.path() + " failed, retrying");
+                            return Status.RUNNING;
+                        }
+                        return status;
+                    }
+                };
+            }
+        };
+    }
+
+    private static void requirePositive(int value, String what) {
+        if (value <= 0) {
+            throw new IllegalArgumentException(what + " must be positive");
+        }
+    }
+
+    private abstract static class Decorator<H> extends Node<H> {
+
+        Decorator(String name, Node<H> child) {
+            super(name);
+            Objects.requireNonNull(child, "child");
+        }
+    }
+
+    private abstract static class DecoratorTask<H> extends Task<H> {
+
+        final Task<H> child;
+
+        DecoratorTask(String path, Task<H> child) {
+            super(path);
+            this.child = child;
+        }
+
+        @Override
+        public List<Task<H>> children() {
+            return Collections.singletonList(child);
+        }
+
+        @Override
+        protected void onHalt(Agent<H> agent) {
+            child.halt(agent);
+        }
     }
 
     private static final class Sequence<H> extends Composite<H> {

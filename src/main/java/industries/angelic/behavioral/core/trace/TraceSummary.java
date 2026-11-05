@@ -6,6 +6,9 @@ import java.util.List;
 /** Condenses a record into a few lines for the debug overlay and reports. */
 public final class TraceSummary {
 
+    /** Long values, such as a remembered entity's description, are cut to keep the overlay readable. */
+    public static final int MAX_LINE_LENGTH = 120;
+
     private TraceSummary() {}
 
     public static List<String> lines(TraceRecord record) {
@@ -36,6 +39,9 @@ public final class TraceSummary {
 
         for (TraceEvent event : record.events()) {
             switch (event.kind()) {
+                case DECISION:
+                    lines.add(event.subject() + ": " + event.detail());
+                    break;
                 case CHANNEL_COMMITTED:
                     lines.add(event.subject() + ": " + event.detail());
                     break;
@@ -50,6 +56,12 @@ public final class TraceSummary {
                     break;
                 default:
                     break;
+            }
+        }
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            if (line.length() > MAX_LINE_LENGTH) {
+                lines.set(i, line.substring(0, MAX_LINE_LENGTH - 3) + "...");
             }
         }
         return lines;

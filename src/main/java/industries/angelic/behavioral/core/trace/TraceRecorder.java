@@ -36,6 +36,11 @@ public final class TraceRecorder implements Trace {
     }
 
     @Override
+    public boolean enabled() {
+        return true;
+    }
+
+    @Override
     public void beginTick(long tick) {
         end();
         lastTick = tick;
@@ -100,6 +105,11 @@ public final class TraceRecorder implements Trace {
     @Override
     public void memoryWritten(Key<?> key, Object value) {
         add(TraceEvent.Kind.MEMORY_WRITTEN, key.name(), value == null ? "removed" : String.valueOf(value));
+    }
+
+    @Override
+    public void decision(String path, String detail) {
+        add(TraceEvent.Kind.DECISION, path, detail);
     }
 
     @Override

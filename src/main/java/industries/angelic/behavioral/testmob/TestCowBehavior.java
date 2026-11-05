@@ -5,6 +5,11 @@ import java.util.Random;
 import net.minecraft.entity.player.EntityPlayer;
 
 import industries.angelic.behavioral.core.Agent;
+import industries.angelic.behavioral.core.decide.Activity;
+import industries.angelic.behavioral.core.decide.ActivitySelector;
+import industries.angelic.behavioral.core.decide.Consideration;
+import industries.angelic.behavioral.core.decide.Curve;
+import industries.angelic.behavioral.core.decide.Hysteresis;
 import industries.angelic.behavioral.core.memory.Key;
 import industries.angelic.behavioral.core.memory.Persistence;
 import industries.angelic.behavioral.core.motion.Angles;
@@ -18,32 +23,55 @@ import industries.angelic.behavioral.entity.Behavior;
 import industries.angelic.behavioral.entity.Walker;
 
 /**
- * The test cow flees from nearby players and otherwise roams: it walks, grazes and looks around. Deliberately small;
- * it exists to exercise the runtime, not to be a good cow.
+ * The test cow flees from nearby players and otherwise chooses between grazing, walking and looking around. Hunger
+ * rises over time and drives grazing. Deliberately small; it exists to exercise the runtime.
  */
 public final class TestCowBehavior {
 
     static final Key<EntityPlayer> THREAT = Key.of("threat", EntityPlayer.class, Persistence.REDERIVE);
+    static final Key<Float> HUNGER = Key.of("hunger", Float.class, Persistence.PERSIST);
     static final Key<Integer> GRAZES = Key.of("grazes", Integer.class, Persistence.PERSIST);
 
     private static final double NOTICE_RANGE = 7;
     private static final double FORGET_RANGE = 12;
     private static final float FLEE_SPEED = 1.6f;
+    private static final int HUNGER_INTERVAL = 20;
+    /** Full hunger builds up over about two minutes. */
+    private static final float HUNGER_PER_INTERVAL = HUNGER_INTERVAL / 2400f;
+    private static final float EATEN_PER_TICK = 1f / 200f;
+    private static final float SATED = 0.2f;
 
     public static final Behavior<EntityTestCow> BEHAVIOR = Behavior
         .builder(
-            Nodes.<EntityTestCow>fallback(
+            ActivitySelector.of(
                 "root",
-                Nodes.sequence(
-                    "flee",
-                    Nodes.condition(
-                        "threatened",
-                        a -> a.memory()
-                            .has(THREAT)),
-                    Nodes.action("run", Flee::new)),
-                Nodes.action("roam", Roam::new)))
+                Activity.<EntityTestCow>named("flee")
+                    .rank(2)
+                    .score(Consideration.has(THREAT))
+                    .run(Nodes.action("run", Flee::new)),
+                Activity.<EntityTestCow>named("graze")
+                    .rank(1)
+                    .score(Consideration.memory(HUNGER, Curve.linear(0.15, 0.6)))
+                    .minTicks(40)
+                    .inertia(0.15f)
+                    .run(Nodes.action("eat", Graze::new)),
+                Activity.<EntityTestCow>named("walk")
+                    .rank(1)
+                    .score(Consideration.constant(0.35f))
+                    .minTicks(40)
+                    .inertia(0.15f)
+                    .retryAfter(60)
+                    .run(Nodes.action("wander", Walk::new)),
+                Activity.<EntityTestCow>named("gaze")
+                    .rank(1)
+                    .score(Consideration.constant(0.2f))
+                    .minTicks(30)
+                    .inertia(0.15f)
+                    .run(Nodes.action("look", Gaze::new))))
         .walk(WalkProfile.DEFAULT.withTurnRate(15f))
         .sensor(TestCowBehavior::senseThreat)
+        .sensor(TestCowBehavior::getHungry)
+        .persist(HUNGER)
         .persist(GRAZES)
         .build();
 
@@ -57,11 +85,30 @@ public final class TestCowBehavior {
         if (current != null && current.isEntityAlive()
             && !current.capabilities.disableDamage
             && current.worldObj == cow.worldObj
-            && cow.getDistanceSqToEntity(current) < FORGET_RANGE * FORGET_RANGE) {
+            && Hysteresis.below(true, cow.getDistanceToEntity(current), NOTICE_RANGE, FORGET_RANGE)) {
             return;
         }
         agent.memory()
             .set(THREAT, cow.worldObj.getClosestVulnerablePlayerToEntity(cow, NOTICE_RANGE));
+    }
+
+    private static void getHungry(Agent<EntityTestCow> agent) {
+        if (!agent.memory()
+            .has(HUNGER)) {
+            agent.memory()
+                .set(HUNGER, 0.5f);
+        } else if (agent.currentTick() % HUNGER_INTERVAL == 0) {
+            setHunger(
+                agent,
+                agent.memory()
+                    .get(HUNGER) + HUNGER_PER_INTERVAL);
+        }
+    }
+
+    private static void setHunger(Agent<EntityTestCow> agent, float hunger) {
+        float clamped = Math.max(0f, Math.min(1f, hunger));
+        agent.memory()
+            .set(HUNGER, Math.round(clamped * 1000f) / 1000f);
     }
 
     static final class Flee extends Task<EntityTestCow> {
@@ -84,87 +131,123 @@ public final class TestCowBehavior {
         }
     }
 
-    static final class Roam extends Task<EntityTestCow> {
+    /** Stands with its head down, eating until sated or for a few seconds. */
+    static final class Graze extends Task<EntityTestCow> {
 
-        private enum Mode {
-            WALK,
-            GRAZE,
-            GAZE
-        }
-
-        private Mode mode;
         private int ticksLeft;
-        private float heading;
-        private float gazeYaw;
-        private int stuckTicks;
+        private float eaten;
 
-        Roam(String path) {
+        Graze(String path) {
             super(path);
         }
 
         @Override
         protected void onStart(Agent<EntityTestCow> agent) {
-            choose(agent);
+            ticksLeft = 60 + agent.random()
+                .nextInt(80);
+            eaten = 0f;
+        }
+
+        @Override
+        protected Status onTick(Agent<EntityTestCow> agent) {
+            EntityTestCow cow = agent.host();
+            request(agent, Walker.LOOK, Look.direction(cow.rotationYaw, 55f));
+            eaten += EATEN_PER_TICK;
+            float hunger = agent.memory()
+                .get(HUNGER, 0f) - eaten;
+            if (--ticksLeft <= 0 || hunger <= SATED) {
+                swallow(agent);
+                agent.memory()
+                    .set(
+                        GRAZES,
+                        agent.memory()
+                            .get(GRAZES, 0) + 1);
+                return Status.SUCCESS;
+            }
+            if (ticksLeft % HUNGER_INTERVAL == 0) {
+                swallow(agent);
+            }
+            return Status.RUNNING;
+        }
+
+        @Override
+        protected void onHalt(Agent<EntityTestCow> agent) {
+            swallow(agent);
+        }
+
+        private void swallow(Agent<EntityTestCow> agent) {
+            setHunger(
+                agent,
+                agent.memory()
+                    .get(HUNGER, 0f) - eaten);
+            eaten = 0f;
+        }
+    }
+
+    /** A correlated random walk: keep the heading, nudge it a little every tick. Fails when stuck. */
+    static final class Walk extends Task<EntityTestCow> {
+
+        private int ticksLeft;
+        private float heading;
+        private int stuckTicks;
+
+        Walk(String path) {
+            super(path);
+        }
+
+        @Override
+        protected void onStart(Agent<EntityTestCow> agent) {
+            Random random = agent.random();
+            ticksLeft = 80 + random.nextInt(80);
+            heading = agent.host().rotationYaw + (random.nextFloat() - 0.5f) * 90f;
+            stuckTicks = 0;
+        }
+
+        @Override
+        protected Status onTick(Agent<EntityTestCow> agent) {
+            EntityTestCow cow = agent.host();
+            stuckTicks = cow.isCollidedHorizontally ? stuckTicks + 1 : 0;
+            if (stuckTicks > 20) {
+                return Status.FAILURE;
+            }
+            if (--ticksLeft <= 0) {
+                return Status.SUCCESS;
+            }
+            heading += (float) agent.random()
+                .nextGaussian() * 4f;
+            request(agent, Walker.MOVE, Move.heading(heading, 1f));
+            return Status.RUNNING;
+        }
+    }
+
+    /** Stands and looks around. */
+    static final class Gaze extends Task<EntityTestCow> {
+
+        private int ticksLeft;
+        private float gazeYaw;
+
+        Gaze(String path) {
+            super(path);
+        }
+
+        @Override
+        protected void onStart(Agent<EntityTestCow> agent) {
+            ticksLeft = 40 + agent.random()
+                .nextInt(60);
+            gazeYaw = agent.host().rotationYaw;
         }
 
         @Override
         protected Status onTick(Agent<EntityTestCow> agent) {
             if (--ticksLeft <= 0) {
-                if (mode == Mode.GRAZE) {
-                    agent.memory()
-                        .set(
-                            GRAZES,
-                            agent.memory()
-                                .get(GRAZES, 0) + 1);
-                }
-                choose(agent);
+                return Status.SUCCESS;
             }
-            EntityTestCow cow = agent.host();
-            Random random = agent.random();
-            switch (mode) {
-                case WALK:
-                    // A correlated random walk: keep the heading, nudge it a little every tick.
-                    heading += (float) random.nextGaussian() * 4f;
-                    if (cow.isCollidedHorizontally && ++stuckTicks > 10) {
-                        heading += 135f + random.nextFloat() * 90f;
-                        stuckTicks = 0;
-                    } else if (!cow.isCollidedHorizontally) {
-                        stuckTicks = 0;
-                    }
-                    request(agent, Walker.MOVE, Move.heading(heading, 1f));
-                    break;
-                case GRAZE:
-                    request(agent, Walker.LOOK, Look.direction(cow.rotationYaw, 55f));
-                    break;
-                case GAZE:
-                    if (ticksLeft % 30 == 0) {
-                        gazeYaw = cow.rotationYaw + (random.nextFloat() - 0.5f) * 140f;
-                    }
-                    request(agent, Walker.LOOK, Look.direction(gazeYaw, 0f));
-                    break;
-                default:
-                    break;
+            if (ticksLeft % 30 == 0) {
+                gazeYaw = agent.host().rotationYaw + (agent.random()
+                    .nextFloat() - 0.5f) * 140f;
             }
+            request(agent, Walker.LOOK, Look.direction(gazeYaw, 0f));
             return Status.RUNNING;
-        }
-
-        private void choose(Agent<EntityTestCow> agent) {
-            Random random = agent.random();
-            float bodyYaw = agent.host().rotationYaw;
-            float roll = random.nextFloat();
-            if (roll < 0.5f) {
-                mode = Mode.WALK;
-                ticksLeft = 60 + random.nextInt(100);
-                heading = bodyYaw + (random.nextFloat() - 0.5f) * 90f;
-            } else if (roll < 0.8f) {
-                mode = Mode.GRAZE;
-                ticksLeft = 40 + random.nextInt(60);
-            } else {
-                mode = Mode.GAZE;
-                ticksLeft = 40 + random.nextInt(60);
-                gazeYaw = bodyYaw;
-            }
-            stuckTicks = 0;
         }
     }
 }
