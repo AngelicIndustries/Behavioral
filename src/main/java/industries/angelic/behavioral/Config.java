@@ -31,7 +31,7 @@ public class Config {
             "enableTestEntities",
             Categories.debug,
             enableTestEntities,
-            "Register the test mobs outside the dev environment. Must match on client and server. Requires a restart.");
+            "Allow /behavioral spawn to place test mobs outside the dev environment. Only the server needs this.");
 
         if (config.hasChanged()) {
             config.save();

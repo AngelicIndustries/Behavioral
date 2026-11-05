@@ -13,9 +13,7 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void preInit(FMLPreInitializationEvent event) {
         super.preInit(event);
-        if (Behavioral.testEntitiesEnabled()) {
-            RenderingRegistry.registerEntityRenderingHandler(EntityTestCow.class, new RenderTestCow());
-        }
+        RenderingRegistry.registerEntityRenderingHandler(EntityTestCow.class, new RenderTestCow());
         MinecraftForge.EVENT_BUS.register(new TraceOverlay());
     }
 }

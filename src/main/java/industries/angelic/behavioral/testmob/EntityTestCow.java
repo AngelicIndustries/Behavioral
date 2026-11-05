@@ -7,7 +7,7 @@ import net.minecraft.world.World;
 import industries.angelic.behavioral.entity.BehavioralCreature;
 import industries.angelic.behavioral.entity.Brain;
 
-/** A development test mob with a cow's body. Only registered in dev or when enabled in the config. */
+/** A development test mob with a cow's body. It never spawns naturally; {@code /behavioral spawn} places it. */
 public class EntityTestCow extends BehavioralCreature {
 
     public EntityTestCow(World world) {

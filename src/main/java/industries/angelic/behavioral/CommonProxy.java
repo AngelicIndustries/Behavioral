@@ -14,9 +14,8 @@ public class CommonProxy {
     public void preInit(FMLPreInitializationEvent event) {
         Config.loadConfig(Behavioral.confFile);
         Network.init();
-        if (Behavioral.testEntitiesEnabled()) {
-            EntityRegistry.registerModEntity(EntityTestCow.class, "TestCow", 0, Behavioral.instance, 80, 3, true);
-        }
+        // Always registered so client and server agree; only spawning it is gated.
+        EntityRegistry.registerModEntity(EntityTestCow.class, "TestCow", 0, Behavioral.instance, 80, 3, true);
         Behavioral.LOG.info("Behavioral " + Tags.VERSION);
     }
 

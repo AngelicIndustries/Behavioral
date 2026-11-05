@@ -72,7 +72,7 @@ public class Behavioral {
         return Boolean.TRUE.equals(Launch.blackboard.get("fml.deobfuscatedEnvironment"));
     }
 
-    /** The test mobs are registered in dev, or when enabled in the config. Client and server must agree. */
+    /** Whether {@code /behavioral spawn} may place test mobs: always in dev, otherwise when enabled in the config. */
     public static boolean testEntitiesEnabled() {
         return isDevEnvironment() || Config.enableTestEntities;
     }
