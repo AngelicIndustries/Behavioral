@@ -3,9 +3,11 @@ package industries.angelic.behavioral.entity;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import net.minecraft.entity.EntityLiving;
@@ -15,8 +17,11 @@ import net.minecraft.nbt.NBTTagCompound;
 import industries.angelic.behavioral.Behavioral;
 import industries.angelic.behavioral.core.Agent;
 import industries.angelic.behavioral.core.Sensor;
+import industries.angelic.behavioral.core.decide.ActivitySelector;
 import industries.angelic.behavioral.core.memory.Key;
 import industries.angelic.behavioral.core.motion.Angles;
+import industries.angelic.behavioral.core.node.StateMachine;
+import industries.angelic.behavioral.core.node.Task;
 import industries.angelic.behavioral.core.trace.SwitchableTrace;
 import industries.angelic.behavioral.core.trace.TraceRecord;
 import industries.angelic.behavioral.core.trace.TraceRecorder;
@@ -145,6 +150,88 @@ public final class Brain<E extends EntityLiving> {
                 MemoryCodec.read(memoryTag, key, agent.memory());
             }
         }
+        if (memoryTag.hasKey(ActivitySelector.DISABLED.name())) {
+            MemoryCodec.read(memoryTag, ActivitySelector.DISABLED, agent.memory());
+        }
+    }
+
+    /** Every activity in the tree, in tree order, including those of selectors that aren't running. */
+    public List<String> activityNames() {
+        Set<String> names = new LinkedHashSet<>();
+        for (ActivitySelector.View view : selectors(false)) {
+            for (ActivitySelector.Option option : view.options) {
+                names.add(option.name);
+            }
+        }
+        return new ArrayList<>(names);
+    }
+
+    /** The selectors in the tree, outermost first; only the running ones if {@code runningOnly}. */
+    public List<ActivitySelector.View> selectors(boolean runningOnly) {
+        List<ActivitySelector.View> views = new ArrayList<>();
+        collectSelectors(agent.rootTask(), runningOnly, views);
+        return views;
+    }
+
+    private void collectSelectors(Task<E> task, boolean runningOnly, List<ActivitySelector.View> views) {
+        if (runningOnly && !task.isRunning()) {
+            return;
+        }
+        if (task instanceof ActivitySelector.Inspectable) {
+            views.add(((ActivitySelector.Inspectable) task).view(agent.currentTick()));
+        }
+        for (Task<E> child : task.children()) {
+            collectSelectors(child, runningOnly, views);
+        }
+    }
+
+    /** The running state machines as {path, state, ticks in state}. */
+    public List<String[]> runningMachines() {
+        List<String[]> machines = new ArrayList<>();
+        collectMachines(agent.rootTask(), machines);
+        return machines;
+    }
+
+    private void collectMachines(Task<E> task, List<String[]> machines) {
+        if (!task.isRunning()) {
+            return;
+        }
+        if (task instanceof StateMachine.Inspectable) {
+            StateMachine.Inspectable machine = (StateMachine.Inspectable) task;
+            String state = machine.currentState();
+            if (state != null) {
+                machines
+                    .add(new String[] { task.path(), state, Long.toString(machine.ticksInState(agent.currentTick())) });
+            }
+        }
+        for (Task<E> child : task.children()) {
+            collectMachines(child, machines);
+        }
+    }
+
+    public Set<String> disabledActivities() {
+        return ActivitySelector.disabledNames(
+            agent.memory()
+                .get(ActivitySelector.DISABLED));
+    }
+
+    /**
+     * Turns an activity off or back on for this entity, for testing. Saved with the entity.
+     *
+     * @return true if the activity is now on
+     */
+    public boolean toggleActivity(String name) {
+        if (!activityNames().contains(name)) {
+            throw new IllegalArgumentException("No activity named " + name + "; have " + activityNames());
+        }
+        String value = ActivitySelector.toggled(
+            agent.memory()
+                .get(ActivitySelector.DISABLED),
+            name);
+        agent.memory()
+            .set(ActivitySelector.DISABLED, value);
+        return !ActivitySelector.disabledNames(value)
+            .contains(name);
     }
 
     /** Streams this brain's trace to {@code player}, replacing whatever they watched before. */

@@ -16,6 +16,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.util.IChatComponent;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
@@ -24,6 +25,9 @@ import industries.angelic.behavioral.Behavioral;
 import industries.angelic.behavioral.core.trace.TraceRecord;
 import industries.angelic.behavioral.entity.BehavioralHost;
 import industries.angelic.behavioral.entity.Brain;
+import industries.angelic.behavioral.inspect.BannerText;
+import industries.angelic.behavioral.inspect.Banners;
+import industries.angelic.behavioral.inspect.Traits;
 import industries.angelic.behavioral.testmob.EntityTestCow;
 
 /** Inspects behaviour-driven entities: list them, stream one's trace to the HUD, or dump its trace to a file. */
@@ -39,7 +43,8 @@ public final class CommandBehavioral extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/behavioral <report | watch [entityId] | unwatch | dump [entityId] | spawn [count] | set <key> <value|clear>>";
+        return "/behavioral <traits [id] | toggle <activity> [id] | banners [id] | watch [id] | unwatch | spawn [count] | "
+            + "set <key> <value|clear> | report | dump [id]>";
     }
 
     @Override
@@ -71,6 +76,25 @@ public final class CommandBehavioral extends CommandBase {
                 break;
             case "set":
                 set(sender, args);
+                break;
+            case "traits":
+                traits(sender, target(sender, args, 1));
+                break;
+            case "toggle":
+                toggle(sender, args);
+                break;
+            case "banners":
+                if (args.length > 1) {
+                    // Print one entity's banner as plain text, e.g. from the server console.
+                    for (String line : BannerText.lines(target(sender, args, 1))) {
+                        send(sender, BannerText.plain(line));
+                    }
+                } else {
+                    send(
+                        sender,
+                        Banners.toggle(getCommandSenderAsPlayer(sender)) ? "Banners on for mobs within 24 blocks."
+                            : "Banners off.");
+                }
                 break;
             default:
                 throw new WrongUsageException(getCommandUsage(sender));
@@ -166,6 +190,50 @@ public final class CommandBehavioral extends CommandBase {
             throw new CommandException("Couldn't write " + file + ": " + e.getMessage());
         }
         send(sender, "Wrote " + records.size() + " records to " + file.getPath());
+    }
+
+    private void traits(ICommandSender sender, Brain<?> brain) {
+        boolean bannersOn = sender instanceof EntityPlayerMP && Banners.isOn((EntityPlayerMP) sender);
+        for (IChatComponent line : Traits.lines(brain, bannersOn)) {
+            sender.addChatMessage(line);
+        }
+    }
+
+    /** Turns an activity off or on, then shows the chips again so they can be clicked repeatedly. */
+    private void toggle(ICommandSender sender, String[] args) {
+        if (args.length < 2) {
+            throw new WrongUsageException("/behavioral toggle <activity> [entityId]");
+        }
+        Brain<?> brain = target(sender, args, 2);
+        try {
+            brain.toggleActivity(args[1]);
+        } catch (IllegalArgumentException e) {
+            throw new CommandException(e.getMessage());
+        }
+        traits(sender, brain);
+    }
+
+    /** The entity given by id at {@code args[index]}, else the one the sender watches, else the nearest. */
+    private Brain<?> target(ICommandSender sender, String[] args, int index) {
+        Brain<?> brain = null;
+        if (args.length > index) {
+            int id = parseInt(sender, args[index]);
+            for (WorldServer world : MinecraftServer.getServer().worldServers) {
+                brain = brainById(world, id);
+                if (brain != null) {
+                    break;
+                }
+            }
+        } else if (sender instanceof EntityPlayerMP) {
+            brain = Brain.watchedBy((EntityPlayerMP) sender);
+            if (brain == null) {
+                brain = nearest((EntityPlayerMP) sender);
+            }
+        }
+        if (brain == null) {
+            throw new CommandException("No behaviour-driven entity found. Pass its id, or watch or stand near one.");
+        }
+        return brain;
     }
 
     /** Sets a memory entry of the watched entity, e.g. {@code /behavioral set hunger 1}. */

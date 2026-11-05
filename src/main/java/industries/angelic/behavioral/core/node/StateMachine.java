@@ -35,6 +35,15 @@ public final class StateMachine<H> extends Node<H> {
     private final List<State<H>> states;
     private final int initial;
 
+    /** Implemented by a machine's per-agent task, for inspection tools. */
+    public interface Inspectable {
+
+        /** The current state, or null when the machine isn't running. */
+        String currentState();
+
+        long ticksInState(long now);
+    }
+
     private StateMachine(String name, List<State<H>> states, int initial) {
         super(name);
         this.states = states;
@@ -59,7 +68,7 @@ public final class StateMachine<H> extends Node<H> {
         return -1;
     }
 
-    private final class MachineTask extends Task<H> {
+    private final class MachineTask extends Task<H> implements Inspectable {
 
         private final List<Task<H>> bodies = new ArrayList<>();
         private int current = -1;
@@ -82,6 +91,16 @@ public final class StateMachine<H> extends Node<H> {
                 }
             }
             return Collections.unmodifiableList(children);
+        }
+
+        @Override
+        public String currentState() {
+            return current >= 0 ? states.get(current).name : null;
+        }
+
+        @Override
+        public long ticksInState(long now) {
+            return current >= 0 ? now - enteredAt : 0;
         }
 
         @Override

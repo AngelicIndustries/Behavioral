@@ -101,6 +101,13 @@ public final class Memory {
         }
     }
 
+    /** Every entry, in the order the keys were first written. */
+    public void forEach(BiConsumer<Key<?>, Object> action) {
+        for (Map.Entry<Key<?>, Entry> e : entries.entrySet()) {
+            action.accept(e.getKey(), e.getValue().value);
+        }
+    }
+
     public void forEachPersisted(BiConsumer<Key<?>, Object> action) {
         for (Map.Entry<Key<?>, Entry> e : entries.entrySet()) {
             if (e.getKey()

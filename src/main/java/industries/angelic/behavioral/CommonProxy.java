@@ -1,11 +1,13 @@
 package industries.angelic.behavioral;
 
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
 import cpw.mods.fml.common.registry.EntityRegistry;
 import industries.angelic.behavioral.command.CommandBehavioral;
+import industries.angelic.behavioral.inspect.Banners;
 import industries.angelic.behavioral.network.Network;
 import industries.angelic.behavioral.testmob.EntityTestCow;
 
@@ -19,7 +21,11 @@ public class CommonProxy {
         Behavioral.LOG.info("Behavioral " + Tags.VERSION);
     }
 
-    public void init(FMLInitializationEvent event) {}
+    public void init(FMLInitializationEvent event) {
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new Banners());
+    }
 
     public void postInit(FMLPostInitializationEvent event) {}
 

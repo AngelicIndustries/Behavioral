@@ -324,6 +324,69 @@ public class ActivitySelectorTest {
     }
 
     @Test
+    public void activityTurnedOffStopsAndIsNeverChosen() {
+        Agent<TestBody> agent = agent(
+            ActivitySelector.Choice.BEST,
+            activity("flee").rank(2)
+                .run(probes.action("flee")),
+            activity("graze").run(probes.action("graze")));
+        want.put("flee", 1f);
+        want.put("graze", 0.5f);
+        agent.tick();
+        assertEquals("flee", running(agent));
+
+        agent.memory()
+            .set(ActivitySelector.DISABLED, "flee");
+        agent.tick();
+        assertEquals("graze", running(agent));
+        assertTrue(
+            trace.last()
+                .events(TraceEvent.Kind.DECISION)
+                .get(0)
+                .detail()
+                .startsWith("flee turned off, start graze | flee off, graze 0.50*"));
+
+        agent.memory()
+            .set(ActivitySelector.DISABLED, null);
+        agent.tick();
+        assertEquals("flee", running(agent));
+    }
+
+    @Test
+    public void togglingFlipsOneActivityAndKeepsTheRest() {
+        String value = ActivitySelector.toggled(null, "flee");
+        assertEquals("flee", value);
+        value = ActivitySelector.toggled(value, "walk");
+        assertEquals("flee,walk", value);
+        value = ActivitySelector.toggled(value, "flee");
+        assertEquals("walk", value);
+        assertEquals(null, ActivitySelector.toggled(value, "walk"));
+    }
+
+    @Test
+    public void viewShowsOptionsScoresAndRunTime() {
+        Agent<TestBody> agent = agent(
+            ActivitySelector.Choice.BEST,
+            activity("graze").rank(1)
+                .run(probes.action("graze")),
+            activity("walk").run(probes.action("walk")));
+        want.put("graze", 0.5f);
+        want.put("walk", 0.3f);
+        agent.memory()
+            .set(ActivitySelector.DISABLED, "walk");
+        tickTimes(agent, 5);
+
+        ActivitySelector.View view = ((ActivitySelector.Inspectable) agent.rootTask()).view(agent.currentTick());
+        assertEquals("root", view.path);
+        assertEquals(0, view.current);
+        assertEquals(4, view.runningFor);
+        assertEquals("graze", view.options.get(0).name);
+        assertEquals(1, view.options.get(0).rank);
+        assertEquals(0.5f, view.options.get(0).score, 0f);
+        assertTrue(view.options.get(1).off);
+    }
+
+    @Test
     public void decisionTraceSaysWhyItSwitched() {
         Agent<TestBody> agent = agent(
             ActivitySelector.Choice.BEST,

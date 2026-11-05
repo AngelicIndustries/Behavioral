@@ -13,5 +13,6 @@ public final class Network {
 
     public static void init() {
         CHANNEL.registerMessage(TraceLinesMessage.Handler.class, TraceLinesMessage.class, 0, Side.CLIENT);
+        CHANNEL.registerMessage(BannerMessage.Handler.class, BannerMessage.class, 1, Side.CLIENT);
     }
 }

@@ -4,11 +4,14 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
 import industries.angelic.behavioral.core.Agent;
+import industries.angelic.behavioral.core.memory.Key;
+import industries.angelic.behavioral.core.memory.Persistence;
 import industries.angelic.behavioral.core.node.Node;
 import industries.angelic.behavioral.core.node.Status;
 import industries.angelic.behavioral.core.node.Task;
@@ -28,6 +31,9 @@ import industries.angelic.behavioral.core.node.Task;
  * </ul>
  * Each activity's tree runs at {@code <selector>/<activity>}. Requests made by a tree in the tick it finishes are
  * discarded, and the next activity starts in the same tick.
+ *
+ * <p>
+ * Activities can be turned off per agent through {@link #DISABLED}, for testing: an activity that is off scores zero.
  */
 public final class ActivitySelector<H> extends Node<H> {
 
@@ -39,6 +45,81 @@ public final class ActivitySelector<H> extends Node<H> {
     }
 
     private static final int DEFAULT_RESUME_WINDOW = 200;
+
+    /**
+     * Comma-separated names of the activities turned off for one agent, e.g. {@code flee,walk}. It applies to every
+     * selector in the agent's tree and is saved with the entity.
+     */
+    public static final Key<String> DISABLED = Key.of("disabledActivities", String.class, Persistence.PERSIST);
+
+    /** The names in a {@link #DISABLED} value. */
+    public static Set<String> disabledNames(String value) {
+        Set<String> names = new HashSet<>();
+        if (value != null) {
+            for (String name : value.split(",")) {
+                if (!name.trim()
+                    .isEmpty()) {
+                    names.add(name.trim());
+                }
+            }
+        }
+        return names;
+    }
+
+    /** The {@link #DISABLED} value after turning {@code name} off if it was on, or on if it was off. */
+    public static String toggled(String value, String name) {
+        Set<String> names = new LinkedHashSet<>();
+        if (value != null) {
+            for (String n : value.split(",")) {
+                if (!n.trim()
+                    .isEmpty()) {
+                    names.add(n.trim());
+                }
+            }
+        }
+        if (!names.remove(name)) {
+            names.add(name);
+        }
+        return names.isEmpty() ? null : String.join(",", names);
+    }
+
+    /** Implemented by a selector's per-agent task, for inspection tools. */
+    public interface Inspectable {
+
+        View view(long now);
+    }
+
+    /** What a selector is doing, as of its last tick. */
+    public static final class View {
+
+        public final String path;
+        public final List<Option> options;
+        /** Index into {@link #options}, or -1. */
+        public final int current;
+        public final long runningFor;
+
+        View(String path, List<Option> options, int current, long runningFor) {
+            this.path = path;
+            this.options = options;
+            this.current = current;
+            this.runningFor = runningFor;
+        }
+    }
+
+    public static final class Option {
+
+        public final String name;
+        public final int rank;
+        public final float score;
+        public final boolean off;
+
+        Option(String name, int rank, float score, boolean off) {
+            this.name = name;
+            this.rank = rank;
+            this.score = score;
+            this.off = off;
+        }
+    }
 
     private final List<Activity<H>> activities;
     private final Choice choice;
@@ -83,11 +164,13 @@ public final class ActivitySelector<H> extends Node<H> {
         return new SelectorTask(path);
     }
 
-    private final class SelectorTask extends Task<H> {
+    private final class SelectorTask extends Task<H> implements Inspectable {
 
         private final List<Task<H>> bodies = new ArrayList<>();
         private final long[] readyAt = new long[activities.size()];
         private final float[] scores = new float[activities.size()];
+        private final boolean[] off = new boolean[activities.size()];
+        private String offSource;
         private int current = -1;
         private long startedAt;
         private int resume = -1;
@@ -106,6 +189,16 @@ public final class ActivitySelector<H> extends Node<H> {
         @Override
         public List<Task<H>> children() {
             return Collections.unmodifiableList(bodies);
+        }
+
+        @Override
+        public View view(long now) {
+            List<Option> options = new ArrayList<>(activities.size());
+            for (int i = 0; i < activities.size(); i++) {
+                Activity<H> activity = activities.get(i);
+                options.add(new Option(activity.name(), activity.rank(), scores[i], off[i]));
+            }
+            return new View(path(), Collections.unmodifiableList(options), current, current >= 0 ? now - startedAt : 0);
         }
 
         @Override
@@ -162,8 +255,20 @@ public final class ActivitySelector<H> extends Node<H> {
         }
 
         private void score(Agent<H> agent, long now) {
+            String disabled = agent.memory()
+                .get(DISABLED);
+            // The memory keeps the same string until it is written again, so this rarely re-parses.
+            if (disabled != offSource) {
+                offSource = disabled;
+                Set<String> names = disabledNames(disabled);
+                for (int i = 0; i < off.length; i++) {
+                    off[i] = names.contains(
+                        activities.get(i)
+                            .name());
+                }
+            }
             for (int i = 0; i < scores.length; i++) {
-                if (now < readyAt[i]) {
+                if (off[i] || now < readyAt[i]) {
                     scores[i] = 0f;
                     continue;
                 }
@@ -197,7 +302,9 @@ public final class ActivitySelector<H> extends Node<H> {
                 if (bored) {
                     readyAt[current] = now + running.retryAfter();
                 }
-                String why = explain ? name(current) + (bored ? " lost interest" : " no longer applies") : null;
+                String why = explain
+                    ? name(current) + (off[current] ? " turned off" : bored ? " lost interest" : " no longer applies")
+                    : null;
                 int next = choose(agent, now, current);
                 switchTo(agent, next, now);
                 return explain && next >= 0 ? why + ", " + started(next) : why;
@@ -393,7 +500,7 @@ public final class ActivitySelector<H> extends Node<H> {
                 }
                 sb.append(name(i))
                     .append(' ')
-                    .append(scores[i] == 0f ? "0" : String.format(Locale.ROOT, "%.2f", scores[i]));
+                    .append(off[i] ? "off" : scores[i] == 0f ? "0" : String.format(Locale.ROOT, "%.2f", scores[i]));
                 if (i == current) {
                     sb.append('*');
                 }

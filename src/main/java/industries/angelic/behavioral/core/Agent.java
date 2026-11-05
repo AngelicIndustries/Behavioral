@@ -73,6 +73,11 @@ public final class Agent<H> {
         return root.isRunning();
     }
 
+    /** The root of this agent's task tree, for inspection tools. */
+    public Task<H> rootTask() {
+        return root;
+    }
+
     /** The paths of the running tasks that have no running children, i.e. what the agent is doing right now. */
     public List<String> runningLeaves() {
         List<String> leaves = new ArrayList<>();

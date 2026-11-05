@@ -193,6 +193,20 @@ public class StateMachineTest {
         assertEquals(Status.SUCCESS, statuses.get(5));
     }
 
+    @Test
+    public void machineReportsItsStateForInspection() {
+        Agent<TestBody> agent = agent(
+            StateMachine.<TestBody>named("butt")
+                .state("windup", s -> s.after(3, "charge"))
+                .state("charge", s -> s.after(10, StateMachine.SUCCEED))
+                .build());
+        tick(agent, 5);
+
+        StateMachine.Inspectable machine = (StateMachine.Inspectable) agent.rootTask();
+        assertEquals("charge", machine.currentState());
+        assertEquals(1, machine.ticksInState(agent.currentTick()));
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void unknownTargetsAreRejected() {
         StateMachine.<TestBody>named("butt")
