@@ -48,6 +48,20 @@ nearest shore by reflex.
 6. `/behavioral report` lists every brain-driven mob; `/behavioral dump` writes the watched one's trace to
    `logs/behavioral/`; `/behavioral banners <id>` prints one banner as text, e.g. from the server console.
 
+## Game tests
+
+In-world tests in the spirit of Mojang's GameTest. A test is a `@GameTest` method that builds on an arena, spawns
+mobs and scripted test players, and runs a sequence of steps: wait, act, wait until something holds. Test players
+are real server players behind a connection that drops every packet, so mobs see, flee from and get hit by them
+exactly as by a person. See `testmob/TestCowGameTests` for examples.
+
+* In game: `/behavioral test` lists the tests as clickable chips; `/behavioral test all`, a name or a group runs
+  them in an arena 40 blocks east of spawn, so you can watch with banners on. A failed test writes its mobs'
+  traces to `logs/behavioral/gametest/`.
+* Headless: `./gradlew runServer -PgameTests` (or `-PgameTests=<name or group>`) runs them in a fresh flat world
+  in `run/gametest` on port 25566, writes `run/gametest/gametest-results/TEST-behavioral-gametest.xml` and fails
+  the build if a test fails.
+
 ## Building
 
 `./gradlew build`. Gradle needs Java 25 to run, for example `JAVA_HOME=/usr/lib/jvm/java-25-openjdk`. The mod

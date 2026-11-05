@@ -3,16 +3,22 @@ package industries.angelic.behavioral;
 import java.io.File;
 
 import net.minecraft.launchwrapper.Launch;
+import net.minecraft.server.MinecraftServer;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.SidedProxy;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
+import cpw.mods.fml.common.event.FMLServerStartedEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
+import cpw.mods.fml.common.event.FMLServerStoppedEvent;
+import industries.angelic.behavioral.gametest.GameTestRunner;
+import industries.angelic.behavioral.gametest.GameTests;
 
 @Mod(
     modid = Behavioral.MODID,
@@ -61,6 +67,25 @@ public class Behavioral {
     @Mod.EventHandler
     public void serverStarting(FMLServerStartingEvent event) {
         proxy.serverStarting(event);
+    }
+
+    /** With {@code -Dbehavioral.gametest=<all|name|prefix>}, run those game tests and exit with their result. */
+    @Mod.EventHandler
+    public void serverStarted(FMLServerStartedEvent event) {
+        String pattern = System.getProperty("behavioral.gametest");
+        if (pattern != null) {
+            GameTestRunner.start(GameTests.matching(pattern), MinecraftServer.getServer(), true);
+        }
+    }
+
+    @Mod.EventHandler
+    public void serverStopped(FMLServerStoppedEvent event) {
+        int code = GameTestRunner.headlessExitCode();
+        if (code >= 0) {
+            // FML refuses a mod's System.exit; this is its sanctioned way out.
+            FMLCommonHandler.instance()
+                .exitJava(code, false);
+        }
     }
 
     public static boolean isDebugMode() {

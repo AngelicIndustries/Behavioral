@@ -10,9 +10,12 @@ import cpw.mods.fml.common.event.FMLServerStartingEvent;
 import cpw.mods.fml.common.registry.EntityRegistry;
 import industries.angelic.behavioral.command.CommandBehavioral;
 import industries.angelic.behavioral.entity.EventRouter;
+import industries.angelic.behavioral.gametest.GameTestRunner;
+import industries.angelic.behavioral.gametest.GameTests;
 import industries.angelic.behavioral.inspect.Banners;
 import industries.angelic.behavioral.network.Network;
 import industries.angelic.behavioral.testmob.EntityTestCow;
+import industries.angelic.behavioral.testmob.TestCowGameTests;
 
 public class CommonProxy {
 
@@ -21,6 +24,7 @@ public class CommonProxy {
         Network.init();
         // Always registered so client and server agree; only spawning it is gated.
         EntityRegistry.registerModEntity(EntityTestCow.class, "TestCow", 0, Behavioral.instance, 80, 3, true);
+        GameTests.register(TestCowGameTests.class);
         Behavioral.LOG.info("Behavioral " + Tags.VERSION);
     }
 
@@ -29,6 +33,9 @@ public class CommonProxy {
             .bus()
             .register(new Banners());
         MinecraftForge.EVENT_BUS.register(new EventRouter());
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new GameTestRunner.TickHandler());
     }
 
     public void postInit(FMLPostInitializationEvent event) {}

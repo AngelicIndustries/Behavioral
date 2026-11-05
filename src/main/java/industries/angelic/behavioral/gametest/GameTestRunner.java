@@ -1,0 +1,370 @@
+package industries.angelic.behavioral.gametest;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Locale;
+
+import net.minecraft.command.ICommandSender;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.event.ClickEvent;
+import net.minecraft.init.Blocks;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.IChatComponent;
+import net.minecraft.world.WorldServer;
+
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
+import industries.angelic.behavioral.Behavioral;
+import industries.angelic.behavioral.core.trace.TraceRecord;
+import industries.angelic.behavioral.entity.BehavioralHost;
+import industries.angelic.behavioral.entity.Brain;
+
+/**
+ * Runs game tests one at a time in an arena 40 blocks east of the overworld spawn, inside the spawn chunks so it is
+ * always loaded. Before each test the arena is rebuilt as a flat grass floor with open air above, and cleared of
+ * mobs; afterwards everything the test spawned is removed. A failed test writes the decision traces of its mobs to
+ * {@code logs/behavioral/gametest/}. Every run writes a JUnit report to {@code gametest-results/}.
+ */
+public final class GameTestRunner {
+
+    private static final int ARENA_OFFSET_X = 40;
+    private static final int ARENA_RADIUS = 12;
+    private static final int ARENA_HEIGHT = 10;
+    private static final int PAUSE_TICKS = 10;
+
+    private static GameTestRunner active;
+    private static int exitCode = -1;
+
+    private final Deque<GameTests.Definition> queue;
+    private final List<Result> results = new ArrayList<>();
+    private final ICommandSender reporter;
+    private final boolean headless;
+    private final WorldServer world;
+    private final int originX;
+    private final int originY;
+    private final int originZ;
+    private GameTests.Definition definition;
+    private TestContext context;
+    private long startedNanos;
+    private int pause;
+
+    private GameTestRunner(List<GameTests.Definition> tests, ICommandSender reporter, boolean headless) {
+        this.queue = new ArrayDeque<>(tests);
+        this.reporter = reporter;
+        this.headless = headless;
+        this.world = MinecraftServer.getServer()
+            .worldServerForDimension(0);
+        ChunkCoordinates spawn = world.getSpawnPoint();
+        this.originX = spawn.posX + ARENA_OFFSET_X;
+        this.originZ = spawn.posZ;
+        this.originY = world.getTopSolidOrLiquidBlock(originX, originZ);
+    }
+
+    public static boolean isRunning() {
+        return active != null;
+    }
+
+    /** Starts a run; returns false if one is already running. */
+    public static boolean start(List<GameTests.Definition> tests, ICommandSender reporter, boolean headless) {
+        if (active != null) {
+            return false;
+        }
+        active = new GameTestRunner(tests, reporter, headless);
+        active.say(
+            EnumChatFormatting.YELLOW + "Running "
+                + tests.size()
+                + " game test"
+                + (tests.size() == 1 ? "" : "s")
+                + " at "
+                + active.originX
+                + ", "
+                + active.originY
+                + ", "
+                + active.originZ);
+        return true;
+    }
+
+    public static void stop() {
+        if (active != null) {
+            active.queue.clear();
+            if (active.context != null) {
+                active.end("stopped");
+            }
+            active.finish();
+        }
+    }
+
+    /** The exit code a finished headless run asks for, or -1. */
+    public static int headlessExitCode() {
+        return exitCode;
+    }
+
+    /** Ticks the active run after everything else in the server tick. */
+    public static final class TickHandler {
+
+        @SubscribeEvent
+        public void onServerTick(TickEvent.ServerTickEvent event) {
+            if (event.phase == TickEvent.Phase.END && active != null) {
+                active.tick();
+            }
+        }
+    }
+
+    private void tick() {
+        if (context == null) {
+            if (pause > 0) {
+                pause--;
+            } else if (queue.isEmpty()) {
+                finish();
+            } else {
+                begin(queue.poll());
+            }
+            return;
+        }
+        try {
+            if (context.advance()) {
+                end(null);
+            } else if (context.tick() >= definition.timeout) {
+                end(
+                    "timed out after " + definition.timeout
+                        + " ticks waiting for: "
+                        + context.currentSequence()
+                            .waitingFor());
+            }
+        } catch (GameTestFailure failure) {
+            end(failure.getMessage());
+        } catch (RuntimeException e) {
+            Behavioral.LOG.error("Game test {} threw", definition.name, e);
+            end(e.toString());
+        }
+    }
+
+    private void begin(GameTests.Definition next) {
+        definition = next;
+        buildArena();
+        clearArena();
+        context = new TestContext(next.name, world, originX, originY, originZ);
+        startedNanos = System.nanoTime();
+        try {
+            next.setUp(context);
+            if (context.currentSequence() == null) {
+                end("the test set up no sequence");
+            }
+        } catch (GameTestFailure failure) {
+            end(failure.getMessage());
+        } catch (Throwable e) {
+            Behavioral.LOG.error("Game test {} failed to set up", next.name, e);
+            end(e.toString());
+        }
+    }
+
+    private void end(String failure) {
+        double seconds = (System.nanoTime() - startedNanos) / 1e9;
+        long ticks = context.tick();
+        if (failure != null) {
+            dumpTraces();
+        }
+        for (TestPlayer player : context.players()) {
+            player.remove();
+        }
+        for (Entity entity : context.spawned()) {
+            entity.setDead();
+        }
+        clearArena();
+        results.add(new Result(definition.name, failure, seconds));
+
+        IChatComponent line = new ChatComponentText(
+            failure == null ? EnumChatFormatting.GREEN + "PASS " : EnumChatFormatting.RED + "FAIL ");
+        line.appendSibling(new ChatComponentText(EnumChatFormatting.WHITE + definition.name));
+        line.appendSibling(
+            new ChatComponentText(
+                EnumChatFormatting.GRAY + " "
+                    + ticks
+                    + " ticks"
+                    + (failure == null ? "" : ": " + EnumChatFormatting.RED + failure)
+                    + " "));
+        IChatComponent rerun = new ChatComponentText(EnumChatFormatting.AQUA + "[rerun]");
+        rerun.getChatStyle()
+            .setChatClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/behavioral test " + definition.name));
+        line.appendSibling(rerun);
+        say(line);
+
+        context = null;
+        pause = PAUSE_TICKS;
+    }
+
+    private void finish() {
+        active = null;
+        buildArena();
+        int failures = 0;
+        for (Result result : results) {
+            if (result.failure != null) {
+                failures++;
+            }
+        }
+        say(
+            (failures == 0 ? EnumChatFormatting.GREEN : EnumChatFormatting.RED) + "Game tests: "
+                + (results.size() - failures)
+                + " passed, "
+                + failures
+                + " failed");
+        writeReport(failures);
+        if (headless) {
+            exitCode = failures == 0 ? 0 : 1;
+            MinecraftServer.getServer()
+                .initiateShutdown();
+        }
+    }
+
+    private void buildArena() {
+        for (int x = -ARENA_RADIUS; x <= ARENA_RADIUS; x++) {
+            for (int z = -ARENA_RADIUS; z <= ARENA_RADIUS; z++) {
+                int bx = originX + x;
+                int bz = originZ + z;
+                world.setBlock(bx, originY - 3, bz, Blocks.dirt, 0, 2);
+                world.setBlock(bx, originY - 2, bz, Blocks.dirt, 0, 2);
+                world.setBlock(bx, originY - 1, bz, Blocks.grass, 0, 2);
+                for (int y = 0; y < ARENA_HEIGHT; y++) {
+                    world.setBlock(bx, originY + y, bz, Blocks.air, 0, 2);
+                }
+            }
+        }
+    }
+
+    private void clearArena() {
+        AxisAlignedBB box = AxisAlignedBB.getBoundingBox(
+            originX - ARENA_RADIUS - 2,
+            originY - 4,
+            originZ - ARENA_RADIUS - 2,
+            originX + ARENA_RADIUS + 3,
+            originY + ARENA_HEIGHT + 2,
+            originZ + ARENA_RADIUS + 3);
+        for (Object o : world.getEntitiesWithinAABB(Entity.class, box)) {
+            if (!(o instanceof EntityPlayer)) {
+                ((Entity) o).setDead();
+            }
+        }
+    }
+
+    private void dumpTraces() {
+        File dir = MinecraftServer.getServer()
+            .getFile("logs/behavioral/gametest");
+        for (Entity entity : context.spawned()) {
+            if (!(entity instanceof BehavioralHost)) {
+                continue;
+            }
+            Brain<?> brain = ((BehavioralHost) entity).behavioralBrain();
+            if (brain == null) {
+                continue;
+            }
+            StringBuilder text = new StringBuilder(definition.name).append('\n')
+                .append(brain.describe())
+                .append('\n');
+            for (TraceRecord record : brain.records()) {
+                text.append('\n')
+                    .append(record)
+                    .append('\n');
+            }
+            File file = new File(dir, definition.name + "-" + entity.getEntityId() + ".txt");
+            try {
+                Files.createDirectories(dir.toPath());
+                Files.write(
+                    file.toPath(),
+                    text.toString()
+                        .getBytes(StandardCharsets.UTF_8));
+                say(EnumChatFormatting.GRAY + "  trace: " + file.getPath());
+            } catch (IOException e) {
+                Behavioral.LOG.error("Couldn't write {}", file, e);
+            }
+        }
+    }
+
+    private void writeReport(int failures) {
+        double total = 0;
+        StringBuilder cases = new StringBuilder();
+        for (Result result : results) {
+            total += result.seconds;
+            cases.append(
+                String.format(
+                    Locale.ROOT,
+                    "  <testcase classname=\"behavioral.gametest\" name=\"%s\" time=\"%.3f\"",
+                    xml(result.name),
+                    result.seconds));
+            if (result.failure == null) {
+                cases.append("/>\n");
+            } else {
+                cases.append(">\n    <failure message=\"")
+                    .append(xml(result.failure))
+                    .append("\"/>\n  </testcase>\n");
+            }
+        }
+        String report = String.format(
+            Locale.ROOT,
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                + "<testsuite name=\"behavioral.gametest\" tests=\"%d\" failures=\"%d\" errors=\"0\" time=\"%.3f\">\n"
+                + "%s</testsuite>\n",
+            results.size(),
+            failures,
+            total,
+            cases);
+        File file = MinecraftServer.getServer()
+            .getFile("gametest-results/TEST-behavioral-gametest.xml");
+        try {
+            Files.createDirectories(
+                file.getParentFile()
+                    .toPath());
+            Files.write(file.toPath(), report.getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            Behavioral.LOG.error("Couldn't write {}", file, e);
+        }
+    }
+
+    private void say(String message) {
+        say(new ChatComponentText(message));
+    }
+
+    private void say(IChatComponent message) {
+        Behavioral.LOG.info(
+            "[gametest] {}",
+            message.getUnformattedText()
+                .replaceAll("\u00a7.", ""));
+        boolean reporterGone = reporter instanceof EntityPlayerMP
+            && ((EntityPlayerMP) reporter).playerNetServerHandler == null;
+        if (reporter != null && reporter != MinecraftServer.getServer() && !reporterGone) {
+            reporter.addChatMessage(message);
+        }
+    }
+
+    private static String xml(String text) {
+        return text.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+            .replace("§", "");
+    }
+
+    private static final class Result {
+
+        final String name;
+        final String failure;
+        final double seconds;
+
+        Result(String name, String failure, double seconds) {
+            this.name = name;
+            this.failure = failure;
+            this.seconds = seconds;
+        }
+    }
+}

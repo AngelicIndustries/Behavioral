@@ -13,9 +13,12 @@ import net.minecraft.command.ICommandSender;
 import net.minecraft.command.WrongUsageException;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.event.ClickEvent;
+import net.minecraft.event.HoverEvent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
@@ -25,6 +28,8 @@ import industries.angelic.behavioral.Behavioral;
 import industries.angelic.behavioral.core.trace.TraceRecord;
 import industries.angelic.behavioral.entity.BehavioralHost;
 import industries.angelic.behavioral.entity.Brain;
+import industries.angelic.behavioral.gametest.GameTestRunner;
+import industries.angelic.behavioral.gametest.GameTests;
 import industries.angelic.behavioral.inspect.BannerText;
 import industries.angelic.behavioral.inspect.Banners;
 import industries.angelic.behavioral.inspect.Traits;
@@ -43,7 +48,7 @@ public final class CommandBehavioral extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/behavioral <traits [id] | toggle <activity> [id] | banners [id] | watch [id] | unwatch | spawn [count] | "
+        return "/behavioral <test [all|name|stop] | traits [id] | toggle <activity> [id] | banners [id] | watch [id] | unwatch | spawn [count] | "
             + "set <key> <value|clear> | report | dump [id]>";
     }
 
@@ -76,6 +81,9 @@ public final class CommandBehavioral extends CommandBase {
                 break;
             case "set":
                 set(sender, args);
+                break;
+            case "test":
+                test(sender, args);
                 break;
             case "traits":
                 traits(sender, target(sender, args, 1));
@@ -190,6 +198,44 @@ public final class CommandBehavioral extends CommandBase {
             throw new CommandException("Couldn't write " + file + ": " + e.getMessage());
         }
         send(sender, "Wrote " + records.size() + " records to " + file.getPath());
+    }
+
+    /** Lists the game tests as clickable chips, runs some, or stops the run. */
+    private void test(ICommandSender sender, String[] args) {
+        if (args.length < 2) {
+            IChatComponent line = new ChatComponentText(EnumChatFormatting.YELLOW + "Game tests ");
+            line.appendSibling(chip("[all]", "/behavioral test all", "Run every game test"));
+            for (GameTests.Definition definition : GameTests.all()) {
+                line.appendSibling(new ChatComponentText(" "));
+                line.appendSibling(
+                    chip(
+                        "[" + definition.name.substring(definition.name.indexOf('.') + 1) + "]",
+                        "/behavioral test " + definition.name,
+                        definition.name + (definition.description.isEmpty() ? "" : "\n" + definition.description)));
+            }
+            sender.addChatMessage(line);
+            return;
+        }
+        if (args[1].equals("stop")) {
+            GameTestRunner.stop();
+            return;
+        }
+        List<GameTests.Definition> tests = GameTests.matching(args[1]);
+        if (tests.isEmpty()) {
+            throw new CommandException("No game test matches " + args[1]);
+        }
+        if (!GameTestRunner.start(tests, sender, false)) {
+            throw new CommandException("Game tests are already running; /behavioral test stop");
+        }
+    }
+
+    private static IChatComponent chip(String text, String command, String hover) {
+        ChatComponentText chip = new ChatComponentText(text);
+        chip.getChatStyle()
+            .setColor(EnumChatFormatting.AQUA)
+            .setChatClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command))
+            .setChatHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ChatComponentText(hover)));
+        return chip;
     }
 
     private void traits(ICommandSender sender, Brain<?> brain) {
