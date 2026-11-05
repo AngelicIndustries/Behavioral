@@ -211,6 +211,24 @@ public class ActivitySelectorTest {
     }
 
     @Test
+    public void haltedSelectorResumesItsActivity() {
+        Agent<TestBody> agent = agent(
+            ActivitySelector.Choice.BEST,
+            activity("graze").run(probes.action("graze")),
+            activity("walk").run(probes.action("walk")));
+        want.put("graze", 0.6f);
+        want.put("walk", 0.3f);
+        agent.tick();
+        want.put("walk", 0.65f);
+
+        agent.halt("a reflex took over");
+        agent.tick();
+
+        assertEquals("graze", running(agent));
+        assertEquals(2, probes.get("graze").starts);
+    }
+
+    @Test
     public void activityThatLosesInterestIsDroppedAndRetriedLater() {
         Agent<TestBody> agent = agent(
             ActivitySelector.Choice.BEST,
@@ -287,8 +305,10 @@ public class ActivitySelectorTest {
     public void weightedChoiceFollowsTheScores() {
         Agent<TestBody> agent = agent(
             ActivitySelector.Choice.WEIGHTED,
-            activity("graze").run(probes.action("graze")),
-            activity("walk").run(probes.action("walk")));
+            activity("graze").resumable(false)
+                .run(probes.action("graze")),
+            activity("walk").resumable(false)
+                .run(probes.action("walk")));
         want.put("graze", 0.75f);
         want.put("walk", 0.25f);
         int grazes = 0;

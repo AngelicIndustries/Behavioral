@@ -2,7 +2,9 @@ package industries.angelic.behavioral.testmob;
 
 import java.util.Random;
 
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.DamageSource;
 
 import industries.angelic.behavioral.core.Agent;
 import industries.angelic.behavioral.core.decide.Activity;
@@ -17,20 +19,25 @@ import industries.angelic.behavioral.core.motion.Look;
 import industries.angelic.behavioral.core.motion.Move;
 import industries.angelic.behavioral.core.motion.WalkProfile;
 import industries.angelic.behavioral.core.node.Nodes;
+import industries.angelic.behavioral.core.node.StateMachine;
 import industries.angelic.behavioral.core.node.Status;
 import industries.angelic.behavioral.core.node.Task;
 import industries.angelic.behavioral.entity.Behavior;
 import industries.angelic.behavioral.entity.Walker;
+import industries.angelic.behavioral.entity.reflex.LeaveLiquid;
 
 /**
- * The test cow flees from nearby players and otherwise chooses between grazing, walking and looking around. Hunger
- * rises over time and drives grazing. Deliberately small; it exists to exercise the runtime.
+ * The test cow headbutts a player who hit it, flees from nearby players, and otherwise chooses between grazing,
+ * walking and looking around. Hunger rises over time and drives grazing. It swims out of water by reflex.
+ * Deliberately small; it exists to exercise the runtime.
  */
 public final class TestCowBehavior {
 
     static final Key<EntityPlayer> THREAT = Key.of("threat", EntityPlayer.class, Persistence.REDERIVE);
     static final Key<Float> HUNGER = Key.of("hunger", Float.class, Persistence.PERSIST);
     static final Key<Integer> GRAZES = Key.of("grazes", Integer.class, Persistence.PERSIST);
+    static final Key<EntityPlayer> ATTACKER = Key.of("attacker", EntityPlayer.class, Persistence.REDERIVE);
+    static final Key<Boolean> CHARGING = Key.of("charging", Boolean.class, Persistence.TRANSIENT);
 
     private static final double NOTICE_RANGE = 7;
     private static final double FORGET_RANGE = 12;
@@ -42,11 +49,42 @@ public final class TestCowBehavior {
     private static final float EATEN_PER_TICK = 1f / 550f;
     private static final float SATED = 0.1f;
     private static final int MAX_GRAZE_TICKS = 400;
+    private static final double REVENGE_RANGE = 16;
+    private static final float CHARGE_SPEED = 2.2f;
+    private static final double HIT_DISTANCE = 1.8;
+
+    /** Wind up facing the attacker, charge, then stand a moment. Interrupted, it clears the charging flag. */
+    private static final StateMachine<EntityTestCow> HEADBUTT = StateMachine.<EntityTestCow>named("butt")
+        .state(
+            "windup",
+            s -> s.run(Nodes.action("aim", Aim::new))
+                .after(15, "charge"))
+        .state(
+            "charge",
+            s -> s.run(Nodes.action("dash", Dash::new))
+                .onEnter(
+                    a -> a.memory()
+                        .set(CHARGING, true))
+                .onExit(
+                    a -> a.memory()
+                        .remove(CHARGING))
+                .onSuccess("recover")
+                .onFailure(StateMachine.FAIL)
+                .after(40, "recover"))
+        .state("recover", s -> s.after(25, StateMachine.SUCCEED))
+        .build();
 
     public static final Behavior<EntityTestCow> BEHAVIOR = Behavior
         .builder(
             ActivitySelector.of(
-                "root",
+                "mind",
+                Activity.<EntityTestCow>named("headbutt")
+                    .rank(3)
+                    .score(Consideration.has(ATTACKER))
+                    .cooldown(200)
+                    .retryAfter(100)
+                    .resumable(false)
+                    .run(HEADBUTT),
                 Activity.<EntityTestCow>named("flee")
                     .rank(2)
                     .score(Consideration.has(THREAT))
@@ -72,6 +110,8 @@ public final class TestCowBehavior {
                     .inertia(0.15f)
                     .run(Nodes.action("look", Gaze::new))))
         .walk(WalkProfile.DEFAULT.withTurnRate(15f))
+        .reflex(LeaveLiquid.reflex())
+        .sensor(TestCowBehavior::senseAttacker)
         .sensor(TestCowBehavior::senseThreat)
         .sensor(TestCowBehavior::getHungry)
         .persist(HUNGER)
@@ -93,6 +133,20 @@ public final class TestCowBehavior {
         }
         agent.memory()
             .set(THREAT, cow.worldObj.getClosestVulnerablePlayerToEntity(cow, NOTICE_RANGE));
+    }
+
+    /** Remembers the player who last hurt the cow, while they are close and vulnerable. */
+    private static void senseAttacker(Agent<EntityTestCow> agent) {
+        EntityTestCow cow = agent.host();
+        EntityLivingBase revenge = cow.getAITarget();
+        EntityPlayer attacker = null;
+        if (revenge instanceof EntityPlayer && revenge.isEntityAlive()
+            && !((EntityPlayer) revenge).capabilities.disableDamage
+            && cow.getDistanceToEntity(revenge) < REVENGE_RANGE) {
+            attacker = (EntityPlayer) revenge;
+        }
+        agent.memory()
+            .set(ATTACKER, attacker);
     }
 
     private static void getHungry(Agent<EntityTestCow> agent) {
@@ -130,6 +184,57 @@ public final class TestCowBehavior {
             EntityTestCow cow = agent.host();
             float away = Angles.yawToward(cow.posX - threat.posX, cow.posZ - threat.posZ);
             request(agent, Walker.MOVE, Move.heading(away, FLEE_SPEED));
+            return Status.RUNNING;
+        }
+    }
+
+    /** Turns to face the attacker with its head lowered. */
+    static final class Aim extends Task<EntityTestCow> {
+
+        Aim(String path) {
+            super(path);
+        }
+
+        @Override
+        protected Status onTick(Agent<EntityTestCow> agent) {
+            EntityPlayer attacker = agent.memory()
+                .get(ATTACKER);
+            if (attacker == null) {
+                return Status.FAILURE;
+            }
+            request(agent, Walker.MOVE, Move.faceToward(attacker.posX, attacker.posY, attacker.posZ));
+            request(agent, Walker.LOOK, Look.at(attacker.posX, attacker.posY, attacker.posZ));
+            return Status.RUNNING;
+        }
+    }
+
+    /** Runs at the attacker; on contact, hurts and throws them back, but only if the hit was accepted. */
+    static final class Dash extends Task<EntityTestCow> {
+
+        Dash(String path) {
+            super(path);
+        }
+
+        @Override
+        protected Status onTick(Agent<EntityTestCow> agent) {
+            EntityPlayer attacker = agent.memory()
+                .get(ATTACKER);
+            if (attacker == null) {
+                return Status.FAILURE;
+            }
+            EntityTestCow cow = agent.host();
+            if (cow.getDistanceToEntity(attacker) < HIT_DISTANCE) {
+                if (attacker.attackEntityFrom(DamageSource.causeMobDamage(cow), 2f)) {
+                    double dx = attacker.posX - cow.posX;
+                    double dz = attacker.posZ - cow.posZ;
+                    double length = Math.max(0.01, Math.sqrt(dx * dx + dz * dz));
+                    attacker.addVelocity(dx / length * 0.8, 0.35, dz / length * 0.8);
+                    attacker.velocityChanged = true;
+                }
+                return Status.SUCCESS;
+            }
+            request(agent, Walker.MOVE, Move.toward(attacker.posX, attacker.posY, attacker.posZ, CHARGE_SPEED));
+            request(agent, Walker.LOOK, Look.at(attacker.posX, attacker.posY + attacker.getEyeHeight(), attacker.posZ));
             return Status.RUNNING;
         }
     }

@@ -57,7 +57,7 @@ public final class Brain<E extends EntityLiving> {
         this.behavior = behavior;
         this.agent = new Agent<>(
             entity,
-            behavior.root(),
+            behavior.tree(),
             entity.getRNG()
                 .nextLong(),
             trace);

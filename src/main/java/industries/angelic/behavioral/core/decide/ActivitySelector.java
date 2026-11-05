@@ -22,7 +22,8 @@ import industries.angelic.behavioral.core.node.Task;
  * interrupts fires, and must beat the running score plus its inertia.</li>
  * <li>A running activity's score fades as it loses interest; at zero it is dropped and must wait before retrying.
  * Failing has the same wait; finishing has the activity's cooldown.</li>
- * <li>An activity pre-empted by a higher rank is resumed afterwards if it is still an option.</li>
+ * <li>An activity pre-empted by a higher rank, or halted with the selector, is resumed afterwards if it is still an
+ * option.</li>
  * <li>Fresh choices within a rank are weighted by score, or simply the best.</li>
  * </ul>
  * Each activity's tree runs at {@code <selector>/<activity>}. Requests made by a tree in the tick it finishes are
@@ -146,12 +147,18 @@ public final class ActivitySelector<H> extends Node<H> {
 
         @Override
         protected void onHalt(Agent<H> agent) {
+            resume = -1;
             if (current >= 0) {
                 bodies.get(current)
                     .halt(agent);
+                // A parent or a reflex interrupted us; pick the same activity up again when we run next.
+                if (activities.get(current)
+                    .isResumable()) {
+                    resume = current;
+                    resumeUntil = agent.currentTick() + resumeWindow;
+                }
             }
             current = -1;
-            resume = -1;
         }
 
         private void score(Agent<H> agent, long now) {

@@ -10,6 +10,8 @@ import java.util.Set;
 import net.minecraft.entity.EntityLiving;
 
 import industries.angelic.behavioral.core.Sensor;
+import industries.angelic.behavioral.core.decide.Activity;
+import industries.angelic.behavioral.core.decide.Reflexes;
 import industries.angelic.behavioral.core.memory.Key;
 import industries.angelic.behavioral.core.memory.Persistence;
 import industries.angelic.behavioral.core.motion.WalkProfile;
@@ -19,14 +21,25 @@ import industries.angelic.behavioral.core.node.Node;
 public final class Behavior<E extends EntityLiving> {
 
     private final Node<E> root;
+    private final Node<E> tree;
+    private final List<Reflex<E>> reflexes;
     private final WalkProfile walk;
     private final List<Sensor<E>> sensors;
     private final List<Key<?>> persisted;
 
     private Behavior(Builder<E> builder) {
         this.root = builder.root;
+        this.reflexes = Collections.unmodifiableList(new ArrayList<>(builder.reflexes));
+        List<Activity<E>> reflexActivities = new ArrayList<>();
+        List<Sensor<E>> allSensors = new ArrayList<>();
+        for (Reflex<E> reflex : reflexes) {
+            reflexActivities.add(reflex.activity());
+            allSensors.addAll(reflex.sensors());
+        }
+        allSensors.addAll(builder.sensors);
+        this.tree = Reflexes.wrap(root, reflexActivities);
         this.walk = builder.walk;
-        this.sensors = Collections.unmodifiableList(new ArrayList<>(builder.sensors));
+        this.sensors = Collections.unmodifiableList(allSensors);
         this.persisted = Collections.unmodifiableList(new ArrayList<>(builder.persisted));
     }
 
@@ -34,14 +47,25 @@ public final class Behavior<E extends EntityLiving> {
         return new Builder<>(root);
     }
 
+    /** The behaviour as defined, without reflexes. */
     public Node<E> root() {
         return root;
+    }
+
+    /** What actually runs: the behaviour under its reflexes. */
+    public Node<E> tree() {
+        return tree;
+    }
+
+    public List<Reflex<E>> reflexes() {
+        return reflexes;
     }
 
     public WalkProfile walk() {
         return walk;
     }
 
+    /** Reflex sensors first, then the behaviour's own. */
     public List<Sensor<E>> sensors() {
         return sensors;
     }
@@ -56,6 +80,7 @@ public final class Behavior<E extends EntityLiving> {
         private final Node<E> root;
         private WalkProfile walk = WalkProfile.DEFAULT;
         private final List<Sensor<E>> sensors = new ArrayList<>();
+        private final List<Reflex<E>> reflexes = new ArrayList<>();
         private final List<Key<?>> persisted = new ArrayList<>();
         private final Set<String> persistedNames = new HashSet<>();
 
@@ -70,6 +95,12 @@ public final class Behavior<E extends EntityLiving> {
 
         public Builder<E> sensor(Sensor<E> sensor) {
             sensors.add(Objects.requireNonNull(sensor, "sensor"));
+            return this;
+        }
+
+        /** Adds a reflex, which pre-empts the behaviour while it applies. */
+        public Builder<E> reflex(Reflex<E> reflex) {
+            reflexes.add(Objects.requireNonNull(reflex, "reflex"));
             return this;
         }
 
