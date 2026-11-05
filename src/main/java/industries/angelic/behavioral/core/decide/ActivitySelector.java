@@ -213,7 +213,7 @@ public final class ActivitySelector<H> extends Node<H> {
                 int ran = current;
                 status = tickCurrent(agent);
                 if (status != Status.RUNNING) {
-                    finish(ran, status, now);
+                    finish(agent, ran, status, now);
                     int next = choose(agent, now, ran);
                     if (explain) {
                         reason = name(ran) + (status == Status.SUCCESS ? " finished" : " failed")
@@ -224,7 +224,7 @@ public final class ActivitySelector<H> extends Node<H> {
                         int second = current;
                         Status nextStatus = tickCurrent(agent);
                         if (nextStatus != Status.RUNNING) {
-                            finish(second, nextStatus, now);
+                            finish(agent, second, nextStatus, now);
                         } else {
                             status = Status.RUNNING;
                         }
@@ -470,12 +470,22 @@ public final class ActivitySelector<H> extends Node<H> {
             return status;
         }
 
-        private void finish(int index, Status status, long now) {
+        private void finish(Agent<H> agent, int index, Status status, long now) {
             Activity<H> activity = activities.get(index);
             if (status == Status.FAILURE) {
                 readyAt[index] = now + activity.retryAfter();
-            } else if (activity.cooldown() > 0) {
-                readyAt[index] = now + activity.cooldown();
+            } else {
+                if (activity.cooldown() > 0) {
+                    readyAt[index] = now + activity.cooldown();
+                }
+                // Only the stimulus it answered: one renewed while it ran, like a second hit, is kept.
+                for (Key<?> key : activity.consumes()) {
+                    if (agent.memory()
+                        .writtenAt(key) <= startedAt) {
+                        agent.memory()
+                            .remove(key);
+                    }
+                }
             }
             if (current == index) {
                 current = -1;

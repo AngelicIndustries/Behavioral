@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.function.Predicate;
 
 import industries.angelic.behavioral.core.Agent;
+import industries.angelic.behavioral.core.memory.Key;
 import industries.angelic.behavioral.core.node.Node;
 
 /**
@@ -27,6 +28,7 @@ public final class Activity<H> {
     private final int retryAfter;
     private final int cooldown;
     private final boolean resumable;
+    private final List<Key<?>> consumes;
 
     private Activity(Builder<H> builder, Node<H> body) {
         this.name = builder.name;
@@ -41,6 +43,7 @@ public final class Activity<H> {
         this.retryAfter = builder.retryAfter;
         this.cooldown = builder.cooldown;
         this.resumable = builder.resumable;
+        this.consumes = Collections.unmodifiableList(new ArrayList<>(builder.consumes));
     }
 
     public static <H> Builder<H> named(String name) {
@@ -95,6 +98,11 @@ public final class Activity<H> {
         return resumable;
     }
 
+    /** Memory entries removed when this activity succeeds: the stimulus it answered. */
+    public List<Key<?>> consumes() {
+        return consumes;
+    }
+
     @Override
     public String toString() {
         return name;
@@ -133,6 +141,7 @@ public final class Activity<H> {
         private int retryAfter = 40;
         private int cooldown;
         private boolean resumable = true;
+        private final List<Key<?>> consumes = new ArrayList<>();
 
         private Builder(String name) {
             if (name == null || name.isEmpty() || name.indexOf('/') >= 0) {
@@ -210,6 +219,16 @@ public final class Activity<H> {
         /** Whether to come back to this after a higher rank interrupted it. Default true. */
         public Builder<H> resumable(boolean resumable) {
             this.resumable = resumable;
+            return this;
+        }
+
+        /**
+         * Removes {@code key} from memory when the activity succeeds, so one stimulus gets one response: a mob that
+         * headbutts whoever hurt it consumes the memory of that hurt, and only a new hurt starts another headbutt.
+         * An entry written again while the activity ran is kept, so a hit during the response isn't lost.
+         */
+        public Builder<H> consumes(Key<?> key) {
+            consumes.add(Objects.requireNonNull(key, "key"));
             return this;
         }
 

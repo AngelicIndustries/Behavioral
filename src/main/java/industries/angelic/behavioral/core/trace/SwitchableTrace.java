@@ -67,6 +67,11 @@ public final class SwitchableTrace implements Trace {
     }
 
     @Override
+    public void memoryForgotten(Key<?> key, long age) {
+        target.memoryForgotten(key, age);
+    }
+
+    @Override
     public void decision(String path, String detail) {
         target.decision(path, detail);
     }

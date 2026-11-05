@@ -26,7 +26,8 @@ Status: phase 2 (decision layer) in progress; activity selection, choreography a
 
 The dev environment registers a test cow. It flees from players and otherwise chooses between grazing, walking
 and looking around. Hunger rises over time and makes grazing more attractive. Hit it in survival and it winds up,
-charges and headbutts you once. Push it into water and it swims to the nearest shore by reflex.
+charges and headbutts you, once per hit; it remembers a hit for 10 seconds. Push it into water and it swims to the
+nearest shore by reflex.
 
 1. `/behavioral spawn 3` spawns three around you.
 2. `/behavioral traits` lists the nearest (or watched) cow's activities as clickable chips: green is on, red and

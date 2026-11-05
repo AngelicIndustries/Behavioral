@@ -18,9 +18,20 @@ public final class Memory {
         this.trace = trace;
     }
 
-    /** Called by the agent at the start of each tick. */
+    /** Called by the agent at the start of each tick. Forgets entries whose lifetime ran out. */
     public void advance(long tick) {
         now = tick;
+        Iterator<Map.Entry<Key<?>, Entry>> it = entries.entrySet()
+            .iterator();
+        while (it.hasNext()) {
+            Map.Entry<Key<?>, Entry> e = it.next();
+            int lifetime = e.getKey()
+                .lifetime();
+            if (lifetime > 0 && now - e.getValue().writtenAt >= lifetime) {
+                it.remove();
+                trace.memoryForgotten(e.getKey(), now - e.getValue().writtenAt);
+            }
+        }
     }
 
     public <T> T get(Key<T> key) {

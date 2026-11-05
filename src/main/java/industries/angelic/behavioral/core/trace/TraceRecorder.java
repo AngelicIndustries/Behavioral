@@ -108,6 +108,11 @@ public final class TraceRecorder implements Trace {
     }
 
     @Override
+    public void memoryForgotten(Key<?> key, long age) {
+        add(TraceEvent.Kind.MEMORY_WRITTEN, key.name(), "forgotten after " + age + " ticks");
+    }
+
+    @Override
     public void decision(String path, String detail) {
         add(TraceEvent.Kind.DECISION, path, detail);
     }

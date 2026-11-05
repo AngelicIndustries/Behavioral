@@ -1,6 +1,7 @@
 package industries.angelic.behavioral.core;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -13,6 +14,9 @@ import org.junit.Test;
 
 import industries.angelic.behavioral.core.decide.Activity;
 import industries.angelic.behavioral.core.decide.ActivitySelector;
+import industries.angelic.behavioral.core.decide.Consideration;
+import industries.angelic.behavioral.core.memory.Key;
+import industries.angelic.behavioral.core.memory.Persistence;
 import industries.angelic.behavioral.core.node.Status;
 import industries.angelic.behavioral.core.trace.TraceEvent;
 import industries.angelic.behavioral.core.trace.TraceRecorder;
@@ -350,6 +354,71 @@ public class ActivitySelectorTest {
             .set(ActivitySelector.DISABLED, null);
         agent.tick();
         assertEquals("flee", running(agent));
+    }
+
+    private static final Key<String> HIT = Key.of("hit", String.class, Persistence.TRANSIENT);
+
+    private Agent<TestBody> butter() {
+        return agent(
+            ActivitySelector.Choice.BEST,
+            Activity.<TestBody>named("headbutt")
+                .rank(2)
+                .score(Consideration.has(HIT))
+                .consumes(HIT)
+                .run(probes.action("butt")),
+            activity("graze").run(probes.action("graze")));
+    }
+
+    @Test
+    public void successConsumesTheStimulus() {
+        Agent<TestBody> agent = butter();
+        want.put("graze", 0.5f);
+        agent.memory()
+            .set(HIT, "player");
+        agent.tick();
+        assertEquals("headbutt", running(agent));
+
+        probes.get("butt")
+            .returning(Status.SUCCESS);
+        agent.tick();
+        assertFalse(
+            agent.memory()
+                .has(HIT));
+        assertEquals("graze", running(agent));
+    }
+
+    @Test
+    public void failureKeepsTheStimulus() {
+        Agent<TestBody> agent = butter();
+        want.put("graze", 0.5f);
+        agent.memory()
+            .set(HIT, "player");
+        agent.tick();
+        probes.get("butt")
+            .returning(Status.FAILURE);
+        agent.tick();
+        assertTrue(
+            agent.memory()
+                .has(HIT));
+    }
+
+    @Test
+    public void aStimulusRenewedDuringTheResponseIsKept() {
+        Agent<TestBody> agent = butter();
+        want.put("graze", 0.5f);
+        agent.memory()
+            .set(HIT, "player");
+        agent.tick();
+        agent.tick();
+        // Hit again while the headbutt runs.
+        agent.memory()
+            .set(HIT, "player");
+        probes.get("butt")
+            .returning(Status.SUCCESS);
+        agent.tick();
+        assertTrue(
+            agent.memory()
+                .has(HIT));
     }
 
     @Test

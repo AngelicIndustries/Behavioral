@@ -37,6 +37,9 @@ public interface Trace {
     /** {@code value} is null when the entry was removed. */
     default void memoryWritten(Key<?> key, Object value) {}
 
+    /** An entry with a lifetime was forgotten after {@code age} ticks without a write. */
+    default void memoryForgotten(Key<?> key, long age) {}
+
     /** Why a selector chose, kept or switched what it runs. */
     default void decision(String path, String detail) {}
 

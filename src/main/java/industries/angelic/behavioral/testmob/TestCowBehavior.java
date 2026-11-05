@@ -23,6 +23,7 @@ import industries.angelic.behavioral.core.node.StateMachine;
 import industries.angelic.behavioral.core.node.Status;
 import industries.angelic.behavioral.core.node.Task;
 import industries.angelic.behavioral.entity.Behavior;
+import industries.angelic.behavioral.entity.Senses;
 import industries.angelic.behavioral.entity.Walker;
 import industries.angelic.behavioral.entity.reflex.LeaveLiquid;
 
@@ -36,7 +37,9 @@ public final class TestCowBehavior {
     static final Key<EntityPlayer> THREAT = Key.of("threat", EntityPlayer.class, Persistence.REDERIVE);
     static final Key<Float> HUNGER = Key.of("hunger", Float.class, Persistence.PERSIST);
     static final Key<Integer> GRAZES = Key.of("grazes", Integer.class, Persistence.PERSIST);
-    static final Key<EntityPlayer> ATTACKER = Key.of("attacker", EntityPlayer.class, Persistence.REDERIVE);
+    /** Who hurt the cow, remembered for ten seconds after the last hit. */
+    static final Key<EntityLivingBase> ATTACKER = Key.of("attacker", EntityLivingBase.class, Persistence.REDERIVE)
+        .forgetAfter(200);
     static final Key<Boolean> CHARGING = Key.of("charging", Boolean.class, Persistence.TRANSIENT);
 
     private static final double NOTICE_RANGE = 7;
@@ -49,7 +52,6 @@ public final class TestCowBehavior {
     private static final float EATEN_PER_TICK = 1f / 550f;
     private static final float SATED = 0.1f;
     private static final int MAX_GRAZE_TICKS = 400;
-    private static final double REVENGE_RANGE = 16;
     private static final float CHARGE_SPEED = 2.2f;
     private static final double HIT_DISTANCE = 1.8;
 
@@ -81,7 +83,9 @@ public final class TestCowBehavior {
                 Activity.<EntityTestCow>named("headbutt")
                     .rank(3)
                     .score(Consideration.has(ATTACKER))
-                    .cooldown(200)
+                    // One headbutt per hit: a successful one answers the hit, and a short rest follows.
+                    .consumes(ATTACKER)
+                    .cooldown(40)
                     .retryAfter(100)
                     .resumable(false)
                     .run(HEADBUTT),
@@ -111,7 +115,9 @@ public final class TestCowBehavior {
                     .run(Nodes.action("look", Gaze::new))))
         .walk(WalkProfile.DEFAULT.withTurnRate(15f))
         .reflex(LeaveLiquid.reflex())
-        .sensor(TestCowBehavior::senseAttacker)
+        .sense(
+            Senses.<EntityTestCow>hurtBy(ATTACKER)
+                .only(Senses::vulnerablePlayer))
         .sensor(TestCowBehavior::senseThreat)
         .sensor(TestCowBehavior::getHungry)
         .persist(HUNGER)
@@ -125,28 +131,12 @@ public final class TestCowBehavior {
         EntityTestCow cow = agent.host();
         EntityPlayer current = agent.memory()
             .get(THREAT);
-        if (current != null && current.isEntityAlive()
-            && !current.capabilities.disableDamage
-            && current.worldObj == cow.worldObj
+        if (current != null && !current.capabilities.disableDamage
             && Hysteresis.below(true, cow.getDistanceToEntity(current), NOTICE_RANGE, FORGET_RANGE)) {
             return;
         }
         agent.memory()
             .set(THREAT, cow.worldObj.getClosestVulnerablePlayerToEntity(cow, NOTICE_RANGE));
-    }
-
-    /** Remembers the player who last hurt the cow, while they are close and vulnerable. */
-    private static void senseAttacker(Agent<EntityTestCow> agent) {
-        EntityTestCow cow = agent.host();
-        EntityLivingBase revenge = cow.getAITarget();
-        EntityPlayer attacker = null;
-        if (revenge instanceof EntityPlayer && revenge.isEntityAlive()
-            && !((EntityPlayer) revenge).capabilities.disableDamage
-            && cow.getDistanceToEntity(revenge) < REVENGE_RANGE) {
-            attacker = (EntityPlayer) revenge;
-        }
-        agent.memory()
-            .set(ATTACKER, attacker);
     }
 
     private static void getHungry(Agent<EntityTestCow> agent) {
@@ -197,7 +187,7 @@ public final class TestCowBehavior {
 
         @Override
         protected Status onTick(Agent<EntityTestCow> agent) {
-            EntityPlayer attacker = agent.memory()
+            EntityLivingBase attacker = agent.memory()
                 .get(ATTACKER);
             if (attacker == null) {
                 return Status.FAILURE;
@@ -217,7 +207,7 @@ public final class TestCowBehavior {
 
         @Override
         protected Status onTick(Agent<EntityTestCow> agent) {
-            EntityPlayer attacker = agent.memory()
+            EntityLivingBase attacker = agent.memory()
                 .get(ATTACKER);
             if (attacker == null) {
                 return Status.FAILURE;

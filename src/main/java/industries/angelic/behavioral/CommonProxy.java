@@ -1,5 +1,7 @@
 package industries.angelic.behavioral;
 
+import net.minecraftforge.common.MinecraftForge;
+
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
@@ -7,6 +9,7 @@ import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
 import cpw.mods.fml.common.registry.EntityRegistry;
 import industries.angelic.behavioral.command.CommandBehavioral;
+import industries.angelic.behavioral.entity.EventRouter;
 import industries.angelic.behavioral.inspect.Banners;
 import industries.angelic.behavioral.network.Network;
 import industries.angelic.behavioral.testmob.EntityTestCow;
@@ -25,6 +28,7 @@ public class CommonProxy {
         FMLCommonHandler.instance()
             .bus()
             .register(new Banners());
+        MinecraftForge.EVENT_BUS.register(new EventRouter());
     }
 
     public void postInit(FMLPostInitializationEvent event) {}

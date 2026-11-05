@@ -38,6 +38,12 @@ public interface Consideration<H> {
         };
     }
 
+    /** 1 while {@code key} was written within the last {@code ticks} ticks, 0 otherwise. */
+    static <H> Consideration<H> recent(Key<?> key, int ticks) {
+        return agent -> agent.memory()
+            .age(key) < ticks ? 1f : 0f;
+    }
+
     /** Ticks since {@code key} was written, through a curve; an absent entry counts as infinitely old. */
     static <H> Consideration<H> age(Key<?> key, Curve curve) {
         return agent -> curve.apply(

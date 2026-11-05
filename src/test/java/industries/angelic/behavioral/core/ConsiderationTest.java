@@ -101,6 +101,22 @@ public class ConsiderationTest {
     }
 
     @Test
+    public void recentMeansWrittenWithinTheWindow() {
+        Key<String> hit = Key.of("hit", String.class, Persistence.TRANSIENT);
+        Agent<TestBody> agent = new Agent<>(new TestBody(), Nodes.condition("idle", a -> true), 1L, Trace.NONE);
+        Consideration<TestBody> recent = Consideration.recent(hit, 3);
+        agent.tick();
+        assertEquals(0f, recent.score(agent), EPSILON);
+        agent.memory()
+            .set(hit, "player");
+        agent.tick();
+        agent.tick();
+        assertEquals(1f, recent.score(agent), EPSILON);
+        agent.tick();
+        assertEquals(0f, recent.score(agent), EPSILON);
+    }
+
+    @Test
     public void hysteresisHoldsUntilTheOtherThreshold() {
         // A threat noticed within 7 blocks stays noticed until it is beyond 12.
         boolean on = Hysteresis.below(false, 9, 7, 12);

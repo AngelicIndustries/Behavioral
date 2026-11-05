@@ -16,6 +16,8 @@ import industries.angelic.behavioral.core.memory.Persistence;
 import industries.angelic.behavioral.core.node.Nodes;
 import industries.angelic.behavioral.core.node.Status;
 import industries.angelic.behavioral.core.trace.Trace;
+import industries.angelic.behavioral.core.trace.TraceEvent;
+import industries.angelic.behavioral.core.trace.TraceRecorder;
 
 public class MemoryTest {
 
@@ -37,6 +39,38 @@ public class MemoryTest {
         assertEquals(Long.MAX_VALUE, memory.age(TARGET));
         assertEquals(-1, memory.writtenAt(TARGET));
         assertEquals("none", memory.get(TARGET, "none"));
+    }
+
+    @Test
+    public void entriesWithALifetimeAreForgottenUnlessRenewed() {
+        Key<String> attacker = Key.of("attacker", String.class, Persistence.REDERIVE)
+            .forgetAfter(5);
+        TraceRecorder trace = new TraceRecorder(10);
+        Memory recorded = new Memory(trace);
+        trace.beginTick(1);
+        recorded.advance(1);
+        recorded.set(attacker, "player");
+        trace.end();
+
+        for (long tick = 2; tick <= 5; tick++) {
+            recorded.advance(tick);
+        }
+        assertTrue(recorded.has(attacker));
+        recorded.set(attacker, "player");
+        for (long tick = 6; tick <= 9; tick++) {
+            recorded.advance(tick);
+        }
+        assertTrue(recorded.has(attacker));
+
+        trace.beginTick(10);
+        recorded.advance(10);
+        trace.end();
+        assertFalse(recorded.has(attacker));
+        assertEquals(
+            "forgotten after 5 ticks",
+            trace.last()
+                .find(TraceEvent.Kind.MEMORY_WRITTEN, "attacker")
+                .detail());
     }
 
     @Test

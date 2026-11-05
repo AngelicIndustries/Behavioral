@@ -25,6 +25,7 @@ public final class Behavior<E extends EntityLiving> {
     private final List<Reflex<E>> reflexes;
     private final WalkProfile walk;
     private final List<Sensor<E>> sensors;
+    private final List<EventSense<E>> eventSenses;
     private final List<Key<?>> persisted;
 
     private Behavior(Builder<E> builder) {
@@ -40,6 +41,7 @@ public final class Behavior<E extends EntityLiving> {
         this.tree = Reflexes.wrap(root, reflexActivities);
         this.walk = builder.walk;
         this.sensors = Collections.unmodifiableList(allSensors);
+        this.eventSenses = Collections.unmodifiableList(new ArrayList<>(builder.eventSenses));
         this.persisted = Collections.unmodifiableList(new ArrayList<>(builder.persisted));
     }
 
@@ -70,6 +72,10 @@ public final class Behavior<E extends EntityLiving> {
         return sensors;
     }
 
+    public List<EventSense<E>> eventSenses() {
+        return eventSenses;
+    }
+
     /** The persisted keys, needed to read saved memory back with the right types. */
     public List<Key<?>> persisted() {
         return persisted;
@@ -81,6 +87,7 @@ public final class Behavior<E extends EntityLiving> {
         private WalkProfile walk = WalkProfile.DEFAULT;
         private final List<Sensor<E>> sensors = new ArrayList<>();
         private final List<Reflex<E>> reflexes = new ArrayList<>();
+        private final List<EventSense<E>> eventSenses = new ArrayList<>();
         private final List<Key<?>> persisted = new ArrayList<>();
         private final Set<String> persistedNames = new HashSet<>();
 
@@ -95,6 +102,12 @@ public final class Behavior<E extends EntityLiving> {
 
         public Builder<E> sensor(Sensor<E> sensor) {
             sensors.add(Objects.requireNonNull(sensor, "sensor"));
+            return this;
+        }
+
+        /** Adds a sense for events such as being hurt; see {@link Senses}. */
+        public Builder<E> sense(EventSense<E> sense) {
+            eventSenses.add(Objects.requireNonNull(sense, "sense"));
             return this;
         }
 

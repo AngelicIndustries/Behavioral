@@ -1,7 +1,9 @@
 package industries.angelic.behavioral.entity;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -10,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
@@ -39,6 +42,7 @@ public final class Brain<E extends EntityLiving> {
     private static final String NBT_KEY = "BehavioralMemory";
     private static final int RECORD_CAPACITY = 200;
     private static final int LOGGED_FOREIGN_WRITES = 5;
+    private static final int MAX_QUEUED_EVENTS = 32;
     private static final Map<UUID, Brain<?>> WATCHED_BY = new HashMap<>();
 
     private final E entity;
@@ -46,6 +50,7 @@ public final class Brain<E extends EntityLiving> {
     private final SwitchableTrace trace = new SwitchableTrace();
     private final Agent<E> agent;
     private final WalkMotor motor;
+    private final Deque<Object> events = new ArrayDeque<>();
 
     private TraceRecorder recorder;
     private EntityPlayerMP watcher;
@@ -72,6 +77,7 @@ public final class Brain<E extends EntityLiving> {
         agent.actuation()
             .bind(Walker.LOOK, new LookController(entity, behavior.walk()));
         agent.addSensor(ownershipCheck());
+        agent.addSensor(this::perceive);
         for (Sensor<E> sensor : behavior.sensors()) {
             agent.addSensor(sensor);
         }
@@ -112,6 +118,38 @@ public final class Brain<E extends EntityLiving> {
         publish();
     }
 
+    /** Queues an event, such as {@link Hurt}, for the event senses at the start of the next tick. */
+    public void post(Object event) {
+        if (events.size() < MAX_QUEUED_EVENTS) {
+            events.add(event);
+        }
+    }
+
+    /**
+     * Hands queued events to the event senses, then forgets remembered entities that died or left this world, so no
+     * behaviour chases a stale reference.
+     */
+    private void perceive(Agent<E> a) {
+        while (!events.isEmpty()) {
+            Object event = events.poll();
+            for (EventSense<E> sense : behavior.eventSenses()) {
+                sense.sense(a, event);
+            }
+        }
+        List<Key<?>> gone = new ArrayList<>();
+        a.memory()
+            .forEach((key, value) -> {
+                if (value instanceof Entity
+                    && (((Entity) value).isDead || ((Entity) value).worldObj != entity.worldObj)) {
+                    gone.add(key);
+                }
+            });
+        for (Key<?> key : gone) {
+            a.memory()
+                .remove(key);
+        }
+    }
+
     /** Clears the walking inputs without running the behaviour, e.g. while NoAI is set. */
     public void rest() {
         motor.rest();
@@ -122,6 +160,7 @@ public final class Brain<E extends EntityLiving> {
         if (!failed) {
             agent.halt(reason);
         }
+        events.clear();
         hasCommitted = false;
     }
 
