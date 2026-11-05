@@ -1,53 +1,153 @@
-Behavioral inspection cheat sheet
+# Behavioral cheat sheet
 
-Spawning
+Every command is on a line of its own. All of them need op.
+
+## Spawning
 
 Spawn test cows around you (at most 32):
+
+```
 /behavioral spawn 3
+```
 
-Traits (per cow, saved with it)
+## Traits
 
-Show the nearest or watched cow's activities as clickable chips:
+Per mob, saved with it. Show the nearest or watched mob's activities as clickable chips (click one to toggle it):
+
+```
 /behavioral traits
-Toggle an activity on the nearest or watched cow:
+```
+
+Toggle an activity on the nearest or watched mob:
+
+```
 /behavioral toggle flee
-Toggle it on a specific cow by id:
+```
+
+Toggle it on a specific mob by id:
+
+```
 /behavioral toggle flee 14
-The test cow's activities are leaveLiquid (reflex), behave (the whole behaviour), headbutt, flee, graze, walk and gaze.
+```
 
-Banners
+The test cow's activities: `leaveLiquid` (reflex), `behave` (the whole behaviour), `headbutt`, `flee`, `graze`,
+`walk`, `gaze`.
 
-Turn banners above nearby mobs on or off:
+## Banners
+
+Turn banners above mobs within 24 blocks on or off:
+
+```
 /behavioral banners
+```
+
 Print one mob's banner as text, which also works from the server console:
+
+```
 /behavioral banners 14
+```
+
 Banner colours:
-- Header status: green ok, red foreign <n>, dark red FAILED, dark grey NoAI.
+
+- Header status: green `ok`, red `foreign <n>`, dark red `FAILED`, dark grey `NoAI`.
 - Reflexes: aqua.
-- Activities: red for the highest rank, gold for the next, green below.
+- Activities: red for the highest rank, gold for the next, green below. The running one is underlined.
 - State-machine states: purple.
 - Turned-off activities: struck through in grey.
 
-Live trace
+## Live trace
 
-Stream the nearest cow's full decision trace to the left of your HUD:
+Stream the nearest mob's full decision trace to the left of your HUD:
+
+```
 /behavioral watch
+```
+
 Stop:
+
+```
 /behavioral unwatch
+```
 
-Memory (applies to the watched cow)
+## Memory
 
-Make it graze now:
+Applies to the watched mob. Make the cow graze now:
+
+```
 /behavioral set hunger 1
-Remove an entry. For hunger, the cow then starts again at 0.5:
-/behavioral set hunger clear
-The test cow's memory keys are hunger, grazes, threat, attacker, charging, wetTicks and disabledActivities.
+```
 
-Reports
+Remove an entry. For hunger, the cow then starts again at 0.5:
+
+```
+/behavioral set hunger clear
+```
+
+The test cow's memory keys: `hunger`, `grazes`, `threat`, `attacker` (forgotten 10 seconds after the last hit),
+`charging`, `wetTicks`, `disabledActivities`.
+
+## Reports
 
 List every brain-driven mob:
+
+```
 /behavioral report
-Write the watched cow's last 200 ticks of trace to logs/behavioral/:
+```
+
+Write the watched mob's last 200 ticks of trace to `logs/behavioral/`:
+
+```
 /behavioral dump
-Same, for a specific cow by id:
+```
+
+Same, for a specific mob by id:
+
+```
 /behavioral dump 14
+```
+
+## Game tests
+
+They run in an arena 40 blocks east of spawn. A failed test writes its mobs' traces to
+`logs/behavioral/gametest/`.
+
+List the tests as clickable chips:
+
+```
+/behavioral test
+```
+
+Run them all:
+
+```
+/behavioral test all
+```
+
+Run a group, or one test by name:
+
+```
+/behavioral test testcow
+```
+
+```
+/behavioral test testcow.hitCowHeadbuttsThenFlees
+```
+
+Stop a run:
+
+```
+/behavioral test stop
+```
+
+Run them headless from the Behavioral directory, in a fresh world on port 25566. The build fails if a test fails,
+and the report goes to `run/gametest/gametest-results/`:
+
+```
+JAVA_HOME=/usr/lib/jvm/java-25-openjdk VERSION=0.1.0 ./gradlew runServer -PgameTests
+```
+
+Only a group or a single test:
+
+```
+JAVA_HOME=/usr/lib/jvm/java-25-openjdk VERSION=0.1.0 ./gradlew runServer -PgameTests=testcow
+```
