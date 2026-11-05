@@ -20,6 +20,35 @@ final class MemoryCodec {
             || type == String.class;
     }
 
+    /** Parses command input for a key of a supported type. */
+    static Object parse(Class<?> type, String text) {
+        try {
+            if (type == Boolean.class) {
+                if (!text.equalsIgnoreCase("true") && !text.equalsIgnoreCase("false")) {
+                    throw new IllegalArgumentException("Expected true or false, not " + text);
+                }
+                return Boolean.valueOf(text);
+            } else if (type == Byte.class) {
+                return Byte.valueOf(text);
+            } else if (type == Short.class) {
+                return Short.valueOf(text);
+            } else if (type == Integer.class) {
+                return Integer.valueOf(text);
+            } else if (type == Long.class) {
+                return Long.valueOf(text);
+            } else if (type == Float.class) {
+                return Float.valueOf(text);
+            } else if (type == Double.class) {
+                return Double.valueOf(text);
+            } else if (type == String.class) {
+                return text;
+            }
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Not a " + type.getSimpleName() + ": " + text);
+        }
+        throw new IllegalArgumentException("Can't set a " + type.getSimpleName() + " from text");
+    }
+
     static void write(NBTTagCompound tag, String name, Object value) {
         if (value instanceof Boolean) {
             tag.setBoolean(name, (Boolean) value);

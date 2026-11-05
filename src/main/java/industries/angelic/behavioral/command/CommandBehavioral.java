@@ -39,7 +39,7 @@ public final class CommandBehavioral extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/behavioral <report | watch [entityId] | unwatch | dump [entityId] | spawn [count]>";
+        return "/behavioral <report | watch [entityId] | unwatch | dump [entityId] | spawn [count] | set <key> <value|clear>>";
     }
 
     @Override
@@ -69,6 +69,9 @@ public final class CommandBehavioral extends CommandBase {
             case "spawn":
                 spawn(sender, args);
                 break;
+            case "set":
+                set(sender, args);
+                break;
             default:
                 throw new WrongUsageException(getCommandUsage(sender));
         }
@@ -77,7 +80,8 @@ public final class CommandBehavioral extends CommandBase {
     @Override
     @SuppressWarnings("rawtypes")
     public List addTabCompletionOptions(ICommandSender sender, String[] args) {
-        return args.length == 1 ? getListOfStringsMatchingLastWord(args, "report", "watch", "unwatch", "dump", "spawn")
+        return args.length == 1
+            ? getListOfStringsMatchingLastWord(args, "report", "watch", "unwatch", "dump", "spawn", "set")
             : null;
     }
 
@@ -162,6 +166,22 @@ public final class CommandBehavioral extends CommandBase {
             throw new CommandException("Couldn't write " + file + ": " + e.getMessage());
         }
         send(sender, "Wrote " + records.size() + " records to " + file.getPath());
+    }
+
+    /** Sets a memory entry of the watched entity, e.g. {@code /behavioral set hunger 1}. */
+    private void set(ICommandSender sender, String[] args) {
+        if (args.length != 3) {
+            throw new WrongUsageException("/behavioral set <key> <value|clear>");
+        }
+        Brain<?> brain = Brain.watchedBy(getCommandSenderAsPlayer(sender));
+        if (brain == null) {
+            throw new CommandException("Watch an entity first.");
+        }
+        try {
+            send(sender, brain.setMemory(args[1], args[2]));
+        } catch (IllegalArgumentException e) {
+            throw new CommandException(e.getMessage());
+        }
     }
 
     /** Spawns test cows around the sender, or around the overworld spawn from the console. */

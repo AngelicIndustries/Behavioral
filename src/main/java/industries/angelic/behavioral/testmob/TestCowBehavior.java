@@ -36,10 +36,12 @@ public final class TestCowBehavior {
     private static final double FORGET_RANGE = 12;
     private static final float FLEE_SPEED = 1.6f;
     private static final int HUNGER_INTERVAL = 20;
-    /** Full hunger builds up over about two minutes. */
-    private static final float HUNGER_PER_INTERVAL = HUNGER_INTERVAL / 2400f;
-    private static final float EATEN_PER_TICK = 1f / 200f;
-    private static final float SATED = 0.2f;
+    /** Full hunger builds up over a minute. */
+    private static final float HUNGER_PER_INTERVAL = HUNGER_INTERVAL / 1200f;
+    /** Net of rising hunger, eating from the usual 0.3 down to sated takes about ten seconds. */
+    private static final float EATEN_PER_TICK = 1f / 550f;
+    private static final float SATED = 0.1f;
+    private static final int MAX_GRAZE_TICKS = 400;
 
     public static final Behavior<EntityTestCow> BEHAVIOR = Behavior
         .builder(
@@ -51,9 +53,10 @@ public final class TestCowBehavior {
                     .run(Nodes.action("run", Flee::new)),
                 Activity.<EntityTestCow>named("graze")
                     .rank(1)
-                    .score(Consideration.memory(HUNGER, Curve.linear(0.15, 0.6)))
+                    .score(Consideration.memory(HUNGER, Curve.linear(0.05, 0.45)))
                     .minTicks(40)
-                    .inertia(0.15f)
+                    // A grazing cow keeps eating until sated rather than wandering off half-fed.
+                    .inertia(0.3f)
                     .run(Nodes.action("eat", Graze::new)),
                 Activity.<EntityTestCow>named("walk")
                     .rank(1)
@@ -131,7 +134,7 @@ public final class TestCowBehavior {
         }
     }
 
-    /** Stands with its head down, eating until sated or for a few seconds. */
+    /** Stands with its head down, eating until sated, for at most 20 seconds. */
     static final class Graze extends Task<EntityTestCow> {
 
         private int ticksLeft;
@@ -143,8 +146,7 @@ public final class TestCowBehavior {
 
         @Override
         protected void onStart(Agent<EntityTestCow> agent) {
-            ticksLeft = 60 + agent.random()
-                .nextInt(80);
+            ticksLeft = MAX_GRAZE_TICKS;
             eaten = 0f;
         }
 

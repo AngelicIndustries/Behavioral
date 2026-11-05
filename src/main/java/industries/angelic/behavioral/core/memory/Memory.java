@@ -110,6 +110,17 @@ public final class Memory {
         }
     }
 
+    /** The first key with an entry under {@code name}, or null. Names aren't unique; prefer holding keys. */
+    public Key<?> findKey(String name) {
+        for (Key<?> key : entries.keySet()) {
+            if (key.name()
+                .equals(name)) {
+                return key;
+            }
+        }
+        return null;
+    }
+
     public int size() {
         return entries.size();
     }

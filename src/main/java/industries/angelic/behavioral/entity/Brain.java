@@ -200,6 +200,46 @@ public final class Brain<E extends EntityLiving> {
             foreignWrites);
     }
 
+    /**
+     * Sets a memory entry from text, for testing: {@code hunger 1}. The key is looked up among the persisted keys,
+     * then among the current entries. {@code clear} removes the entry.
+     *
+     * @return the entry as it now reads
+     */
+    public String setMemory(String name, String text) {
+        Key<?> key = null;
+        for (Key<?> persisted : behavior.persisted()) {
+            if (persisted.name()
+                .equals(name)) {
+                key = persisted;
+            }
+        }
+        if (key == null) {
+            key = agent.memory()
+                .findKey(name);
+        }
+        if (key == null) {
+            throw new IllegalArgumentException("No memory entry named " + name);
+        }
+        if (text.equals("clear")) {
+            agent.memory()
+                .remove(key);
+            return name + " cleared";
+        }
+        set(key, MemoryCodec.parse(key.type(), text));
+        return name + " = "
+            + agent.memory()
+                .get(key);
+    }
+
+    private <T> void set(Key<T> key, Object value) {
+        agent.memory()
+            .set(
+                key,
+                key.type()
+                    .cast(value));
+    }
+
     /** The persisted memory entries, e.g. {@code grazes=3}. */
     public String persistedMemory() {
         List<String> entries = new ArrayList<>();
