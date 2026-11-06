@@ -41,6 +41,7 @@ public final class TestCowGameTests {
                 () -> t.activity(cow)
                     .equals("headbutt"),
                 20)
+            .waitUntil("the headbutt hurts the player", player::wasHurt, 80)
             .waitUntil(
                 "the headbutt ends",
                 () -> !t.activity(cow)
@@ -95,6 +96,7 @@ public final class TestCowGameTests {
                 () -> t.activity(cow)
                     .equals("headbutt"),
                 20)
+            .waitUntil("the headbutt hurts the player", player::wasHurt, 80)
             .waitUntil(
                 "the cow flees after the headbutt",
                 () -> t.activity(cow)

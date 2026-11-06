@@ -15,6 +15,7 @@ import net.minecraft.world.WorldSettings;
 
 import com.mojang.authlib.GameProfile;
 
+import cpw.mods.fml.relauncher.ReflectionHelper;
 import industries.angelic.behavioral.core.motion.Angles;
 import io.netty.util.concurrent.GenericFutureListener;
 
@@ -48,6 +49,9 @@ public final class TestPlayer {
         EntityPlayerMP player = new EntityPlayerMP(server, world, profile, interaction);
         new NetHandlerPlayServer(server, new SilentConnection(), player);
         interaction.setGameType(WorldSettings.GameType.SURVIVAL);
+        // Vanilla makes a freshly joined player invulnerable for 60 ticks; a test player should be hittable at once,
+        // like someone who has been online for a while.
+        ReflectionHelper.setPrivateValue(EntityPlayerMP.class, player, 0, "field_147101_bU");
         player.setLocationAndAngles(x, y, z, 0f, 0f);
         world.spawnEntityInWorld(player);
         return new TestPlayer(player);
@@ -108,6 +112,11 @@ public final class TestPlayer {
 
     public double distanceTo(Entity target) {
         return entity.getDistanceToEntity(target);
+    }
+
+    /** Whether the player has lost health since it spawned. */
+    public boolean wasHurt() {
+        return entity.getHealth() < entity.getMaxHealth();
     }
 
     void tick() {
