@@ -143,11 +143,11 @@ Run them headless from the Behavioral directory, in a fresh world on port 25566.
 and the report goes to `run/gametest/gametest-results/`:
 
 ```
-JAVA_HOME=/usr/lib/jvm/java-25-openjdk VERSION=0.1.0 ./gradlew runServer -PgameTests
+VERSION=0.1.0 ./gradlew runServer -PgameTests
 ```
 
 Only a group or a single test:
 
 ```
-JAVA_HOME=/usr/lib/jvm/java-25-openjdk VERSION=0.1.0 ./gradlew runServer -PgameTests=testcow
+VERSION=0.1.0 ./gradlew runServer -PgameTests=testcow
 ```

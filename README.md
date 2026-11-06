@@ -64,9 +64,9 @@ exactly as by a person. See `testmob/TestCowGameTests` for examples.
 
 ## Building
 
-`./gradlew build`. Gradle needs Java 25 to run, for example `JAVA_HOME=/usr/lib/jvm/java-25-openjdk`. The mod
-itself compiles to Java 8 bytecode. Before the first git tag, set the version explicitly:
-`VERSION=0.1.0 ./gradlew build`.
+`./gradlew build`. Gradle runs its daemon on Java 25 (`gradle/gradle-daemon-jvm.properties`) and finds or
+downloads one by itself, whatever your default Java is. The mod compiles to Java 8 bytecode. Before the first git
+tag, set the version explicitly: `VERSION=0.1.0 ./gradlew build`.
 
 ## Research
 
