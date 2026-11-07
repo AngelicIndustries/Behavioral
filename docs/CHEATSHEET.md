@@ -2,6 +2,13 @@
 
 Every command is on a line of its own. All of them need op.
 
+## Inspector
+
+Look at a mob (up to 32 blocks, through walls) and press `I` (rebindable under Controls, "Behavioral"). The screen
+shows every activity with an on/off switch, its rank, score and the running one's time, the running state machines,
+and memory with editable values: click a value, type, press Enter. `x` clears an entry. The bottom row toggles the
+HUD trace, banners and NoAI, and dumps the trace. `I` or Esc closes it. Ops only.
+
 ## Spawning
 
 Spawn test cows around you (at most 32):

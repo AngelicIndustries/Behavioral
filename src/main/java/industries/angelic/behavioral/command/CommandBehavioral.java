@@ -2,8 +2,6 @@ package industries.angelic.behavioral.command;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -25,13 +23,13 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
 import industries.angelic.behavioral.Behavioral;
-import industries.angelic.behavioral.core.trace.TraceRecord;
 import industries.angelic.behavioral.entity.BehavioralHost;
 import industries.angelic.behavioral.entity.Brain;
 import industries.angelic.behavioral.gametest.GameTestRunner;
 import industries.angelic.behavioral.gametest.GameTests;
 import industries.angelic.behavioral.inspect.BannerText;
 import industries.angelic.behavioral.inspect.Banners;
+import industries.angelic.behavioral.inspect.Dumps;
 import industries.angelic.behavioral.inspect.Traits;
 import industries.angelic.behavioral.testmob.EntityTestCow;
 
@@ -161,43 +159,20 @@ public final class CommandBehavioral extends CommandBase {
         if (brain == null) {
             throw new CommandException("No behaviour-driven entity found. Watch one or pass its id.");
         }
-        List<TraceRecord> records = brain.records();
-        if (records.isEmpty()) {
-            brain.startRecording();
-            send(sender, "Started recording " + brain.describe() + ". Dump again in a moment.");
-            return;
-        }
-        File dir = MinecraftServer.getServer()
-            .getFile("logs/behavioral");
-        File file = new File(
-            dir,
-            brain.entity()
-                .getClass()
-                .getSimpleName() + "-"
-                + brain.entity()
-                    .getEntityId()
-                + "-tick"
-                + brain.agent()
-                    .currentTick()
-                + ".txt");
-        StringBuilder text = new StringBuilder(brain.describe()).append("\npersisted memory: ")
-            .append(brain.persistedMemory())
-            .append('\n');
-        for (TraceRecord record : records) {
-            text.append('\n')
-                .append(record)
-                .append('\n');
-        }
+        File file;
         try {
-            Files.createDirectories(dir.toPath());
-            Files.write(
-                file.toPath(),
-                text.toString()
-                    .getBytes(StandardCharsets.UTF_8));
+            file = Dumps.write(brain);
         } catch (IOException e) {
-            throw new CommandException("Couldn't write " + file + ": " + e.getMessage());
+            throw new CommandException("Couldn't write the trace: " + e.getMessage());
         }
-        send(sender, "Wrote " + records.size() + " records to " + file.getPath());
+        if (file == null) {
+            send(sender, "Started recording " + brain.describe() + ". Dump again in a moment.");
+        } else {
+            send(
+                sender,
+                "Wrote " + brain.records()
+                    .size() + " records to " + file.getPath());
+        }
     }
 
     /** Lists the game tests as clickable chips, runs some, or stops the run. */

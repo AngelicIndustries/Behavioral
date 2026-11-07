@@ -1,2 +1,4 @@
 behavioral.configgui.title=Behavioral
 entity.behavioral.TestCow.name=Test Cow
+key.categories.behavioral=Behavioral
+key.behavioral.inspect=Inspect mob

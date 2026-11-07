@@ -13,6 +13,7 @@ import industries.angelic.behavioral.entity.EventRouter;
 import industries.angelic.behavioral.gametest.GameTestRunner;
 import industries.angelic.behavioral.gametest.GameTests;
 import industries.angelic.behavioral.inspect.Banners;
+import industries.angelic.behavioral.inspect.InspectService;
 import industries.angelic.behavioral.network.Network;
 import industries.angelic.behavioral.testmob.EntityTestCow;
 import industries.angelic.behavioral.testmob.TestCowGameTests;
@@ -32,6 +33,9 @@ public class CommonProxy {
         FMLCommonHandler.instance()
             .bus()
             .register(new Banners());
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new InspectService());
         MinecraftForge.EVENT_BUS.register(new EventRouter());
         FMLCommonHandler.instance()
             .bus()

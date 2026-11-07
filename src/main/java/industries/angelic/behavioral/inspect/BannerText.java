@@ -175,7 +175,7 @@ public final class BannerText {
         }
     }
 
-    private static String format(Object value) {
+    static String format(Object value) {
         if (value instanceof EntityPlayer) {
             return ((EntityPlayer) value).getCommandSenderName();
         }
@@ -194,7 +194,7 @@ public final class BannerText {
     }
 
     /** Red for the highest rank in the selector, gold for the next, green below. */
-    private static EnumChatFormatting rankColour(ActivitySelector.View view, int rank) {
+    static EnumChatFormatting rankColour(ActivitySelector.View view, int rank) {
         Set<Integer> ranks = new TreeSet<>();
         for (ActivitySelector.Option option : view.options) {
             ranks.add(-option.rank);
@@ -213,7 +213,7 @@ public final class BannerText {
             : position == 1 && ranks.size() > 2 ? EnumChatFormatting.GOLD : EnumChatFormatting.GREEN;
     }
 
-    private static boolean isReflexRoot(ActivitySelector.View view) {
+    static boolean isReflexRoot(ActivitySelector.View view) {
         return view.path.equals(Reflexes.ROOT);
     }
 

@@ -40,7 +40,8 @@ import industries.angelic.behavioral.network.TraceLinesMessage;
 public final class Brain<E extends EntityLiving> {
 
     private static final String NBT_KEY = "BehavioralMemory";
-    private static final int RECORD_CAPACITY = 200;
+    /** A minute of history, enough to dump after trying something by hand. */
+    private static final int RECORD_CAPACITY = 1200;
     private static final int LOGGED_FOREIGN_WRITES = 5;
     private static final int MAX_QUEUED_EVENTS = 32;
     private static final Map<UUID, Brain<?>> WATCHED_BY = new HashMap<>();
@@ -364,6 +365,11 @@ public final class Brain<E extends EntityLiving> {
                 key,
                 key.type()
                     .cast(value));
+    }
+
+    /** Whether {@link #setMemory} can parse a value for this key. */
+    public boolean isEditable(Key<?> key) {
+        return MemoryCodec.supports(key.type());
     }
 
     /** The persisted memory entries, e.g. {@code grazes=3}. */
