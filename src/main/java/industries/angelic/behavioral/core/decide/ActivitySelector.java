@@ -124,8 +124,9 @@ public final class ActivitySelector<H> extends Node<H> {
     private final List<Activity<H>> activities;
     private final Choice choice;
     private final int resumeWindow;
+    private final int interval;
 
-    private ActivitySelector(String name, List<Activity<H>> activities, Choice choice, int resumeWindow) {
+    private ActivitySelector(String name, List<Activity<H>> activities, Choice choice, int resumeWindow, int interval) {
         super(name);
         if (activities.isEmpty()) {
             throw new IllegalArgumentException(name + " needs at least one activity");
@@ -139,20 +140,33 @@ public final class ActivitySelector<H> extends Node<H> {
         this.activities = Collections.unmodifiableList(new ArrayList<>(activities));
         this.choice = choice;
         this.resumeWindow = resumeWindow;
+        if (interval < 1) {
+            throw new IllegalArgumentException("The interval must be at least one tick");
+        }
+        this.interval = interval;
     }
 
     @SafeVarargs
     public static <H> ActivitySelector<H> of(String name, Activity<H>... activities) {
-        return new ActivitySelector<>(name, Arrays.asList(activities), Choice.WEIGHTED, DEFAULT_RESUME_WINDOW);
+        return new ActivitySelector<>(name, Arrays.asList(activities), Choice.WEIGHTED, DEFAULT_RESUME_WINDOW, 1);
     }
 
     public ActivitySelector<H> choosing(Choice choice) {
-        return new ActivitySelector<>(name(), activities, choice, resumeWindow);
+        return new ActivitySelector<>(name(), activities, choice, resumeWindow, interval);
     }
 
     /** How long an interrupted activity is remembered for resuming. Default 200 ticks. */
     public ActivitySelector<H> resumeWithin(int ticks) {
-        return new ActivitySelector<>(name(), activities, choice, ticks);
+        return new ActivitySelector<>(name(), activities, choice, ticks, interval);
+    }
+
+    /**
+     * Scores and switches only every {@code ticks} ticks, starting with the first; in between, the running activity
+     * only checks whether it still applies. Vanilla's goal selector works every 3 ticks, so vanilla-like chances
+     * such as "1 in 120" keep their meaning.
+     */
+    public ActivitySelector<H> evaluatingEvery(int ticks) {
+        return new ActivitySelector<>(name(), activities, choice, resumeWindow, ticks);
     }
 
     public List<Activity<H>> activities() {
@@ -206,15 +220,16 @@ public final class ActivitySelector<H> extends Node<H> {
             long now = agent.currentTick();
             boolean explain = agent.trace()
                 .enabled();
-            score(agent, now);
-            String reason = decide(agent, now, explain);
+            boolean evaluate = interval == 1 || (now - 1) % interval == 0;
+            score(agent, now, evaluate);
+            String reason = evaluate ? decide(agent, now, explain) : keepOrDrop(agent, now, explain);
             Status status = Status.FAILURE;
             if (current >= 0) {
                 int ran = current;
                 status = tickCurrent(agent);
                 if (status != Status.RUNNING) {
                     finish(agent, ran, status, now);
-                    int next = choose(agent, now, ran);
+                    int next = evaluate ? choose(agent, now, ran) : -1;
                     if (explain) {
                         reason = name(ran) + (status == Status.SUCCESS ? " finished" : " failed")
                             + (next >= 0 ? ", " + started(next) : "");
@@ -254,7 +269,17 @@ public final class ActivitySelector<H> extends Node<H> {
             current = -1;
         }
 
-        private void score(Agent<H> agent, long now) {
+        /** Between evaluations: only drop the running activity once it no longer applies. */
+        private String keepOrDrop(Agent<H> agent, long now, boolean explain) {
+            if (current >= 0 && scores[current] <= 0f) {
+                String why = explain ? name(current) + (off[current] ? " turned off" : " no longer applies") : null;
+                switchTo(agent, -1, now);
+                return why;
+            }
+            return explain ? current >= 0 ? "keep " + name(current) : "nothing to do" : null;
+        }
+
+        private void score(Agent<H> agent, long now, boolean all) {
             String disabled = agent.memory()
                 .get(DISABLED);
             // The memory keeps the same string until it is written again, so this rarely re-parses.
@@ -268,11 +293,19 @@ public final class ActivitySelector<H> extends Node<H> {
                 }
             }
             for (int i = 0; i < scores.length; i++) {
+                if (!all && i != current) {
+                    continue;
+                }
                 if (off[i] || now < readyAt[i]) {
                     scores[i] = 0f;
                     continue;
                 }
                 Activity<H> activity = activities.get(i);
+                if (i == current && activity.keepWhile() != null) {
+                    scores[i] = activity.keepWhile()
+                        .test(agent) ? 1f : 0f;
+                    continue;
+                }
                 float score = activity.score()
                     .score(agent);
                 if (Float.isNaN(score)) {

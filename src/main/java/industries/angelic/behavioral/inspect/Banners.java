@@ -13,8 +13,8 @@ import net.minecraft.server.MinecraftServer;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
-import industries.angelic.behavioral.entity.BehavioralHost;
 import industries.angelic.behavioral.entity.Brain;
+import industries.angelic.behavioral.host.Hosts;
 import industries.angelic.behavioral.network.BannerMessage;
 import industries.angelic.behavioral.network.Network;
 
@@ -62,10 +62,10 @@ public final class Banners {
     private static List<BannerMessage.Entry> collect(EntityPlayerMP player) {
         List<BannerMessage.Entry> entries = new ArrayList<>();
         for (Object o : player.worldObj.loadedEntityList) {
-            if (!(o instanceof BehavioralHost) || player.getDistanceSqToEntity((Entity) o) > RANGE * RANGE) {
+            if (!(o instanceof Entity) || player.getDistanceSqToEntity((Entity) o) > RANGE * RANGE) {
                 continue;
             }
-            Brain<?> brain = ((BehavioralHost) o).behavioralBrain();
+            Brain<?> brain = Hosts.brainOf((Entity) o);
             if (brain == null) {
                 continue;
             }

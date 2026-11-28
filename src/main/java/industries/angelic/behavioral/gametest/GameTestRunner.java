@@ -28,8 +28,8 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import industries.angelic.behavioral.Behavioral;
 import industries.angelic.behavioral.core.trace.TraceRecord;
-import industries.angelic.behavioral.entity.BehavioralHost;
 import industries.angelic.behavioral.entity.Brain;
+import industries.angelic.behavioral.host.Hosts;
 
 /**
  * Runs game tests one at a time in an arena 40 blocks east of the overworld spawn, inside the spawn chunks so it is
@@ -262,10 +262,7 @@ public final class GameTestRunner {
         File dir = MinecraftServer.getServer()
             .getFile("logs/behavioral/gametest");
         for (Entity entity : context.spawned()) {
-            if (!(entity instanceof BehavioralHost)) {
-                continue;
-            }
-            Brain<?> brain = ((BehavioralHost) entity).behavioralBrain();
+            Brain<?> brain = Hosts.brainOf(entity);
             if (brain == null) {
                 continue;
             }

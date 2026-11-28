@@ -39,6 +39,17 @@ public final class Nodes {
         return new MemorySequence<>(name, Arrays.asList(children));
     }
 
+    /**
+     * Ticks every child every tick, in order, like vanilla goals with compatible mutex bits running side by side:
+     * typically one selector for the legs and one for the head. Channel arbitration settles what they both ask for.
+     * RUNNING while any child runs, SUCCESS once all have succeeded in the same tick, FAILURE otherwise. A child that
+     * finished starts afresh on the next tick.
+     */
+    @SafeVarargs
+    public static <H> Node<H> parallel(String name, Node<H>... children) {
+        return new Parallel<>(name, Arrays.asList(children));
+    }
+
     /** SUCCESS when the test passes, FAILURE otherwise. Never runs. */
     public static <H> Node<H> condition(String name, Predicate<Agent<H>> test) {
         Objects.requireNonNull(test, "test");
@@ -270,6 +281,37 @@ public final class Nodes {
                         return status;
                     }
                     return Status.FAILURE;
+                }
+            };
+        }
+    }
+
+    private static final class Parallel<H> extends Composite<H> {
+
+        Parallel(String name, List<Node<H>> children) {
+            super(name, children);
+        }
+
+        @Override
+        protected Task<H> createTask(String path) {
+            return new CompositeTask<H>(path, instantiateChildren(path)) {
+
+                @Override
+                protected Status onTick(Agent<H> agent) {
+                    boolean running = false;
+                    boolean allSucceeded = true;
+                    for (Task<H> child : children) {
+                        int mark = agent.actuation()
+                            .mark();
+                        Status status = child.tick(agent);
+                        if (status == Status.FAILURE) {
+                            agent.actuation()
+                                .rollback(mark, child.path() + " failed");
+                        }
+                        running |= status == Status.RUNNING;
+                        allSucceeded &= status == Status.SUCCESS;
+                    }
+                    return running ? Status.RUNNING : allSucceeded ? Status.SUCCESS : Status.FAILURE;
                 }
             };
         }

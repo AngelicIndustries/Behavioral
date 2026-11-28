@@ -2,7 +2,8 @@ tasks.withType<JavaExec>().configureEach {
     if (name.startsWith("runServer")) {
         // -PgameTests[=pattern] runs the game tests headless in a fresh world and exits with their result.
         val gameTests = providers.gradleProperty("gameTests").orNull
-        // -PbareServer runs only Behavioral, so a plain Forge client with just the Behavioral jar can join.
+        // -PbareServer runs only Behavioral and its mixin runtime, so a Forge client with just the Behavioral and
+        // UniMixins jars can join.
         val bareServer = providers.gradleProperty("bareServer").isPresent || gameTests != null
         val gameTestDir = layout.projectDirectory.dir("run/gametest").asFile
         if (gameTests != null) {
@@ -14,8 +15,7 @@ tasks.withType<JavaExec>().configureEach {
             val devStack = listOf(
                 "wawelauth", "hodgepodge", "notenoughitems", "codechickencore", "gtnhlib", "modularui",
                 "et-futurum", "etfuturum", "archaicfix", "angellib", "forgelin", "vintageresourcify", "vrap",
-                "catalogue", "baubles", "unimixins", "gtnhmixins", "mixinbooter", "spongemixins", "mixinextras",
-                "mixingasm", "gtnhextlib"
+                "catalogue", "baubles", "gtnhextlib"
             )
             classpath = classpath.filter { file ->
                 clientOnlyModIds.none { file.name.contains(it, ignoreCase = true) } &&

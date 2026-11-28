@@ -5,6 +5,12 @@ public final class WalkProfile {
 
     public static final WalkProfile DEFAULT = new WalkProfile(20f, 30f, 90f, 10f, 40f, 75f);
 
+    /**
+     * Vanilla 1.7.10's move and look helpers: the body turns at most 30 degrees a tick and never slows down for a
+     * turn; the head turns 10 degrees a tick by default and stays within 75 degrees of the body.
+     */
+    public static final WalkProfile VANILLA = new WalkProfile(30f, 179f, 180f, 10f, 40f, 75f);
+
     private final float turnRate;
     private final float fullSpeedWithin;
     private final float stopBeyond;

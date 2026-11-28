@@ -23,10 +23,10 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
 import industries.angelic.behavioral.Behavioral;
-import industries.angelic.behavioral.entity.BehavioralHost;
 import industries.angelic.behavioral.entity.Brain;
 import industries.angelic.behavioral.gametest.GameTestRunner;
 import industries.angelic.behavioral.gametest.GameTests;
+import industries.angelic.behavioral.host.Hosts;
 import industries.angelic.behavioral.inspect.BannerText;
 import industries.angelic.behavioral.inspect.Banners;
 import industries.angelic.behavioral.inspect.Dumps;
@@ -313,11 +313,9 @@ public final class CommandBehavioral extends CommandBase {
         List<Brain<?>> brains = new ArrayList<>();
         for (WorldServer world : MinecraftServer.getServer().worldServers) {
             for (Object o : world.loadedEntityList) {
-                if (o instanceof BehavioralHost) {
-                    Brain<?> brain = ((BehavioralHost) o).behavioralBrain();
-                    if (brain != null) {
-                        brains.add(brain);
-                    }
+                Brain<?> brain = o instanceof Entity ? Hosts.brainOf((Entity) o) : null;
+                if (brain != null) {
+                    brains.add(brain);
                 }
             }
         }
@@ -326,18 +324,18 @@ public final class CommandBehavioral extends CommandBase {
 
     private static Brain<?> brainById(World world, int id) {
         Entity entity = world.getEntityByID(id);
-        return entity instanceof BehavioralHost ? ((BehavioralHost) entity).behavioralBrain() : null;
+        return entity == null ? null : Hosts.brainOf(entity);
     }
 
     private static Brain<?> nearest(EntityPlayerMP player) {
         Brain<?> best = null;
         double bestDistance = WATCH_RANGE * WATCH_RANGE;
         for (Object o : player.worldObj.loadedEntityList) {
-            if (!(o instanceof BehavioralHost)) {
+            if (!(o instanceof Entity)) {
                 continue;
             }
             double distance = player.getDistanceSqToEntity((Entity) o);
-            Brain<?> brain = ((BehavioralHost) o).behavioralBrain();
+            Brain<?> brain = distance < bestDistance ? Hosts.brainOf((Entity) o) : null;
             if (brain != null && distance < bestDistance) {
                 best = brain;
                 bestDistance = distance;

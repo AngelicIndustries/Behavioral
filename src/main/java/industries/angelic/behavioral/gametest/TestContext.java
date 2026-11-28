@@ -13,8 +13,8 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
 import industries.angelic.behavioral.core.decide.ActivitySelector;
-import industries.angelic.behavioral.entity.BehavioralHost;
 import industries.angelic.behavioral.entity.Brain;
+import industries.angelic.behavioral.host.Hosts;
 
 /**
  * What a game test works with: an arena, the entities and test players it spawns, and a sequence of steps.
@@ -89,7 +89,7 @@ public final class TestContext {
         E entity = factory.apply(world);
         entity.setLocationAndAngles(x(dx), originY, z(dz), 0f, 0f);
         world.spawnEntityInWorld(entity);
-        Brain<?> brain = entity instanceof BehavioralHost ? ((BehavioralHost) entity).behavioralBrain() : null;
+        Brain<?> brain = Hosts.brainOf(entity);
         if (brain != null) {
             brain.startRecording();
         }
@@ -105,7 +105,7 @@ public final class TestContext {
     }
 
     public Brain<?> brain(Entity entity) {
-        Brain<?> brain = entity instanceof BehavioralHost ? ((BehavioralHost) entity).behavioralBrain() : null;
+        Brain<?> brain = Hosts.brainOf(entity);
         if (brain == null) {
             throw new GameTestFailure(entity + " has no brain");
         }

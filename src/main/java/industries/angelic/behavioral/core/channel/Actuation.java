@@ -76,6 +76,17 @@ public final class Actuation {
         return requests.size();
     }
 
+    /** The channels requested since {@code mark}, in submission order, with repeats. */
+    public List<Channel<?>> channelsSince(int mark) {
+        List<Channel<?>> channels = new ArrayList<>();
+        for (int i = mark; i < requests.size(); i++) {
+            channels.add(
+                requests.get(i)
+                    .channel());
+        }
+        return channels;
+    }
+
     /** Discards every request submitted since {@code mark}, e.g. those of a branch that failed. */
     public void rollback(int mark, String reason) {
         if (mark < 0 || mark > requests.size()) {

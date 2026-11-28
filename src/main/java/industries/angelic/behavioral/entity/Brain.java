@@ -88,6 +88,10 @@ public final class Brain<E extends EntityLiving> {
         return entity;
     }
 
+    public Behavior<E> behavior() {
+        return behavior;
+    }
+
     public Agent<E> agent() {
         return agent;
     }

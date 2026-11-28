@@ -29,6 +29,7 @@ public final class Activity<H> {
     private final int cooldown;
     private final boolean resumable;
     private final List<Key<?>> consumes;
+    private final Predicate<Agent<H>> keepWhile;
 
     private Activity(Builder<H> builder, Node<H> body) {
         this.name = builder.name;
@@ -44,6 +45,7 @@ public final class Activity<H> {
         this.cooldown = builder.cooldown;
         this.resumable = builder.resumable;
         this.consumes = Collections.unmodifiableList(new ArrayList<>(builder.consumes));
+        this.keepWhile = builder.keepWhile;
     }
 
     public static <H> Builder<H> named(String name) {
@@ -99,6 +101,11 @@ public final class Activity<H> {
     }
 
     /** Memory entries removed when this activity succeeds: the stimulus it answered. */
+    /** The condition to keep running once started, or null to keep running while the score is above zero. */
+    public Predicate<Agent<H>> keepWhile() {
+        return keepWhile;
+    }
+
     public List<Key<?>> consumes() {
         return consumes;
     }
@@ -142,6 +149,7 @@ public final class Activity<H> {
         private int cooldown;
         private boolean resumable = true;
         private final List<Key<?>> consumes = new ArrayList<>();
+        private Predicate<Agent<H>> keepWhile;
 
         private Builder(String name) {
             if (name == null || name.isEmpty() || name.indexOf('/') >= 0) {
@@ -229,6 +237,16 @@ public final class Activity<H> {
          */
         public Builder<H> consumes(Key<?> key) {
             consumes.add(Objects.requireNonNull(key, "key"));
+            return this;
+        }
+
+        /**
+         * Separates starting from continuing, like a vanilla goal's {@code shouldExecute} and
+         * {@code continueExecuting}: the score only decides whether it starts, and once running it counts as scoring
+         * 1 while {@code condition} holds. With an inertia of 1, activities of the same rank never interrupt it.
+         */
+        public Builder<H> keepWhile(Predicate<Agent<H>> condition) {
+            this.keepWhile = condition;
             return this;
         }
 

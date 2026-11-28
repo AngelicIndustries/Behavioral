@@ -1,0 +1,74 @@
+package industries.angelic.behavioral.core.nav;
+
+/**
+ * An amphibious body: valid wherever either mobility is, moving the way each one allows from the nodes valid for it,
+ * and changing over with a one-block step up, down or sideways, e.g. diving from the surface. Both must have the same
+ * footprint and height.
+ */
+public final class Either implements Mobility {
+
+    private static final int[][] AXES = { { 0, -1, 0 }, { 0, 1, 0 }, { 1, 0, 0 }, { -1, 0, 0 }, { 0, 0, 1 },
+        { 0, 0, -1 } };
+
+    private final Mobility first;
+    private final Mobility second;
+
+    private Either(Mobility first, Mobility second) {
+        if (first.footprint() != second.footprint() || first.height() != second.height()) {
+            throw new IllegalArgumentException("Both mobilities must have the same size");
+        }
+        this.first = first;
+        this.second = second;
+    }
+
+    public static Mobility of(Mobility first, Mobility second) {
+        return new Either(first, second);
+    }
+
+    @Override
+    public int footprint() {
+        return first.footprint();
+    }
+
+    @Override
+    public int height() {
+        return first.height();
+    }
+
+    @Override
+    public boolean valid(Terrain terrain, int x, int y, int z) {
+        return first.valid(terrain, x, y, z) || second.valid(terrain, x, y, z);
+    }
+
+    @Override
+    public void neighbors(Terrain terrain, int x, int y, int z, Neighbors out) {
+        boolean inFirst = first.valid(terrain, x, y, z);
+        boolean inSecond = second.valid(terrain, x, y, z);
+        if (inFirst) {
+            first.neighbors(terrain, x, y, z, out);
+        }
+        if (inSecond) {
+            second.neighbors(terrain, x, y, z, out);
+        }
+        for (int[] d : AXES) {
+            int nx = x + d[0];
+            int ny = y + d[1];
+            int nz = z + d[2];
+            boolean changesOver = inFirst && !inSecond ? second.valid(terrain, nx, ny, nz)
+                : inSecond && !inFirst && first.valid(terrain, nx, ny, nz);
+            if (changesOver) {
+                out.add(nx, ny, nz, 1.0);
+            }
+        }
+    }
+
+    @Override
+    public Mobility resized(float width, float bodyHeight) {
+        return new Either(first.resized(width, bodyHeight), second.resized(width, bodyHeight));
+    }
+
+    @Override
+    public boolean threeDimensional() {
+        return first.threeDimensional() || second.threeDimensional();
+    }
+}

@@ -26,16 +26,24 @@ public final class LookController implements ChannelSink<Look> {
         float bodyYaw = body.rotationYaw;
         float targetYaw = bodyYaw;
         float targetPitch = 0f;
+        float yawRate = profile.headYawRate();
+        float pitchRate = profile.headPitchRate();
         if (look != null) {
+            if (look.yawRate() > 0f) {
+                yawRate = look.yawRate();
+            }
+            if (look.pitchRate() > 0f) {
+                pitchRate = look.pitchRate();
+            }
             double eyeY = body.posY + body.getEyeHeight();
             targetYaw = look.yawFrom(body.posX, body.posZ);
             targetPitch = Math.max(-90f, Math.min(90f, look.pitchFrom(body.posX, eyeY, body.posZ)));
         }
-        float head = Angles.approach(body.rotationYawHead, targetYaw, profile.headYawRate());
+        float head = Angles.approach(body.rotationYawHead, targetYaw, yawRate);
         float offset = Angles.difference(bodyYaw, head);
         float limit = profile.maxHeadOffset();
         offset = Math.max(-limit, Math.min(limit, offset));
         body.rotationYawHead = bodyYaw + offset;
-        body.rotationPitch = Angles.approach(body.rotationPitch, targetPitch, profile.headPitchRate());
+        body.rotationPitch = Angles.approach(body.rotationPitch, targetPitch, pitchRate);
     }
 }

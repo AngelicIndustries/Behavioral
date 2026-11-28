@@ -6,6 +6,7 @@ import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import industries.angelic.behavioral.host.Hosts;
 
 /** Forwards Forge events about brain-driven entities to their brains. */
 public final class EventRouter {
@@ -13,11 +14,10 @@ public final class EventRouter {
     /** Lowest priority, so damage that another mod cancels or reduces to nothing never reaches a brain. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onHurt(LivingHurtEvent event) {
-        if (event.ammount <= 0f || event.entityLiving.worldObj.isRemote
-            || !(event.entityLiving instanceof BehavioralHost)) {
+        if (event.ammount <= 0f || event.entityLiving.worldObj.isRemote) {
             return;
         }
-        Brain<?> brain = ((BehavioralHost) event.entityLiving).behavioralBrain();
+        Brain<?> brain = Hosts.brainOf(event.entityLiving);
         if (brain == null) {
             return;
         }

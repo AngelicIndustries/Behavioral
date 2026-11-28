@@ -1,0 +1,150 @@
+package industries.angelic.behavioral.host;
+
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.nbt.NBTTagCompound;
+
+import industries.angelic.behavioral.Behavioral;
+import industries.angelic.behavioral.entity.Behavior;
+import industries.angelic.behavioral.entity.BehavioralCreature;
+import industries.angelic.behavioral.entity.BehavioralHost;
+import industries.angelic.behavioral.entity.Brain;
+import industries.angelic.behavioral.mixins.early.minecraft.AccessorEntityLiving;
+import industries.angelic.behavioral.mixins.early.minecraft.AccessorEntityLivingBase;
+
+/**
+ * Brains for any mob: our own {@link BehavioralHost}s and mobs of other classes whose AI is replaced (see
+ * {@link Replacements}). For a replaced mob the brain runs instead of the whole vanilla AI tick, on either AI path,
+ * after the vanilla bookkeeping that isn't AI: the entity age, despawning, the sensing cache and, unless the
+ * behaviour opts out, the mob's own {@code updateAITick} (village checks, trading, love timers).
+ */
+public final class Hosts {
+
+    private static final String NO_AI = "NoAI";
+
+    private Hosts() {}
+
+    /** The entity's brain on the server, or null if it has none. */
+    public static Brain<?> brainOf(Entity entity) {
+        if (entity instanceof BehavioralHost) {
+            return ((BehavioralHost) entity).behavioralBrain();
+        }
+        if (!(entity instanceof EntityLiving) || entity.worldObj == null || entity.worldObj.isRemote) {
+            return null;
+        }
+        return resolve((EntityLiving) entity);
+    }
+
+    /** Whether a brain replaces this mob's vanilla AI. */
+    public static boolean isReplaced(EntityLivingBase entity) {
+        return entity instanceof EntityLiving && !(entity instanceof BehavioralHost)
+            && !entity.worldObj.isRemote
+            && resolve((EntityLiving) entity) != null;
+    }
+
+    /** Keeps one mob on vanilla AI even though its class is replaced. Call before its first tick. */
+    public static void keepVanilla(EntityLiving entity) {
+        BrainSlot slot = (BrainSlot) entity;
+        slot.behavioral$setKeepVanilla(true);
+        slot.behavioral$setBrain(null);
+        slot.behavioral$setResolved(true);
+    }
+
+    public static boolean isNoAI(EntityLiving entity) {
+        if (entity instanceof BehavioralCreature) {
+            return ((BehavioralCreature) entity).isNoAI();
+        }
+        return ((BrainSlot) entity).behavioral$noAI();
+    }
+
+    public static void setNoAI(EntityLiving entity, boolean noAI) {
+        if (entity instanceof BehavioralCreature) {
+            ((BehavioralCreature) entity).setNoAI(noAI);
+            return;
+        }
+        BrainSlot slot = (BrainSlot) entity;
+        if (slot.behavioral$noAI() == noAI) {
+            return;
+        }
+        slot.behavioral$setNoAI(noAI);
+        Brain<?> brain = slot.behavioral$brain();
+        if (noAI && brain != null) {
+            brain.halt("NoAI");
+            brain.rest();
+        }
+    }
+
+    /**
+     * Called instead of the vanilla AI tick.
+     *
+     * @return false to run the vanilla AI
+     */
+    public static boolean replaceAiTick(EntityLivingBase entity) {
+        if (!(entity instanceof EntityLiving) || entity instanceof BehavioralHost) {
+            return false;
+        }
+        EntityLiving living = (EntityLiving) entity;
+        Brain<?> brain = resolve(living);
+        if (brain == null) {
+            return false;
+        }
+        AccessorEntityLivingBase base = (AccessorEntityLivingBase) living;
+        base.behavioral$setEntityAge(base.behavioral$getEntityAge() + 1);
+        ((AccessorEntityLiving) living).behavioral$despawnEntity();
+        living.getEntitySenses()
+            .clearSensingCache();
+        if (brain.behavior()
+            .keepsMobTick()) {
+            base.behavioral$updateAITick();
+        }
+        if (living.isDead) {
+            return true;
+        }
+        if (isNoAI(living)) {
+            brain.rest();
+        } else {
+            brain.tick();
+        }
+        return true;
+    }
+
+    public static void write(EntityLiving entity, NBTTagCompound tag) {
+        if (entity instanceof BehavioralHost || entity.worldObj == null || entity.worldObj.isRemote) {
+            return;
+        }
+        Brain<?> brain = resolve(entity);
+        if (brain != null) {
+            tag.setBoolean(NO_AI, isNoAI(entity));
+            brain.writeToNBT(tag);
+        }
+    }
+
+    public static void read(EntityLiving entity, NBTTagCompound tag) {
+        if (entity instanceof BehavioralHost || entity.worldObj == null || entity.worldObj.isRemote) {
+            return;
+        }
+        Brain<?> brain = resolve(entity);
+        if (brain != null) {
+            ((BrainSlot) entity).behavioral$setNoAI(tag.getBoolean(NO_AI));
+            brain.readFromNBT(tag);
+        }
+    }
+
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    private static Brain<?> resolve(EntityLiving entity) {
+        BrainSlot slot = (BrainSlot) entity;
+        if (!slot.behavioral$resolved()) {
+            slot.behavioral$setResolved(true);
+            Behavior<?> behavior = Replacements.forClass(entity.getClass());
+            if (behavior != null && !slot.behavioral$keepVanilla()) {
+                try {
+                    slot.behavioral$setBrain(new Brain(entity, behavior));
+                } catch (RuntimeException e) {
+                    Behavioral.LOG.error("Couldn't create the brain of {}; it keeps vanilla AI", entity, e);
+                }
+            }
+        }
+        return slot.behavioral$brain();
+    }
+}

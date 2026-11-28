@@ -27,6 +27,7 @@ public final class Behavior<E extends EntityLiving> {
     private final List<Sensor<E>> sensors;
     private final List<EventSense<E>> eventSenses;
     private final List<Key<?>> persisted;
+    private final boolean keepsMobTick;
 
     private Behavior(Builder<E> builder) {
         this.root = builder.root;
@@ -43,6 +44,7 @@ public final class Behavior<E extends EntityLiving> {
         this.sensors = Collections.unmodifiableList(allSensors);
         this.eventSenses = Collections.unmodifiableList(new ArrayList<>(builder.eventSenses));
         this.persisted = Collections.unmodifiableList(new ArrayList<>(builder.persisted));
+        this.keepsMobTick = builder.keepsMobTick;
     }
 
     public static <E extends EntityLiving> Builder<E> builder(Node<E> root) {
@@ -81,6 +83,11 @@ public final class Behavior<E extends EntityLiving> {
         return persisted;
     }
 
+    /** For a replaced mob: whether its own {@code updateAITick} (village checks, love timers) still runs. */
+    public boolean keepsMobTick() {
+        return keepsMobTick;
+    }
+
     public static final class Builder<E extends EntityLiving> {
 
         private final Node<E> root;
@@ -90,6 +97,7 @@ public final class Behavior<E extends EntityLiving> {
         private final List<EventSense<E>> eventSenses = new ArrayList<>();
         private final List<Key<?>> persisted = new ArrayList<>();
         private final Set<String> persistedNames = new HashSet<>();
+        private boolean keepsMobTick = true;
 
         private Builder(Node<E> root) {
             this.root = Objects.requireNonNull(root, "root");
@@ -133,6 +141,12 @@ public final class Behavior<E extends EntityLiving> {
                 throw new IllegalArgumentException("Two persisted keys are both named " + key.name());
             }
             persisted.add(key);
+            return this;
+        }
+
+        /** Skips a replaced mob's own {@code updateAITick}, for mobs whose tick reads vanilla AI helpers. */
+        public Builder<E> withoutMobTick() {
+            keepsMobTick = false;
             return this;
         }
 

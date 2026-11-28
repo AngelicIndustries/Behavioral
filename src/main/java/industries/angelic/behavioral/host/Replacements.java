@@ -1,0 +1,98 @@
+package industries.angelic.behavioral.host;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+import net.minecraft.entity.EntityLiving;
+
+import industries.angelic.behavioral.entity.Behavior;
+
+/**
+ * Which mob classes have their AI replaced by a {@link Behavior}. A replacement applies to its exact class, not to
+ * subclasses: a mod's zombie variant is a different mob. Each one can be turned off by name, in the config or at run
+ * time.
+ */
+public final class Replacements {
+
+    private static final Map<Class<?>, Replacement<?>> BY_CLASS = new HashMap<>();
+    private static final Map<String, Replacement<?>> BY_NAME = new LinkedHashMap<>();
+
+    private Replacements() {}
+
+    /**
+     * @param name    a stable config name, e.g. {@code minecraft.zombie}
+     * @param enabled whether it applies unless the config says otherwise
+     */
+    public static synchronized <E extends EntityLiving> Replacement<E> register(String name, Class<E> type,
+        Behavior<E> behavior, boolean enabled) {
+        Objects.requireNonNull(name, "name");
+        if (BY_NAME.containsKey(name) || BY_CLASS.containsKey(type)) {
+            throw new IllegalStateException("A replacement for " + name + " or " + type.getName() + " exists");
+        }
+        Replacement<E> replacement = new Replacement<>(name, type, behavior, enabled);
+        BY_CLASS.put(type, replacement);
+        BY_NAME.put(name, replacement);
+        return replacement;
+    }
+
+    /** The enabled behaviour for exactly this class, or null. */
+    public static Behavior<?> forClass(Class<?> type) {
+        Replacement<?> replacement = BY_CLASS.get(type);
+        return replacement != null && replacement.enabled ? replacement.behavior : null;
+    }
+
+    public static Replacement<?> named(String name) {
+        return BY_NAME.get(name);
+    }
+
+    public static List<Replacement<?>> all() {
+        return Collections.unmodifiableList(new ArrayList<>(BY_NAME.values()));
+    }
+
+    public static final class Replacement<E extends EntityLiving> {
+
+        private final String name;
+        private final Class<E> type;
+        private final Behavior<E> behavior;
+        private final boolean enabledByDefault;
+        private volatile boolean enabled;
+
+        private Replacement(String name, Class<E> type, Behavior<E> behavior, boolean enabled) {
+            this.name = name;
+            this.type = type;
+            this.behavior = behavior;
+            this.enabledByDefault = enabled;
+            this.enabled = enabled;
+        }
+
+        public String name() {
+            return name;
+        }
+
+        public Class<E> type() {
+            return type;
+        }
+
+        public Behavior<E> behavior() {
+            return behavior;
+        }
+
+        public boolean enabledByDefault() {
+            return enabledByDefault;
+        }
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        /** Takes effect for mobs that haven't been ticked yet; running mobs keep what they have until reloaded. */
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+    }
+}

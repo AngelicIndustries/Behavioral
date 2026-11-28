@@ -20,9 +20,8 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import industries.angelic.behavioral.core.decide.ActivitySelector;
 import industries.angelic.behavioral.core.memory.Persistence;
-import industries.angelic.behavioral.entity.BehavioralCreature;
-import industries.angelic.behavioral.entity.BehavioralHost;
 import industries.angelic.behavioral.entity.Brain;
+import industries.angelic.behavioral.host.Hosts;
 import industries.angelic.behavioral.network.InspectCommandMessage;
 import industries.angelic.behavioral.network.InspectStateMessage;
 import industries.angelic.behavioral.network.Network;
@@ -116,10 +115,7 @@ public final class InspectService {
                             : "Wrote the trace to " + file.getPath());
                     break;
                 case NO_AI:
-                    if (brain.entity() instanceof BehavioralCreature) {
-                        BehavioralCreature creature = (BehavioralCreature) brain.entity();
-                        creature.setNoAI(!creature.isNoAI());
-                    }
+                    Hosts.setNoAI(brain.entity(), !Hosts.isNoAI(brain.entity()));
                     break;
                 default:
                     break;
@@ -155,7 +151,7 @@ public final class InspectService {
         if (brain.hasFailed()) {
             state.status = "FAILED";
             state.statusColour = rgb(EnumChatFormatting.DARK_RED);
-        } else if (entity instanceof BehavioralCreature && ((BehavioralCreature) entity).isNoAI()) {
+        } else if (Hosts.isNoAI(entity)) {
             state.status = "NoAI";
             state.statusColour = rgb(EnumChatFormatting.GRAY);
         } else if (brain.foreignWrites() > 0) {
@@ -167,8 +163,8 @@ public final class InspectService {
         }
         state.watched = Brain.watchedBy(player) == brain;
         state.banners = Banners.isOn(player);
-        state.noAiAvailable = entity instanceof BehavioralCreature;
-        state.noAi = state.noAiAvailable && ((BehavioralCreature) entity).isNoAI();
+        state.noAiAvailable = true;
+        state.noAi = Hosts.isNoAI(entity);
 
         for (ActivitySelector.View view : brain.selectors(false)) {
             InspectStateMessage.Selector selector = new InspectStateMessage.Selector();
@@ -219,7 +215,7 @@ public final class InspectService {
 
     private static Brain<?> brain(EntityPlayerMP player, int entityId) {
         Entity entity = player.worldObj.getEntityByID(entityId);
-        return entity instanceof BehavioralHost && !entity.isDead ? ((BehavioralHost) entity).behavioralBrain() : null;
+        return entity != null && !entity.isDead ? Hosts.brainOf(entity) : null;
     }
 
     private static void tell(EntityPlayerMP player, String message) {

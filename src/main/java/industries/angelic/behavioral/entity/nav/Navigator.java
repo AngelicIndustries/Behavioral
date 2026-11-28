@@ -1,0 +1,256 @@
+package industries.angelic.behavioral.entity.nav;
+
+import java.util.Locale;
+
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLiving;
+
+import industries.angelic.behavioral.core.Agent;
+import industries.angelic.behavioral.core.motion.Move;
+import industries.angelic.behavioral.core.nav.Goal;
+import industries.angelic.behavioral.core.nav.Mobility;
+import industries.angelic.behavioral.core.nav.Path;
+import industries.angelic.behavioral.core.nav.PathFollower;
+import industries.angelic.behavioral.core.nav.PathSearch;
+
+/**
+ * Gets a body to a goal: searches for a path in slices, follows it, and searches again when the body gets stuck or a
+ * followed entity moves away from where the path leads. A task owns one and calls {@link #update} once per tick,
+ * then requests {@link #move}. It never writes the body itself.
+ */
+public final class Navigator {
+
+    public enum State {
+        IDLE,
+        SEARCHING,
+        MOVING,
+        /** The body is at the goal. */
+        ARRIVED,
+        /** The best path found ended short of the goal; following an entity, it searches again. */
+        UNREACHABLE,
+        FAILED
+    }
+
+    private static final int MAX_ATTEMPTS = 3;
+    private static final int REPATH_INTERVAL = 10;
+    private static final double REPATH_DISTANCE = 1.5;
+
+    private final NavProfile profile;
+    private State state = State.IDLE;
+    private Goal goal;
+    private Entity followed;
+    private double within;
+    private double goalX;
+    private double goalY;
+    private double goalZ;
+    private PathSearch search;
+    private Mobility searchMobility;
+    private PathFollower follower;
+    private int attempts;
+    private int ticks;
+    private int searchedAt;
+
+    public Navigator(NavProfile profile) {
+        this.profile = profile;
+    }
+
+    public State state() {
+        return state;
+    }
+
+    /** The path being followed, or null. */
+    public Path path() {
+        return follower == null ? null : follower.path();
+    }
+
+    /** Heads for within {@code within} blocks of a point. */
+    public void goTo(double x, double y, double z, double within) {
+        this.followed = null;
+        start(x, y, z, within);
+    }
+
+    /** Heads for an entity and keeps up with it as it moves. */
+    public void follow(Entity target, double within) {
+        this.followed = target;
+        start(target.posX, target.boundingBox.minY, target.posZ, within);
+    }
+
+    /** Heads for wherever the goal is reached, e.g. {@link Goal#awayFrom}. */
+    public void go(Goal goal) {
+        this.followed = null;
+        this.goal = goal;
+        this.within = 0;
+        begin();
+    }
+
+    public void stop() {
+        state = State.IDLE;
+        search = null;
+        follower = null;
+        goal = null;
+        followed = null;
+    }
+
+    /** Whether a path is being followed or searched for. */
+    public boolean isActive() {
+        return state == State.SEARCHING || state == State.MOVING;
+    }
+
+    private void start(double x, double y, double z, double within) {
+        this.goalX = x;
+        this.goalY = y;
+        this.goalZ = z;
+        this.within = within;
+        this.goal = Goal.near(x, y, z, within);
+        begin();
+    }
+
+    private void begin() {
+        attempts = 0;
+        search = null;
+        follower = null;
+        state = State.SEARCHING;
+    }
+
+    /** Advances the search or the path following. Call once per tick from the owning task. */
+    public State update(Agent<? extends EntityLiving> agent, String source) {
+        EntityLiving body = agent.host();
+        ticks++;
+        if (state == State.IDLE || state == State.FAILED) {
+            return state;
+        }
+        if (followed != null && !retarget(body)) {
+            return state;
+        }
+        if (goal.reached(body.posX, body.boundingBox.minY, body.posZ)) {
+            follower = null;
+            search = null;
+            state = State.ARRIVED;
+            return state;
+        }
+        if (state == State.ARRIVED || state == State.UNREACHABLE) {
+            // Only an entity moving away makes these search again, through retarget.
+            return state;
+        }
+        if (search == null && follower == null) {
+            startSearch(body);
+        }
+        if (search != null && search.step(profile.nodesPerTick()) != PathSearch.State.SEARCHING) {
+            finishSearch(agent, source, body);
+        }
+        if (follower != null
+            && !follower.update(new WorldTerrain(body.worldObj), body.posX, body.boundingBox.minY, body.posZ)) {
+            boolean stuck = follower.isStuck();
+            boolean complete = follower.path()
+                .isComplete();
+            follower = null;
+            if (stuck || complete) {
+                // Stuck, or at the end of a full path without being at the goal: search again, a few times.
+                agent.trace()
+                    .decision(source, stuck ? "stuck, searching again" : "path ended short, searching again");
+                state = ++attempts >= MAX_ATTEMPTS ? stuck ? State.FAILED : State.UNREACHABLE : State.SEARCHING;
+            } else {
+                state = State.UNREACHABLE;
+            }
+        }
+        return state;
+    }
+
+    /**
+     * Moves the goal to where the followed entity is now, once it has moved away from the old goal, and starts a new
+     * search while the old path is still followed.
+     *
+     * @return false if the entity is gone
+     */
+    private boolean retarget(EntityLiving body) {
+        if (followed.isDead || followed.worldObj != body.worldObj) {
+            state = State.FAILED;
+            follower = null;
+            search = null;
+            return false;
+        }
+        double dx = followed.posX - goalX;
+        double dy = followed.boundingBox.minY - goalY;
+        double dz = followed.posZ - goalZ;
+        boolean moved = dx * dx + dy * dy + dz * dz > REPATH_DISTANCE * REPATH_DISTANCE;
+        if (moved && search == null && ticks - searchedAt >= REPATH_INTERVAL) {
+            goalX = followed.posX;
+            goalY = followed.boundingBox.minY;
+            goalZ = followed.posZ;
+            goal = Goal.near(goalX, goalY, goalZ, within);
+            attempts = 0;
+            state = follower != null ? State.MOVING : State.SEARCHING;
+            startSearch(body);
+        }
+        return true;
+    }
+
+    private void startSearch(EntityLiving body) {
+        WorldTerrain terrain = new WorldTerrain(body.worldObj);
+        searchMobility = profile.forBody(body);
+        long start = searchMobility.snap(terrain, body.posX, body.boundingBox.minY, body.posZ);
+        search = new PathSearch(
+            terrain,
+            searchMobility,
+            start,
+            evenFootprintGoal(searchMobility),
+            profile.maxNodes(),
+            profile.range(body),
+            profile.weight());
+        searchedAt = ticks;
+    }
+
+    /** Bodies with even footprints stand centred on block corners, so a point goal needs some slack. */
+    private Goal evenFootprintGoal(Mobility mobility) {
+        if (followed == null && within == 0 || mobility.footprint() % 2 != 0 || within >= 0.75) {
+            return goal;
+        }
+        return Goal.near(goalX, goalY, goalZ, 0.75);
+    }
+
+    private void finishSearch(Agent<? extends EntityLiving> agent, String source, EntityLiving body) {
+        PathSearch done = search;
+        search = null;
+        Path found = done.path();
+        agent.trace()
+            .decision(
+                source,
+                String.format(
+                    Locale.ROOT,
+                    "path %s after %d nodes",
+                    found == null ? "not found" : found.toString(),
+                    done.expanded()));
+        if (found == null || found.length() < 2) {
+            follower = null;
+            state = found != null && found.isComplete() ? State.ARRIVED
+                : followed != null ? State.UNREACHABLE : State.FAILED;
+            return;
+        }
+        follower = new PathFollower(found, searchMobility, body.width);
+        state = State.MOVING;
+    }
+
+    /** The movement request for this tick, or null when the body should stand. */
+    public Move move(float speed) {
+        if (follower == null) {
+            return null;
+        }
+        return Move.toward(follower.targetX(), follower.targetY(), follower.targetZ(), speed);
+    }
+
+    @Override
+    public String toString() {
+        Path path = path();
+        return state.name()
+            .toLowerCase(Locale.ROOT)
+            + (path == null ? ""
+                : String.format(
+                    Locale.ROOT,
+                    " node %d/%d to (%d, %d, %d)",
+                    follower.index(),
+                    path.length(),
+                    path.endX(),
+                    path.endY(),
+                    path.endZ()));
+    }
+}

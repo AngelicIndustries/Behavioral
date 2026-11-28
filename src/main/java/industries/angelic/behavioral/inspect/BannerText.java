@@ -13,8 +13,8 @@ import net.minecraft.util.EnumChatFormatting;
 
 import industries.angelic.behavioral.core.decide.ActivitySelector;
 import industries.angelic.behavioral.core.decide.Reflexes;
-import industries.angelic.behavioral.entity.BehavioralCreature;
 import industries.angelic.behavioral.entity.Brain;
+import industries.angelic.behavioral.host.Hosts;
 
 /**
  * The colour-coded lines drawn above a brain-driven entity. From top to bottom: name and health with a status (ok,
@@ -74,7 +74,7 @@ public final class BannerText {
         String status;
         if (brain.hasFailed()) {
             status = EnumChatFormatting.DARK_RED + "FAILED";
-        } else if (entity instanceof BehavioralCreature && ((BehavioralCreature) entity).isNoAI()) {
+        } else if (Hosts.isNoAI(entity)) {
             status = EnumChatFormatting.DARK_GRAY + "NoAI";
         } else if (brain.foreignWrites() > 0) {
             status = EnumChatFormatting.RED + "foreign " + brain.foreignWrites();

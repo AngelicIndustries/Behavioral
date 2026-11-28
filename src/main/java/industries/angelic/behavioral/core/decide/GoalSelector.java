@@ -1,0 +1,282 @@
+package industries.angelic.behavioral.core.decide;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.ToIntFunction;
+
+import industries.angelic.behavioral.core.Agent;
+import industries.angelic.behavioral.core.channel.Channel;
+import industries.angelic.behavioral.core.node.Node;
+import industries.angelic.behavioral.core.node.Status;
+import industries.angelic.behavioral.core.node.Task;
+
+/**
+ * Runs {@link Goal}s the way vanilla 1.7.10's {@code EntityAITasks} does, so vanilla and modded goal lists port one
+ * to one. Several goals run at once when their flags (vanilla's mutex bits) don't overlap. Every
+ * {@link #evaluatingEvery} ticks (3, as in vanilla) each goal is checked in the order added: a running goal that
+ * can't continue, or that a goal of higher priority now blocks, is halted; a goal that isn't blocked and can start
+ * starts. In between, running goals only check whether they can continue. A lower priority number is more
+ * important; a goal blocks another unless their flags are disjoint, and a more important goal may stop an
+ * interruptible less important one.
+ *
+ * <p>
+ * The flags are also the goal's channel claims: a goal that requests a channel its flags don't name fails loudly.
+ * The selector never finishes. It honours the per-agent off switches of {@link ActivitySelector#DISABLED}.
+ */
+public final class GoalSelector<H> extends Node<H> {
+
+    private final List<Entry<H>> entries;
+    private final int interval;
+    private final ToIntFunction<Channel<?>> flagOf;
+
+    private GoalSelector(String name, List<Entry<H>> entries, int interval, ToIntFunction<Channel<?>> flagOf) {
+        super(name);
+        Set<String> names = new HashSet<>();
+        for (Entry<H> entry : entries) {
+            if (!names.add(entry.name)) {
+                throw new IllegalArgumentException("Two goals of " + name + " are both named " + entry.name);
+            }
+        }
+        this.entries = Collections.unmodifiableList(new ArrayList<>(entries));
+        this.interval = interval;
+        this.flagOf = flagOf;
+    }
+
+    /**
+     * @param flagOf the flag bit that claims a channel, or 0 for channels any goal may request
+     */
+    public static <H> GoalSelector<H> of(String name, ToIntFunction<Channel<?>> flagOf) {
+        return new GoalSelector<>(name, Collections.emptyList(), 3, flagOf);
+    }
+
+    /** Adds a goal; earlier goals are checked first among equal priorities, as in vanilla. */
+    public GoalSelector<H> add(int priority, int flags, String name, Function<String, ? extends Goal<H>> factory) {
+        List<Entry<H>> more = new ArrayList<>(entries);
+        more.add(new Entry<>(priority, flags, name, factory));
+        return new GoalSelector<>(name(), more, interval, flagOf);
+    }
+
+    public GoalSelector<H> evaluatingEvery(int ticks) {
+        if (ticks < 1) {
+            throw new IllegalArgumentException("The interval must be at least one tick");
+        }
+        return new GoalSelector<>(name(), entries, ticks, flagOf);
+    }
+
+    @Override
+    protected Task<H> createTask(String path) {
+        return new SelectorTask(path);
+    }
+
+    private static final class Entry<H> {
+
+        final int priority;
+        final int flags;
+        final String name;
+        final Function<String, ? extends Goal<H>> factory;
+
+        Entry(int priority, int flags, String name, Function<String, ? extends Goal<H>> factory) {
+            this.priority = priority;
+            this.flags = flags;
+            this.name = Objects.requireNonNull(name, "name");
+            this.factory = Objects.requireNonNull(factory, "factory");
+        }
+    }
+
+    private final class SelectorTask extends Task<H> implements ActivitySelector.Inspectable {
+
+        private final List<Goal<H>> goals = new ArrayList<>();
+        private final boolean[] running;
+        private final long[] startedAt;
+        private final boolean[] off;
+        /** Running goals in the order they started, as vanilla ticks them. */
+        private final List<Integer> order = new ArrayList<>();
+        private String offSource;
+
+        SelectorTask(String path) {
+            super(path);
+            for (Entry<H> entry : entries) {
+                Goal<H> goal = entry.factory.apply(path + "/" + entry.name);
+                if (goal == null || !goal.path()
+                    .equals(path + "/" + entry.name)) {
+                    throw new IllegalStateException("Goal " + entry.name + " must be created at its given path");
+                }
+                goals.add(goal);
+            }
+            running = new boolean[entries.size()];
+            startedAt = new long[entries.size()];
+            off = new boolean[entries.size()];
+        }
+
+        @Override
+        public List<Task<H>> children() {
+            return Collections.unmodifiableList(new ArrayList<>(goals));
+        }
+
+        @Override
+        protected Status onTick(Agent<H> agent) {
+            long now = agent.currentTick();
+            updateOff(agent);
+            List<Integer> starting = new ArrayList<>();
+            if ((now - 1) % interval == 0) {
+                for (int i = 0; i < goals.size(); i++) {
+                    Goal<H> goal = goals.get(i);
+                    if (running[i]) {
+                        if (!off[i] && canUse(i) && goal.canContinue(agent)) {
+                            continue;
+                        }
+                        stop(agent, i, off[i] ? "turned off" : "can't continue");
+                    }
+                    if (!off[i] && canUse(i) && goal.canStart(agent)) {
+                        starting.add(i);
+                        running[i] = true;
+                        startedAt[i] = now;
+                        order.add(i);
+                    }
+                }
+            } else {
+                for (int i : new ArrayList<>(order)) {
+                    if (off[i] || !goals.get(i)
+                        .canContinue(agent)) {
+                        stop(agent, i, off[i] ? "turned off" : "can't continue");
+                    }
+                }
+            }
+            if (!starting.isEmpty() && agent.trace()
+                .enabled()) {
+                StringBuilder started = new StringBuilder("start");
+                for (int i : starting) {
+                    started.append(' ')
+                        .append(entries.get(i).name);
+                }
+                agent.trace()
+                    .decision(path(), started.toString());
+            }
+            for (int i : new ArrayList<>(order)) {
+                tickGoal(agent, i);
+            }
+            return Status.RUNNING;
+        }
+
+        private void tickGoal(Agent<H> agent, int i) {
+            Goal<H> goal = goals.get(i);
+            int mark = agent.actuation()
+                .mark();
+            Status status = goal.tick(agent);
+            for (Channel<?> channel : agent.actuation()
+                .channelsSince(mark)) {
+                int flag = flagOf.applyAsInt(channel);
+                if (flag != 0 && (entries.get(i).flags & flag) == 0) {
+                    throw new IllegalStateException(
+                        goal.path() + " requested " + channel + " without claiming it in its flags");
+                }
+            }
+            if (status == Status.FAILURE) {
+                agent.actuation()
+                    .rollback(mark, goal.path() + " failed");
+            }
+            if (status != Status.RUNNING) {
+                running[i] = false;
+                order.remove(Integer.valueOf(i));
+            }
+        }
+
+        /** Vanilla's {@code canUse}: not blocked by a running goal of equal or higher priority. */
+        private boolean canUse(int index) {
+            Entry<H> entry = entries.get(index);
+            for (int j = 0; j < entries.size(); j++) {
+                if (j == index || !running[j]) {
+                    continue;
+                }
+                Entry<H> other = entries.get(j);
+                if (entry.priority >= other.priority) {
+                    if ((entry.flags & other.flags) != 0) {
+                        return false;
+                    }
+                } else if (!goals.get(j)
+                    .isInterruptible()) {
+                        return false;
+                    }
+            }
+            return true;
+        }
+
+        private void stop(Agent<H> agent, int i, String why) {
+            running[i] = false;
+            order.remove(Integer.valueOf(i));
+            goals.get(i)
+                .halt(agent);
+            if (agent.trace()
+                .enabled()) {
+                agent.trace()
+                    .decision(path(), "stop " + entries.get(i).name + ", " + why);
+            }
+        }
+
+        private void updateOff(Agent<H> agent) {
+            String disabled = agent.memory()
+                .get(ActivitySelector.DISABLED);
+            if (disabled != offSource) {
+                offSource = disabled;
+                Set<String> names = ActivitySelector.disabledNames(disabled);
+                for (int i = 0; i < off.length; i++) {
+                    off[i] = names.contains(entries.get(i).name);
+                }
+            }
+        }
+
+        @Override
+        protected void onHalt(Agent<H> agent) {
+            for (int i : new ArrayList<>(order)) {
+                running[i] = false;
+                goals.get(i)
+                    .halt(agent);
+            }
+            order.clear();
+        }
+
+        @Override
+        public ActivitySelector.View view(long now) {
+            List<ActivitySelector.Option> options = new ArrayList<>();
+            int current = -1;
+            for (int i = 0; i < entries.size(); i++) {
+                options.add(
+                    new ActivitySelector.Option(
+                        entries.get(i).name,
+                        -entries.get(i).priority,
+                        running[i] ? 1f : 0f,
+                        off[i]));
+            }
+            if (!order.isEmpty()) {
+                current = order.get(0);
+            }
+            return new ActivitySelector.View(
+                path(),
+                Collections.unmodifiableList(options),
+                current,
+                current >= 0 ? now - startedAt[current] : 0);
+        }
+    }
+
+    /** Flag bits as vanilla uses them. */
+    public static final class Flags {
+
+        public static final int MOVE = 1;
+        public static final int LOOK = 2;
+        /** Vanilla's swimming goal; jumping isn't a channel of its own here. */
+        public static final int JUMP = 4;
+
+        private Flags() {}
+
+        public static int of(int... bits) {
+            return Arrays.stream(bits)
+                .reduce(0, (a, b) -> a | b);
+        }
+    }
+}
