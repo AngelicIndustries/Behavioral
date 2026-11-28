@@ -91,6 +91,24 @@ public final class Navigator {
         followed = null;
     }
 
+    /**
+     * Finishes the search now instead of over several ticks, for callers that need the answer at once, the way
+     * vanilla's navigator searches.
+     *
+     * @return whether there is a path to follow, or the body is already there
+     */
+    public boolean searchNow(Agent<? extends EntityLiving> agent, String source) {
+        EntityLiving body = agent.host();
+        if (state == State.SEARCHING && search == null && follower == null) {
+            startSearch(body);
+        }
+        if (search != null) {
+            search.run();
+            finishSearch(agent, source, body);
+        }
+        return follower != null || state == State.ARRIVED;
+    }
+
     /** Whether a path is being followed or searched for. */
     public boolean isActive() {
         return state == State.SEARCHING || state == State.MOVING;

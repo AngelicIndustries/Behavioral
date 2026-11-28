@@ -15,6 +15,7 @@ import net.minecraft.world.WorldServer;
 import industries.angelic.behavioral.core.decide.ActivitySelector;
 import industries.angelic.behavioral.entity.Brain;
 import industries.angelic.behavioral.host.Hosts;
+import industries.angelic.behavioral.host.Replacements;
 
 /**
  * What a game test works with: an arena, the entities and test players it spawns, and a sequence of steps.
@@ -33,6 +34,8 @@ public final class TestContext {
     private final List<Entity> spawned = new ArrayList<>();
     private final List<TestPlayer> players = new ArrayList<>();
     private final List<Check> checks = new ArrayList<>();
+    private final List<Runnable> restores = new ArrayList<>();
+    private final List<Parity> parities = new ArrayList<>();
     private Sequence sequence;
     private long ticks;
 
@@ -84,10 +87,26 @@ public final class TestContext {
         }
     }
 
-    /** Spawns an entity on the floor. A brain-driven entity starts recording its trace for failure reports. */
+    /**
+     * Spawns an entity on the floor, kept from despawning. A brain-driven entity starts recording its trace for
+     * failure reports.
+     */
     public <E extends EntityLiving> E spawn(Function<World, E> factory, double dx, double dz) {
+        return spawn(factory, dx, dz, false);
+    }
+
+    /** Spawns an entity that keeps its vanilla AI even if its class is replaced, to compare the two. */
+    public <E extends EntityLiving> E spawnVanilla(Function<World, E> factory, double dx, double dz) {
+        return spawn(factory, dx, dz, true);
+    }
+
+    private <E extends EntityLiving> E spawn(Function<World, E> factory, double dx, double dz, boolean vanilla) {
         E entity = factory.apply(world);
         entity.setLocationAndAngles(x(dx), originY, z(dz), 0f, 0f);
+        entity.func_110163_bv();
+        if (vanilla) {
+            Hosts.keepVanilla(entity);
+        }
         world.spawnEntityInWorld(entity);
         Brain<?> brain = Hosts.brainOf(entity);
         if (brain != null) {
@@ -141,6 +160,57 @@ public final class TestContext {
             .contains(activity)) {
             brain.toggleActivity(activity);
         }
+    }
+
+    /** Turns a replacement on for this test only; it goes back to what it was when the test ends. */
+    public void replace(String replacement) {
+        Replacements.Replacement<?> r = Replacements.named(replacement);
+        if (r == null) {
+            throw new GameTestFailure("No replacement named " + replacement);
+        }
+        boolean was = r.isEnabled();
+        r.setEnabled(true);
+        restores.add(() -> r.setEnabled(was));
+    }
+
+    /** Collects a measurement from vanilla and replaced mobs, to compare at the end; see {@link Parity}. */
+    public Parity parity(String metric) {
+        Parity parity = new Parity(name + " " + metric);
+        parities.add(parity);
+        return parity;
+    }
+
+    List<Parity> parities() {
+        return Collections.unmodifiableList(parities);
+    }
+
+    /** Undoes what the test changed outside the arena. */
+    void restore() {
+        for (Runnable restore : restores) {
+            restore.run();
+        }
+        restores.clear();
+    }
+
+    /**
+     * Walls the arena into parallel lanes along x, so several trials run at once without seeing each other. Lane
+     * {@code i} is centred at {@code dz = lanes(...)[i]}, 5 blocks wide and {@code 2 * halfLength + 1} long, with
+     * walls 3 blocks high.
+     */
+    public int[] lanes(int count, int halfLength) {
+        int[] centres = new int[count];
+        int first = -3 * (count - 1);
+        for (int i = 0; i < count; i++) {
+            centres[i] = first + 6 * i;
+        }
+        Block wall = net.minecraft.init.Blocks.stonebrick;
+        for (int i = 0; i <= count; i++) {
+            int z = first - 3 + 6 * i;
+            fill(-halfLength - 1, 0, z, halfLength + 1, 2, z, wall);
+        }
+        fill(-halfLength - 1, 0, first - 3, -halfLength - 1, 2, first - 3 + 6 * count, wall);
+        fill(halfLength + 1, 0, first - 3, halfLength + 1, 2, first - 3 + 6 * count, wall);
+        return centres;
     }
 
     /** Fails the test unless {@code condition} holds. */

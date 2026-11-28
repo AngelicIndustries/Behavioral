@@ -79,8 +79,9 @@ public final class WalkMotor implements ChannelSink<Move> {
         setSpeed(speed);
         body.moveStrafing = 0f;
         // Walkers keep their head above water and lava, like vanilla's swimming goal.
-        boolean floating = (body.isInWater() || body.handleLavaMovement()) && body.getRNG()
-            .nextFloat() < FLOAT_CHANCE;
+        boolean floating = profile.floats() && (body.isInWater() || body.handleLavaMovement())
+            && body.getRNG()
+                .nextFloat() < FLOAT_CHANCE;
         body.setJumping(stepUp || floating);
     }
 }

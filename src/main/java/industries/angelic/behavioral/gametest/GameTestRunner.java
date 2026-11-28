@@ -40,7 +40,7 @@ import industries.angelic.behavioral.host.Hosts;
 public final class GameTestRunner {
 
     private static final int ARENA_OFFSET_X = 40;
-    private static final int ARENA_RADIUS = 12;
+    private static final int ARENA_RADIUS = 24;
     private static final int ARENA_HEIGHT = 10;
     private static final int PAUSE_TICKS = 10;
 
@@ -58,6 +58,7 @@ public final class GameTestRunner {
     private GameTests.Definition definition;
     private TestContext context;
     private long startedNanos;
+    private final List<String> parityLines = new ArrayList<>();
     private int pause;
 
     private GameTestRunner(List<GameTests.Definition> tests, ICommandSender reporter, boolean headless) {
@@ -181,6 +182,10 @@ public final class GameTestRunner {
         }
         for (Entity entity : context.spawned()) {
             entity.setDead();
+        }
+        context.restore();
+        for (Parity parity : context.parities()) {
+            parityLines.add(parity.summary());
         }
         clearArena();
         results.add(new Result(definition.name, failure, seconds));
@@ -323,6 +328,10 @@ public final class GameTestRunner {
                 file.getParentFile()
                     .toPath());
             Files.write(file.toPath(), report.getBytes(StandardCharsets.UTF_8));
+            if (!parityLines.isEmpty()) {
+                File parity = new File(file.getParentFile(), "parity.txt");
+                Files.write(parity.toPath(), (String.join("\n", parityLines) + "\n").getBytes(StandardCharsets.UTF_8));
+            }
         } catch (IOException e) {
             Behavioral.LOG.error("Couldn't write {}", file, e);
         }

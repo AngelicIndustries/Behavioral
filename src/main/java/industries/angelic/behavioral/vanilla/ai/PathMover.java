@@ -1,0 +1,63 @@
+package industries.angelic.behavioral.vanilla.ai;
+
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLiving;
+
+import industries.angelic.behavioral.core.Agent;
+import industries.angelic.behavioral.core.motion.Move;
+import industries.angelic.behavioral.core.nav.Path;
+import industries.angelic.behavioral.entity.nav.NavProfile;
+import industries.angelic.behavioral.entity.nav.Navigator;
+
+/**
+ * Vanilla's {@code PathNavigate} for a goal: searches at once like {@code tryMoveToXYZ}, "has no path" once the end
+ * is reached or nothing was found, and turns the path into move requests at the speed given.
+ */
+public final class PathMover {
+
+    /** How close to a point counts as there, about where vanilla's path ends. */
+    private static final double ARRIVAL = 1.0;
+
+    private final Navigator navigator;
+    private float speed;
+
+    public PathMover(NavProfile profile) {
+        this.navigator = new Navigator(profile);
+    }
+
+    public boolean tryMoveTo(Agent<? extends EntityLiving> agent, String source, double x, double y, double z,
+        double speed) {
+        this.speed = (float) speed;
+        navigator.goTo(x, y, z, ARRIVAL);
+        return navigator.searchNow(agent, source) && !noPath();
+    }
+
+    /** Paths to where the entity is now; like vanilla, it doesn't follow it as it moves. */
+    public boolean tryMoveTo(Agent<? extends EntityLiving> agent, String source, Entity target, double speed) {
+        return tryMoveTo(agent, source, target.posX, target.boundingBox.minY, target.posZ, speed);
+    }
+
+    public boolean noPath() {
+        return !navigator.isActive();
+    }
+
+    public void clear() {
+        navigator.stop();
+    }
+
+    /** The path being followed, or null. */
+    public Path path() {
+        return navigator.path();
+    }
+
+    /** Follows the path for this tick and returns the move to request, or null. */
+    public Move update(Agent<? extends EntityLiving> agent, String source) {
+        navigator.update(agent, source);
+        return navigator.move(speed);
+    }
+
+    @Override
+    public String toString() {
+        return navigator.toString();
+    }
+}

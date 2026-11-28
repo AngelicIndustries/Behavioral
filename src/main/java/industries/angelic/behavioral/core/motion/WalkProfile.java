@@ -17,9 +17,15 @@ public final class WalkProfile {
     private final float headYawRate;
     private final float headPitchRate;
     private final float maxHeadOffset;
+    private final boolean floats;
 
     private WalkProfile(float turnRate, float fullSpeedWithin, float stopBeyond, float headYawRate, float headPitchRate,
         float maxHeadOffset) {
+        this(turnRate, fullSpeedWithin, stopBeyond, headYawRate, headPitchRate, maxHeadOffset, true);
+    }
+
+    private WalkProfile(float turnRate, float fullSpeedWithin, float stopBeyond, float headYawRate, float headPitchRate,
+        float maxHeadOffset, boolean floats) {
         if (turnRate <= 0f || headYawRate <= 0f || headPitchRate <= 0f) {
             throw new IllegalArgumentException("Turn rates must be positive");
         }
@@ -35,6 +41,7 @@ public final class WalkProfile {
         this.headYawRate = headYawRate;
         this.headPitchRate = headPitchRate;
         this.maxHeadOffset = maxHeadOffset;
+        this.floats = floats;
     }
 
     /** Maximum body turn in degrees per tick. */
@@ -55,17 +62,41 @@ public final class WalkProfile {
         return maxHeadOffset;
     }
 
+    /** Whether the body keeps its head above water and lava by jumping, like vanilla's swimming goal. */
+    public boolean floats() {
+        return floats;
+    }
+
     public WalkProfile withTurnRate(float degreesPerTick) {
-        return new WalkProfile(degreesPerTick, fullSpeedWithin, stopBeyond, headYawRate, headPitchRate, maxHeadOffset);
+        return new WalkProfile(
+            degreesPerTick,
+            fullSpeedWithin,
+            stopBeyond,
+            headYawRate,
+            headPitchRate,
+            maxHeadOffset,
+            floats);
     }
 
     /** Full speed while the heading error is within {@code fullSpeedWithin}, none beyond {@code stopBeyond}. */
     public WalkProfile withAlignment(float fullSpeedWithin, float stopBeyond) {
-        return new WalkProfile(turnRate, fullSpeedWithin, stopBeyond, headYawRate, headPitchRate, maxHeadOffset);
+        return new WalkProfile(
+            turnRate,
+            fullSpeedWithin,
+            stopBeyond,
+            headYawRate,
+            headPitchRate,
+            maxHeadOffset,
+            floats);
     }
 
     public WalkProfile withHead(float yawRate, float pitchRate, float maxOffset) {
-        return new WalkProfile(turnRate, fullSpeedWithin, stopBeyond, yawRate, pitchRate, maxOffset);
+        return new WalkProfile(turnRate, fullSpeedWithin, stopBeyond, yawRate, pitchRate, maxOffset, floats);
+    }
+
+    /** For bodies without vanilla's swimming goal, which sink. */
+    public WalkProfile sinking() {
+        return new WalkProfile(turnRate, fullSpeedWithin, stopBeyond, headYawRate, headPitchRate, maxHeadOffset, false);
     }
 
     /**

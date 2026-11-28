@@ -35,6 +35,13 @@ public final class TestPlayer {
     private boolean walking;
     private double goalX;
     private double goalZ;
+    private boolean undying;
+    private int hits;
+    private long firstHitTick = -1;
+    private long ticks;
+    private float lastHealth = -1;
+    private int attacks;
+    private static final java.util.Map<EntityPlayerMP, TestPlayer> BY_ENTITY = new java.util.WeakHashMap<>();
 
     private TestPlayer(EntityPlayerMP entity) {
         this.entity = entity;
@@ -54,7 +61,26 @@ public final class TestPlayer {
         ReflectionHelper.setPrivateValue(EntityPlayerMP.class, player, 0, "field_147101_bU");
         player.setLocationAndAngles(x, y, z, 0f, 0f);
         world.spawnEntityInWorld(player);
-        return new TestPlayer(player);
+        TestPlayer testPlayer = new TestPlayer(player);
+        BY_ENTITY.put(player, testPlayer);
+        return testPlayer;
+    }
+
+    /** How often something tried to hurt the player, whether or not it landed. */
+    public int attacks() {
+        return attacks;
+    }
+
+    /** Counts attack attempts on test players. */
+    public static final class Events {
+
+        @cpw.mods.fml.common.eventhandler.SubscribeEvent
+        public void onAttack(net.minecraftforge.event.entity.living.LivingAttackEvent event) {
+            TestPlayer player = event.entityLiving instanceof EntityPlayerMP ? BY_ENTITY.get(event.entityLiving) : null;
+            if (player != null) {
+                player.attacks++;
+            }
+        }
     }
 
     public EntityPlayerMP entity() {
@@ -116,13 +142,40 @@ public final class TestPlayer {
 
     /** Whether the player has lost health since it spawned. */
     public boolean wasHurt() {
-        return entity.getHealth() < entity.getMaxHealth();
+        return hits > 0 || entity.getHealth() < entity.getMaxHealth();
+    }
+
+    /** Heals the player back to full after every hit, so a test can count hits for as long as it likes. */
+    public TestPlayer undying() {
+        undying = true;
+        return this;
+    }
+
+    /** How often the player lost health. */
+    public int hits() {
+        return hits;
+    }
+
+    /** The player's tick of the first hit, counted from its spawn, or -1. */
+    public long firstHitTick() {
+        return firstHitTick;
     }
 
     void tick() {
         if (entity.isDead) {
             return;
         }
+        ticks++;
+        if (lastHealth >= 0 && entity.getHealth() < lastHealth) {
+            hits++;
+            if (firstHitTick < 0) {
+                firstHitTick = ticks;
+            }
+        }
+        if (undying && entity.getHealth() < entity.getMaxHealth()) {
+            entity.setHealth(entity.getMaxHealth());
+        }
+        lastHealth = entity.getHealth();
         if (walking) {
             double dx = goalX - entity.posX;
             double dz = goalZ - entity.posZ;
