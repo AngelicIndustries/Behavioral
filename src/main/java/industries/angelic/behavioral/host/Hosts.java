@@ -4,6 +4,8 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.WorldServer;
 
 import industries.angelic.behavioral.Behavioral;
 import industries.angelic.behavioral.entity.Behavior;
@@ -41,6 +43,31 @@ public final class Hosts {
         return entity instanceof EntityLiving && !(entity instanceof BehavioralHost)
             && !entity.worldObj.isRemote
             && resolve((EntityLiving) entity) != null;
+    }
+
+    /**
+     * Makes every loaded mob of exactly this class look up its replacement again on its next tick, after a
+     * replacement was turned on or off. A running brain is halted and dropped.
+     */
+    public static int reresolve(Class<?> type) {
+        int count = 0;
+        for (WorldServer world : MinecraftServer.getServer().worldServers) {
+            for (Object o : world.loadedEntityList) {
+                if (o == null || o.getClass() != type || o instanceof BehavioralHost) {
+                    continue;
+                }
+                BrainSlot slot = (BrainSlot) o;
+                Brain<?> brain = slot.behavioral$brain();
+                if (brain != null) {
+                    brain.halt("replacement changed");
+                    brain.rest();
+                }
+                slot.behavioral$setBrain(null);
+                slot.behavioral$setResolved(false);
+                count++;
+            }
+        }
+        return count;
     }
 
     /** Keeps one mob on vanilla AI even though its class is replaced. Call before its first tick. */

@@ -40,6 +40,20 @@ public final class Replacements {
         return replacement;
     }
 
+    /**
+     * Runs a mob's own AI inside a brain ({@link LegacyAi}), for mobs without a port, e.g. from the config's bridge
+     * list. Does nothing if the class already has a replacement.
+     *
+     * @return the bridge, or null if the class is taken
+     */
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    public static synchronized Replacement<?> bridge(String entityName, Class<? extends EntityLiving> type) {
+        if (BY_CLASS.containsKey(type)) {
+            return null;
+        }
+        return register("bridge." + entityName, (Class) type, LegacyAi.behavior(), true);
+    }
+
     /** The enabled behaviour for exactly this class, or null. */
     public static Behavior<?> forClass(Class<?> type) {
         Replacement<?> replacement = BY_CLASS.get(type);

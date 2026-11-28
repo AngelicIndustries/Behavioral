@@ -52,7 +52,9 @@ public class CommonProxy {
             .register(new GameTestRunner.TickHandler());
     }
 
-    public void postInit(FMLPostInitializationEvent event) {}
+    public void postInit(FMLPostInitializationEvent event) {
+        Config.applyReplacements();
+    }
 
     public void serverStarting(FMLServerStartingEvent event) {
         event.registerServerCommand(new CommandBehavioral());

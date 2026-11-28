@@ -10,6 +10,7 @@ import net.minecraft.command.CommandException;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.command.WrongUsageException;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.event.ClickEvent;
 import net.minecraft.event.HoverEvent;
@@ -27,6 +28,7 @@ import industries.angelic.behavioral.entity.Brain;
 import industries.angelic.behavioral.gametest.GameTestRunner;
 import industries.angelic.behavioral.gametest.GameTests;
 import industries.angelic.behavioral.host.Hosts;
+import industries.angelic.behavioral.host.Replacements;
 import industries.angelic.behavioral.inspect.BannerText;
 import industries.angelic.behavioral.inspect.Banners;
 import industries.angelic.behavioral.inspect.Dumps;
@@ -47,7 +49,7 @@ public final class CommandBehavioral extends CommandBase {
     @Override
     public String getCommandUsage(ICommandSender sender) {
         return "/behavioral <test [all|name|stop] | traits [id] | toggle <activity> [id] | banners [id] | watch [id] | unwatch | spawn [count] | "
-            + "set <key> <value|clear> | report | dump [id]>";
+            + "set <key> <value|clear> | report | dump [id] | replace [name on|off] | bridge <entity>>";
     }
 
     @Override
@@ -89,6 +91,12 @@ public final class CommandBehavioral extends CommandBase {
             case "toggle":
                 toggle(sender, args);
                 break;
+            case "replace":
+                replace(sender, args);
+                break;
+            case "bridge":
+                bridge(sender, args);
+                break;
             case "banners":
                 if (args.length > 1) {
                     // Print one entity's banner as plain text, e.g. from the server console.
@@ -111,8 +119,74 @@ public final class CommandBehavioral extends CommandBase {
     @SuppressWarnings("rawtypes")
     public List addTabCompletionOptions(ICommandSender sender, String[] args) {
         return args.length == 1
-            ? getListOfStringsMatchingLastWord(args, "report", "watch", "unwatch", "dump", "spawn", "set")
-            : null;
+            ? getListOfStringsMatchingLastWord(
+                args,
+                "report",
+                "watch",
+                "unwatch",
+                "dump",
+                "spawn",
+                "set",
+                "test",
+                "traits",
+                "toggle",
+                "banners",
+                "replace",
+                "bridge")
+            : args.length == 2 && args[0].equals("replace") ? getListOfStringsMatchingLastWord(args, replacementNames())
+                : null;
+    }
+
+    private static String[] replacementNames() {
+        List<String> names = new ArrayList<>();
+        for (Replacements.Replacement<?> replacement : Replacements.all()) {
+            names.add(replacement.name());
+        }
+        return names.toArray(new String[0]);
+    }
+
+    /** Lists the replacements, or turns one on or off for mobs loaded now and later. */
+    private static void replace(ICommandSender sender, String[] args) {
+        if (args.length == 1) {
+            for (Replacements.Replacement<?> replacement : Replacements.all()) {
+                send(
+                    sender,
+                    (replacement.isEnabled() ? EnumChatFormatting.GREEN + "on  " : EnumChatFormatting.GRAY + "off ")
+                        + EnumChatFormatting.WHITE
+                        + replacement.name()
+                        + EnumChatFormatting.GRAY
+                        + " "
+                        + replacement.type()
+                            .getSimpleName());
+            }
+            return;
+        }
+        Replacements.Replacement<?> replacement = Replacements.named(args[1]);
+        if (replacement == null || args.length < 3 || !(args[2].equals("on") || args[2].equals("off"))) {
+            throw new WrongUsageException("/behavioral replace <name> <on|off>");
+        }
+        replacement.setEnabled(args[2].equals("on"));
+        int mobs = Hosts.reresolve(replacement.type());
+        send(sender, replacement.name() + " " + args[2] + ", " + mobs + " loaded mobs switched over");
+    }
+
+    /** Runs a mob's own AI inside a brain until the server stops; the config's bridge list makes it stay. */
+    @SuppressWarnings("unchecked")
+    private static void bridge(ICommandSender sender, String[] args) {
+        if (args.length < 2) {
+            throw new WrongUsageException("/behavioral bridge <entity name>");
+        }
+        Object type = net.minecraft.entity.EntityList.stringToClassMapping.get(args[1]);
+        if (!(type instanceof Class) || !EntityLiving.class.isAssignableFrom((Class<?>) type)) {
+            throw new WrongUsageException("No mob named " + args[1]);
+        }
+        Replacements.Replacement<?> bridge = Replacements.bridge(args[1], (Class<? extends EntityLiving>) type);
+        if (bridge == null) {
+            send(sender, args[1] + " already has a replacement; see /behavioral replace");
+            return;
+        }
+        int mobs = Hosts.reresolve(bridge.type());
+        send(sender, "Bridged " + args[1] + ", " + mobs + " loaded mobs switched over");
     }
 
     private void report(ICommandSender sender) {

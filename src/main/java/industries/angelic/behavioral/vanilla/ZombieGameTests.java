@@ -34,6 +34,27 @@ public final class ZombieGameTests {
             .succeed();
     }
 
+    @GameTest(timeout = 100, description = "turning the replacement on switches a running vanilla zombie over")
+    public static void switchesOverWhenTurnedOn(TestContext t) {
+        EntityZombie zombie = t.spawn(EntityZombie::new, 0, 0);
+        t.sequence()
+            .waitTicks(5)
+            .then(() -> t.check(!Hosts.isReplaced(zombie), "replaced while the replacement was off"))
+            .then(() -> {
+                t.replace(VanillaReplacements.ZOMBIE);
+                Hosts.reresolve(EntityZombie.class);
+            })
+            .waitTicks(2)
+            .then(() -> t.check(Hosts.isReplaced(zombie), "still vanilla after turning the replacement on"))
+            .then(
+                () -> t.check(
+                    t.brain(zombie)
+                        .agent()
+                        .currentTick() > 0,
+                    "the new brain didn't run"))
+            .succeed();
+    }
+
     @GameTest(timeout = 500, description = "a replaced zombie walks around a wall to reach a player behind it")
     public static void goesAroundAWall(TestContext t) {
         t.replace(VanillaReplacements.ZOMBIE);
