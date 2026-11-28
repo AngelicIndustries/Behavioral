@@ -52,7 +52,10 @@ public final class WalkMotor implements Motor {
             body.rotationYaw = Angles.approach(body.rotationYaw, move.facingYaw(), profile.turnRate());
             float speed = (float) (move.speed() * attribute);
             double relative = Math.toRadians(target - body.rotationYaw);
-            setInputs(speed, move.jump() || speed > 0f && body.onGround && body.isCollidedHorizontally);
+            setInputs(
+                speed,
+                move.jump()
+                    || speed > 0f && body.onGround && profile.jumpsWhenBlocked() && body.isCollidedHorizontally);
             body.moveForward = (float) (speed * Math.cos(relative));
             body.moveStrafing = (float) (-speed * Math.sin(relative) + move.strafe() * attribute);
             return;
@@ -61,7 +64,8 @@ public final class WalkMotor implements Motor {
         float remainingError = Angles.difference(body.rotationYaw, target);
         float speed = (float) (move.speed() * attribute) * profile.forwardFactor(remainingError);
         // Step up onto a block in the way, the way vanilla mobs hop up ledges.
-        boolean jump = move.jump() || speed > 0f && body.onGround && (body.isCollidedHorizontally || pointAbove(move));
+        boolean blocked = profile.jumpsWhenBlocked() && body.isCollidedHorizontally;
+        boolean jump = move.jump() || speed > 0f && body.onGround && (blocked || pointAbove(move));
         setInputs(speed, jump);
         if (move.strafe() != 0f) {
             body.moveStrafing = (float) (move.strafe() * attribute);

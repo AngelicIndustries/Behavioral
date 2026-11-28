@@ -34,9 +34,8 @@ tasks.withType<JavaExec>().configureEach {
                         "server-port=25566",
                         "level-type=FLAT",
                         "generate-structures=false",
-                        "spawn-animals=false",
-                        "spawn-monsters=false",
-                        "spawn-npcs=false",
+                        // Without animals and NPCs allowed the server kills test cows and villagers at once; the
+                        // runner turns natural spawning off with a game rule instead.
                     ).joinToString("\n", postfix = "\n")
                 )
                 workingDir = gameTestDir

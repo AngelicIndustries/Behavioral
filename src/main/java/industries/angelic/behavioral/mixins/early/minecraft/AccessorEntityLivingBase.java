@@ -15,6 +15,12 @@ public interface AccessorEntityLivingBase {
     @Invoker("updateAITick")
     void behavioral$updateAITick();
 
+    @Invoker("updateEntityActionState")
+    void behavioral$updateEntityActionState();
+
+    @Accessor("isJumping")
+    boolean behavioral$isJumping();
+
     @Accessor("entityAge")
     int behavioral$getEntityAge();
 

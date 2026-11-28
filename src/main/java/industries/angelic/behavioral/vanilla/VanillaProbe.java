@@ -3,6 +3,8 @@ package industries.angelic.behavioral.vanilla;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.ai.EntityAITasks;
 
+import industries.angelic.behavioral.mixins.early.minecraft.AccessorEntityAITasks;
+
 /** Looks into a vanilla mob's goal lists, for comparing it with a port in game tests. */
 final class VanillaProbe {
 
@@ -22,7 +24,7 @@ final class VanillaProbe {
     }
 
     private static boolean isExecuting(EntityAITasks tasks, EntityAITasks.EntityAITaskEntry entry) {
-        return ((java.util.List<?>) cpw.mods.fml.relauncher.ReflectionHelper
-            .getPrivateValue(EntityAITasks.class, tasks, "executingTaskEntries", "field_75780_b")).contains(entry);
+        return ((AccessorEntityAITasks) tasks).behavioral$getExecuting()
+            .contains(entry);
     }
 }

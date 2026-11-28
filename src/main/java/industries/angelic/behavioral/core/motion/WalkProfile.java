@@ -9,7 +9,7 @@ public final class WalkProfile {
      * Vanilla 1.7.10's move and look helpers: the body turns at most 30 degrees a tick and never slows down for a
      * turn; the head turns 10 degrees a tick by default and stays within 75 degrees of the body.
      */
-    public static final WalkProfile VANILLA = new WalkProfile(30f, 179f, 180f, 10f, 40f, 75f);
+    public static final WalkProfile VANILLA = new WalkProfile(30f, 179f, 180f, 10f, 40f, 75f, true, false);
 
     private final float turnRate;
     private final float fullSpeedWithin;
@@ -18,14 +18,15 @@ public final class WalkProfile {
     private final float headPitchRate;
     private final float maxHeadOffset;
     private final boolean floats;
+    private final boolean jumpsWhenBlocked;
 
     private WalkProfile(float turnRate, float fullSpeedWithin, float stopBeyond, float headYawRate, float headPitchRate,
         float maxHeadOffset) {
-        this(turnRate, fullSpeedWithin, stopBeyond, headYawRate, headPitchRate, maxHeadOffset, true);
+        this(turnRate, fullSpeedWithin, stopBeyond, headYawRate, headPitchRate, maxHeadOffset, true, true);
     }
 
     private WalkProfile(float turnRate, float fullSpeedWithin, float stopBeyond, float headYawRate, float headPitchRate,
-        float maxHeadOffset, boolean floats) {
+        float maxHeadOffset, boolean floats, boolean jumpsWhenBlocked) {
         if (turnRate <= 0f || headYawRate <= 0f || headPitchRate <= 0f) {
             throw new IllegalArgumentException("Turn rates must be positive");
         }
@@ -42,6 +43,7 @@ public final class WalkProfile {
         this.headPitchRate = headPitchRate;
         this.maxHeadOffset = maxHeadOffset;
         this.floats = floats;
+        this.jumpsWhenBlocked = jumpsWhenBlocked;
     }
 
     /** Maximum body turn in degrees per tick. */
@@ -62,6 +64,14 @@ public final class WalkProfile {
         return maxHeadOffset;
     }
 
+    /**
+     * Whether a walking body jumps when it bumps into a block. Vanilla's move helper doesn't; it only jumps toward a
+     * path point above the feet.
+     */
+    public boolean jumpsWhenBlocked() {
+        return jumpsWhenBlocked;
+    }
+
     /** Whether the body keeps its head above water and lava by jumping, like vanilla's swimming goal. */
     public boolean floats() {
         return floats;
@@ -75,7 +85,8 @@ public final class WalkProfile {
             headYawRate,
             headPitchRate,
             maxHeadOffset,
-            floats);
+            floats,
+            jumpsWhenBlocked);
     }
 
     /** Full speed while the heading error is within {@code fullSpeedWithin}, none beyond {@code stopBeyond}. */
@@ -87,16 +98,33 @@ public final class WalkProfile {
             headYawRate,
             headPitchRate,
             maxHeadOffset,
-            floats);
+            floats,
+            jumpsWhenBlocked);
     }
 
     public WalkProfile withHead(float yawRate, float pitchRate, float maxOffset) {
-        return new WalkProfile(turnRate, fullSpeedWithin, stopBeyond, yawRate, pitchRate, maxOffset, floats);
+        return new WalkProfile(
+            turnRate,
+            fullSpeedWithin,
+            stopBeyond,
+            yawRate,
+            pitchRate,
+            maxOffset,
+            floats,
+            jumpsWhenBlocked);
     }
 
     /** For bodies without vanilla's swimming goal, which sink. */
     public WalkProfile sinking() {
-        return new WalkProfile(turnRate, fullSpeedWithin, stopBeyond, headYawRate, headPitchRate, maxHeadOffset, false);
+        return new WalkProfile(
+            turnRate,
+            fullSpeedWithin,
+            stopBeyond,
+            headYawRate,
+            headPitchRate,
+            maxHeadOffset,
+            false,
+            jumpsWhenBlocked);
     }
 
     /**

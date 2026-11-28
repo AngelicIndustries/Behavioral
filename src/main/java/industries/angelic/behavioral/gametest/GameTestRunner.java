@@ -71,6 +71,14 @@ public final class GameTestRunner {
         this.originX = spawn.posX + ARENA_OFFSET_X;
         this.originZ = spawn.posZ;
         this.originY = world.getTopSolidOrLiquidBlock(originX, originZ);
+        if (headless) {
+            // A quiet, steady world: nothing spawns on its own and it stays noon.
+            world.getGameRules()
+                .setOrCreateGameRule("doMobSpawning", "false");
+            world.getGameRules()
+                .setOrCreateGameRule("doDaylightCycle", "false");
+            world.setWorldTime(6000);
+        }
     }
 
     public static boolean isRunning() {

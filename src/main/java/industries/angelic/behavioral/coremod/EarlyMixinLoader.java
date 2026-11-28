@@ -22,9 +22,13 @@ public class EarlyMixinLoader implements IEarlyMixinLoader, IFMLLoadingPlugin {
     @Override
     public List<String> getMixins(Set<String> loadedCoreMods) {
         return Arrays.asList(
+            "minecraft.AccessorEntityAITasks",
             "minecraft.AccessorEntityCreature",
+            "minecraft.AccessorEntityJumpHelper",
             "minecraft.AccessorEntityLiving",
             "minecraft.AccessorEntityLivingBase",
+            "minecraft.AccessorEntityLookHelper",
+            "minecraft.AccessorEntityMoveHelper",
             "minecraft.MixinEntityLiving",
             "minecraft.MixinEntityLivingBase");
     }

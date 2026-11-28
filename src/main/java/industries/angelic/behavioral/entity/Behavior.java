@@ -29,6 +29,7 @@ public final class Behavior<E extends EntityLiving> {
     private final List<Key<?>> persisted;
     private final boolean keepsMobTick;
     private final Motor.Factory<E> motor;
+    private final boolean ownBookkeeping;
 
     private Behavior(Builder<E> builder) {
         this.root = builder.root;
@@ -47,6 +48,7 @@ public final class Behavior<E extends EntityLiving> {
         this.persisted = Collections.unmodifiableList(new ArrayList<>(builder.persisted));
         this.keepsMobTick = builder.keepsMobTick;
         this.motor = builder.motor;
+        this.ownBookkeeping = builder.ownBookkeeping;
     }
 
     public static <E extends EntityLiving> Builder<E> builder(Node<E> root) {
@@ -85,6 +87,14 @@ public final class Behavior<E extends EntityLiving> {
         return persisted;
     }
 
+    /**
+     * Whether the behaviour does a replaced mob's vanilla bookkeeping (entity age, despawning, the sensing cache, the
+     * mob tick) itself, as {@code LegacyAi} does, rather than leaving it to the host.
+     */
+    public boolean ownBookkeeping() {
+        return ownBookkeeping;
+    }
+
     /** Makes the body's motor; walkers by default. */
     public Motor createMotor(E body) {
         return motor.create(body, this);
@@ -106,6 +116,7 @@ public final class Behavior<E extends EntityLiving> {
         private final Set<String> persistedNames = new HashSet<>();
         private boolean keepsMobTick = true;
         private Motor.Factory<E> motor = (body, behavior) -> new WalkMotor(body, behavior.walk());
+        private boolean ownBookkeeping;
 
         private Builder(Node<E> root) {
             this.root = Objects.requireNonNull(root, "root");
@@ -155,6 +166,12 @@ public final class Behavior<E extends EntityLiving> {
         /** Moves the body with another motor than a walker's, e.g. {@link SteerMotor} for flyers and swimmers. */
         public Builder<E> motor(Motor.Factory<E> motor) {
             this.motor = Objects.requireNonNull(motor, "motor");
+            return this;
+        }
+
+        /** See {@link Behavior#ownBookkeeping()}. */
+        public Builder<E> ownBookkeeping() {
+            ownBookkeeping = true;
             return this;
         }
 

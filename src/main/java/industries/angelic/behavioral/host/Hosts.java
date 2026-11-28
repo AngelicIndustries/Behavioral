@@ -89,14 +89,17 @@ public final class Hosts {
         if (brain == null) {
             return false;
         }
-        AccessorEntityLivingBase base = (AccessorEntityLivingBase) living;
-        base.behavioral$setEntityAge(base.behavioral$getEntityAge() + 1);
-        ((AccessorEntityLiving) living).behavioral$despawnEntity();
-        living.getEntitySenses()
-            .clearSensingCache();
-        if (brain.behavior()
-            .keepsMobTick()) {
-            base.behavioral$updateAITick();
+        if (!brain.behavior()
+            .ownBookkeeping()) {
+            AccessorEntityLivingBase base = (AccessorEntityLivingBase) living;
+            base.behavioral$setEntityAge(base.behavioral$getEntityAge() + 1);
+            ((AccessorEntityLiving) living).behavioral$despawnEntity();
+            living.getEntitySenses()
+                .clearSensingCache();
+            if (brain.behavior()
+                .keepsMobTick()) {
+                base.behavioral$updateAITick();
+            }
         }
         if (living.isDead) {
             return true;
