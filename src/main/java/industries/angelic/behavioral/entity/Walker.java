@@ -7,7 +7,7 @@ import industries.angelic.behavioral.core.motion.Move;
 /** The channels of a walking body. */
 public final class Walker {
 
-    /** Body yaw, forward speed and jumping. Written only by {@link WalkMotor}. */
+    /** Body yaw, locomotion and jumping. Written only by the body's {@link Motor}. */
     public static final Channel<Move> MOVE = Channel.highestPriority("move", Move.class);
 
     /** Head yaw and pitch. Written only by {@link LookController}. */

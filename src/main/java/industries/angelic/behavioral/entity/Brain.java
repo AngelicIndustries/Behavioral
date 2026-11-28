@@ -50,7 +50,7 @@ public final class Brain<E extends EntityLiving> {
     private final Behavior<E> behavior;
     private final SwitchableTrace trace = new SwitchableTrace();
     private final Agent<E> agent;
-    private final WalkMotor motor;
+    private final Motor motor;
     private final Deque<Object> events = new ArrayDeque<>();
 
     private TraceRecorder recorder;
@@ -72,7 +72,7 @@ public final class Brain<E extends EntityLiving> {
             entity.getRNG()
                 .nextLong(),
             trace);
-        this.motor = new WalkMotor(entity, behavior.walk());
+        this.motor = behavior.createMotor(entity);
         agent.actuation()
             .bind(Walker.MOVE, motor);
         agent.actuation()

@@ -28,6 +28,7 @@ public final class Behavior<E extends EntityLiving> {
     private final List<EventSense<E>> eventSenses;
     private final List<Key<?>> persisted;
     private final boolean keepsMobTick;
+    private final Motor.Factory<E> motor;
 
     private Behavior(Builder<E> builder) {
         this.root = builder.root;
@@ -45,6 +46,7 @@ public final class Behavior<E extends EntityLiving> {
         this.eventSenses = Collections.unmodifiableList(new ArrayList<>(builder.eventSenses));
         this.persisted = Collections.unmodifiableList(new ArrayList<>(builder.persisted));
         this.keepsMobTick = builder.keepsMobTick;
+        this.motor = builder.motor;
     }
 
     public static <E extends EntityLiving> Builder<E> builder(Node<E> root) {
@@ -83,6 +85,11 @@ public final class Behavior<E extends EntityLiving> {
         return persisted;
     }
 
+    /** Makes the body's motor; walkers by default. */
+    public Motor createMotor(E body) {
+        return motor.create(body, this);
+    }
+
     /** For a replaced mob: whether its own {@code updateAITick} (village checks, love timers) still runs. */
     public boolean keepsMobTick() {
         return keepsMobTick;
@@ -98,6 +105,7 @@ public final class Behavior<E extends EntityLiving> {
         private final List<Key<?>> persisted = new ArrayList<>();
         private final Set<String> persistedNames = new HashSet<>();
         private boolean keepsMobTick = true;
+        private Motor.Factory<E> motor = (body, behavior) -> new WalkMotor(body, behavior.walk());
 
         private Builder(Node<E> root) {
             this.root = Objects.requireNonNull(root, "root");
@@ -141,6 +149,12 @@ public final class Behavior<E extends EntityLiving> {
                 throw new IllegalArgumentException("Two persisted keys are both named " + key.name());
             }
             persisted.add(key);
+            return this;
+        }
+
+        /** Moves the body with another motor than a walker's, e.g. {@link SteerMotor} for flyers and swimmers. */
+        public Builder<E> motor(Motor.Factory<E> motor) {
+            this.motor = Objects.requireNonNull(motor, "motor");
             return this;
         }
 

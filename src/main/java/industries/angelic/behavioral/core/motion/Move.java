@@ -3,37 +3,72 @@ package industries.angelic.behavioral.core.motion;
 import java.util.Locale;
 
 /**
- * A locomotion request: which way the body should face and how fast it should go. Speed is a multiplier of the
- * mob's movement speed attribute, like the speed modifiers of vanilla and modern goals. Zero turns in place.
+ * A locomotion request: which way the body should go and how fast. Speed is a multiplier of the mob's movement speed
+ * attribute, like the speed modifiers of vanilla and modern goals; zero turns in place. Walkers use the horizontal
+ * part; flyers and swimmers also the vertical one. A request can also ask to strafe sideways and to jump now.
+ * Immutable.
  */
 public final class Move {
 
     private final boolean towardPoint;
     private final float yaw;
+    private final float pitch;
     private final double x;
     private final double y;
     private final double z;
     private final float speed;
+    private final float strafe;
+    private final boolean jump;
+    private final float facing;
+    private final double launchX;
+    private final double launchY;
+    private final double launchZ;
 
-    private Move(boolean towardPoint, float yaw, double x, double y, double z, float speed) {
-        if (speed < 0f || Float.isNaN(speed)) {
+    private Move(boolean towardPoint, float yaw, float pitch, double x, double y, double z, float speed, float strafe,
+        boolean jump) {
+        this(towardPoint, yaw, pitch, x, y, z, speed, strafe, jump, Float.NaN, Double.NaN, 0, 0);
+    }
+
+    private Move(boolean towardPoint, float yaw, float pitch, double x, double y, double z, float speed, float strafe,
+        boolean jump, float facing, double launchX, double launchY, double launchZ) {
+        if (speed < 0f || Float.isNaN(speed) || Float.isNaN(strafe)) {
             throw new IllegalArgumentException("Speed must be zero or positive: " + speed);
         }
         this.towardPoint = towardPoint;
         this.yaw = yaw;
+        this.pitch = pitch;
         this.x = x;
         this.y = y;
         this.z = z;
         this.speed = speed;
+        this.strafe = strafe;
+        this.jump = jump;
+        this.facing = facing;
+        this.launchX = launchX;
+        this.launchY = launchY;
+        this.launchZ = launchZ;
     }
 
     public static Move heading(float yaw, float speed) {
-        return new Move(false, yaw, 0, 0, 0, speed);
+        return new Move(false, yaw, 0f, 0, 0, 0, speed, 0f, false);
+    }
+
+    /** A heading in three dimensions, for flyers and swimmers; pitch is negative going up. */
+    public static Move heading(float yaw, float pitch, float speed) {
+        return new Move(false, yaw, pitch, 0, 0, 0, speed, 0f, false);
     }
 
     /** The heading is recomputed from the body's position when the request is committed. */
     public static Move toward(double x, double y, double z, float speed) {
-        return new Move(true, 0f, x, y, z, speed);
+        return new Move(true, 0f, 0f, x, y, z, speed, 0f, false);
+    }
+
+    /**
+     * Sets the body's velocity this tick instead of steering it, for leaps and lunges: vanilla's spider leap is
+     * {@code launch(dx / d * 0.4 + motionX * 0.2, 0.4, ...)}. The body keeps its yaw.
+     */
+    public static Move launch(double motionX, double motionY, double motionZ) {
+        return new Move(false, 0f, 0f, 0, 0, 0, 0f, 0f, false, Float.NaN, motionX, motionY, motionZ);
     }
 
     public static Move face(float yaw) {
@@ -44,9 +79,58 @@ public final class Move {
         return toward(x, y, z, 0f);
     }
 
+    /** The same request, also strafing at this multiple of the movement speed; positive is to the left. */
+    public Move strafing(float strafe) {
+        return new Move(towardPoint, yaw, pitch, x, y, z, speed, strafe, jump, facing, launchX, launchY, launchZ);
+    }
+
+    /** The same request, also jumping this tick, e.g. a slime's hop or a leap. */
+    public Move jumping() {
+        return new Move(towardPoint, yaw, pitch, x, y, z, speed, strafe, true, facing, launchX, launchY, launchZ);
+    }
+
+    /** Whether this request sets the velocity; see {@link #launch}. */
+    public boolean isLaunch() {
+        return !Double.isNaN(launchX);
+    }
+
+    public double launchX() {
+        return launchX;
+    }
+
+    public double launchY() {
+        return launchY;
+    }
+
+    public double launchZ() {
+        return launchZ;
+    }
+
+    /**
+     * The same request, but the body faces {@code yaw} while it moves, e.g. backing away from a target or a ghast
+     * drifting while it watches its prey. Motors that can't move sideways ignore it.
+     */
+    public Move facing(float yaw) {
+        return new Move(towardPoint, this.yaw, pitch, x, y, z, speed, strafe, jump, yaw, launchX, launchY, launchZ);
+    }
+
+    /** Whether {@link #facing} was set. */
+    public boolean hasFacing() {
+        return !Float.isNaN(facing);
+    }
+
+    public float facingYaw() {
+        return facing;
+    }
+
     /** The yaw this request asks for, given where the body is. */
     public float yawFrom(double bodyX, double bodyZ) {
         return towardPoint ? Angles.yawToward(x - bodyX, z - bodyZ) : yaw;
+    }
+
+    /** The pitch this request asks for, given where the body is. */
+    public float pitchFrom(double bodyX, double bodyY, double bodyZ) {
+        return towardPoint ? Angles.pitchToward(x - bodyX, y - bodyY, z - bodyZ) : pitch;
     }
 
     public boolean isTowardPoint() {
@@ -69,10 +153,26 @@ public final class Move {
         return speed;
     }
 
+    public float strafe() {
+        return strafe;
+    }
+
+    public boolean jump() {
+        return jump;
+    }
+
     @Override
     public String toString() {
+        if (isLaunch()) {
+            return String.format(Locale.ROOT, "launch (%.2f, %.2f, %.2f)", launchX, launchY, launchZ);
+        }
         String where = towardPoint ? String.format(Locale.ROOT, "toward (%.1f, %.1f, %.1f)", x, y, z)
-            : String.format(Locale.ROOT, "heading %.1f", yaw);
-        return speed == 0f ? "face " + where : where + String.format(Locale.ROOT, " x%.2f", speed);
+            : pitch == 0f ? String.format(Locale.ROOT, "heading %.1f", yaw)
+                : String.format(Locale.ROOT, "heading %.1f pitch %.1f", yaw, pitch);
+        String text = speed == 0f ? "face " + where : where + String.format(Locale.ROOT, " x%.2f", speed);
+        if (strafe != 0f) {
+            text += String.format(Locale.ROOT, " strafe %.2f", strafe);
+        }
+        return jump ? text + " jump" : text;
     }
 }

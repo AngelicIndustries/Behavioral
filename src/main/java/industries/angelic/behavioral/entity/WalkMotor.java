@@ -3,7 +3,6 @@ package industries.angelic.behavioral.entity;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.SharedMonsterAttributes;
 
-import industries.angelic.behavioral.core.channel.ChannelSink;
 import industries.angelic.behavioral.core.motion.Angles;
 import industries.angelic.behavioral.core.motion.Move;
 import industries.angelic.behavioral.core.motion.WalkProfile;
@@ -20,7 +19,7 @@ import industries.angelic.behavioral.mixins.early.minecraft.AccessorEntityLiving
  * {@code moveForward} to their speed and travel at a fixed 0.1 factor; the motor keeps whichever physics the body
  * already has, so a replaced mob moves at its vanilla speed.
  */
-public final class WalkMotor implements ChannelSink<Move> {
+public final class WalkMotor implements Motor {
 
     private static final float FLOAT_CHANCE = 0.8f;
 
@@ -38,14 +37,35 @@ public final class WalkMotor implements ChannelSink<Move> {
             setInputs(0f, false);
             return;
         }
+        if (move.isLaunch()) {
+            setInputs(0f, false);
+            body.motionX = move.launchX();
+            body.motionY = move.launchY();
+            body.motionZ = move.launchZ();
+            return;
+        }
+        double attribute = body.getEntityAttribute(SharedMonsterAttributes.movementSpeed)
+            .getAttributeValue();
         float target = move.yawFrom(body.posX, body.posZ);
+        if (move.hasFacing()) {
+            // Face one way and walk another: split the speed into forward and sideways inputs.
+            body.rotationYaw = Angles.approach(body.rotationYaw, move.facingYaw(), profile.turnRate());
+            float speed = (float) (move.speed() * attribute);
+            double relative = Math.toRadians(target - body.rotationYaw);
+            setInputs(speed, move.jump() || speed > 0f && body.onGround && body.isCollidedHorizontally);
+            body.moveForward = (float) (speed * Math.cos(relative));
+            body.moveStrafing = (float) (-speed * Math.sin(relative) + move.strafe() * attribute);
+            return;
+        }
         body.rotationYaw = Angles.approach(body.rotationYaw, target, profile.turnRate());
         float remainingError = Angles.difference(body.rotationYaw, target);
-        float speed = (float) (move.speed() * body.getEntityAttribute(SharedMonsterAttributes.movementSpeed)
-            .getAttributeValue()) * profile.forwardFactor(remainingError);
+        float speed = (float) (move.speed() * attribute) * profile.forwardFactor(remainingError);
         // Step up onto a block in the way, the way vanilla mobs hop up ledges.
-        boolean jump = speed > 0f && body.onGround && (body.isCollidedHorizontally || pointAbove(move));
+        boolean jump = move.jump() || speed > 0f && body.onGround && (body.isCollidedHorizontally || pointAbove(move));
         setInputs(speed, jump);
+        if (move.strafe() != 0f) {
+            body.moveStrafing = (float) (move.strafe() * attribute);
+        }
     }
 
     /** Vanilla's move helper jumps when the target is higher than the feet and within a block sideways. */
@@ -59,7 +79,7 @@ public final class WalkMotor implements ChannelSink<Move> {
         return dy > 0 && dx * dx + dz * dz < 1.0;
     }
 
-    /** Clears the inputs without moving, e.g. while NoAI is set. */
+    @Override
     public void rest() {
         setSpeed(0f);
         body.moveStrafing = 0f;
