@@ -68,7 +68,12 @@ public final class Move {
      * {@code launch(dx / d * 0.4 + motionX * 0.2, 0.4, ...)}. The body keeps its yaw.
      */
     public static Move launch(double motionX, double motionY, double motionZ) {
-        return new Move(false, 0f, 0f, 0, 0, 0, 0f, 0f, false, Float.NaN, motionX, motionY, motionZ);
+        return launch(motionX, motionY, motionZ, Float.NaN);
+    }
+
+    /** A launch that also turns the body toward {@code facing}; see {@link #facing}. */
+    public static Move launch(double motionX, double motionY, double motionZ, float facing) {
+        return new Move(false, 0f, 0f, 0, 0, 0, 0f, 0f, false, facing, motionX, motionY, motionZ);
     }
 
     public static Move face(float yaw) {

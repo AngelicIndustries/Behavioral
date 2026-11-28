@@ -24,11 +24,13 @@ public class EarlyMixinLoader implements IEarlyMixinLoader, IFMLLoadingPlugin {
         return Arrays.asList(
             "minecraft.AccessorEntityAITasks",
             "minecraft.AccessorEntityCreature",
+            "minecraft.AccessorEntityGhast",
             "minecraft.AccessorEntityJumpHelper",
             "minecraft.AccessorEntityLiving",
             "minecraft.AccessorEntityLivingBase",
             "minecraft.AccessorEntityLookHelper",
             "minecraft.AccessorEntityMoveHelper",
+            "minecraft.AccessorEntitySquid",
             "minecraft.MixinEntityLiving",
             "minecraft.MixinEntityLivingBase");
     }

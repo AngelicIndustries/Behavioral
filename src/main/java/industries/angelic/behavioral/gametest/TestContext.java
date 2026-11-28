@@ -100,9 +100,20 @@ public final class TestContext {
         return spawn(factory, dx, dz, true);
     }
 
+    /** Spawns an entity {@code dy} blocks above the floor, e.g. a flyer or a swimmer; vanilla AI if asked. */
+    public <E extends EntityLiving> E spawnAt(Function<World, E> factory, double dx, double dy, double dz,
+        boolean vanilla) {
+        return spawn(factory, dx, dy, dz, vanilla);
+    }
+
     private <E extends EntityLiving> E spawn(Function<World, E> factory, double dx, double dz, boolean vanilla) {
+        return spawn(factory, dx, 0, dz, vanilla);
+    }
+
+    private <E extends EntityLiving> E spawn(Function<World, E> factory, double dx, double dy, double dz,
+        boolean vanilla) {
         E entity = factory.apply(world);
-        entity.setLocationAndAngles(x(dx), originY, z(dz), 0f, 0f);
+        entity.setLocationAndAngles(x(dx), y(dy), z(dz), 0f, 0f);
         entity.func_110163_bv();
         if (vanilla) {
             Hosts.keepVanilla(entity);

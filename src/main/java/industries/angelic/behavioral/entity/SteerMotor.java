@@ -36,6 +36,7 @@ public final class SteerMotor implements Motor {
             body.motionX = move.launchX();
             body.motionY = move.launchY();
             body.motionZ = move.launchZ();
+            turn(move);
             return;
         }
         double tx = 0;

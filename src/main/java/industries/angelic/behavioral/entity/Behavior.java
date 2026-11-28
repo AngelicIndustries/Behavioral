@@ -6,10 +6,13 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 
 import net.minecraft.entity.EntityLiving;
 
 import industries.angelic.behavioral.core.Sensor;
+import industries.angelic.behavioral.core.channel.Channel;
+import industries.angelic.behavioral.core.channel.ChannelSink;
 import industries.angelic.behavioral.core.decide.Activity;
 import industries.angelic.behavioral.core.decide.Reflexes;
 import industries.angelic.behavioral.core.memory.Key;
@@ -30,6 +33,8 @@ public final class Behavior<E extends EntityLiving> {
     private final boolean keepsMobTick;
     private final Motor.Factory<E> motor;
     private final boolean ownBookkeeping;
+    private final boolean checksRotation;
+    private final List<Binding<E, ?>> channels;
 
     private Behavior(Builder<E> builder) {
         this.root = builder.root;
@@ -49,6 +54,8 @@ public final class Behavior<E extends EntityLiving> {
         this.keepsMobTick = builder.keepsMobTick;
         this.motor = builder.motor;
         this.ownBookkeeping = builder.ownBookkeeping;
+        this.checksRotation = builder.checksRotation;
+        this.channels = Collections.unmodifiableList(new ArrayList<>(builder.channels));
     }
 
     public static <E extends EntityLiving> Builder<E> builder(Node<E> root) {
@@ -95,6 +102,39 @@ public final class Behavior<E extends EntityLiving> {
         return ownBookkeeping;
     }
 
+    /**
+     * Whether the brain checks that nothing else turns the body between its ticks. Off for mobs whose own mechanics
+     * turn them, such as a squid's swim stroke.
+     */
+    public boolean checksRotation() {
+        return checksRotation;
+    }
+
+    /** Extra channels for mob-specific actuators, beyond moving and looking. */
+    public List<Binding<E, ?>> channels() {
+        return channels;
+    }
+
+    /** A channel and the factory for its one sink on each body. */
+    public static final class Binding<E extends EntityLiving, R> {
+
+        private final Channel<R> channel;
+        private final Function<E, ChannelSink<R>> sink;
+
+        Binding(Channel<R> channel, Function<E, ChannelSink<R>> sink) {
+            this.channel = channel;
+            this.sink = sink;
+        }
+
+        public Channel<R> channel() {
+            return channel;
+        }
+
+        public ChannelSink<R> createSink(E body) {
+            return sink.apply(body);
+        }
+    }
+
     /** Makes the body's motor; walkers by default. */
     public Motor createMotor(E body) {
         return motor.create(body, this);
@@ -117,6 +157,8 @@ public final class Behavior<E extends EntityLiving> {
         private boolean keepsMobTick = true;
         private Motor.Factory<E> motor = (body, behavior) -> new WalkMotor(body, behavior.walk());
         private boolean ownBookkeeping;
+        private boolean checksRotation = true;
+        private final List<Binding<E, ?>> channels = new ArrayList<>();
 
         private Builder(Node<E> root) {
             this.root = Objects.requireNonNull(root, "root");
@@ -166,6 +208,19 @@ public final class Behavior<E extends EntityLiving> {
         /** Moves the body with another motor than a walker's, e.g. {@link SteerMotor} for flyers and swimmers. */
         public Builder<E> motor(Motor.Factory<E> motor) {
             this.motor = Objects.requireNonNull(motor, "motor");
+            return this;
+        }
+
+        /** Adds a channel for a mob-specific actuator; {@code sink} makes its one writer for each body. */
+        public <R> Builder<E> channel(Channel<R> channel, Function<E, ChannelSink<R>> sink) {
+            channels
+                .add(new Binding<>(Objects.requireNonNull(channel, "channel"), Objects.requireNonNull(sink, "sink")));
+            return this;
+        }
+
+        /** The mob's own mechanics turn it; see {@link Behavior#checksRotation()}. */
+        public Builder<E> rotationOwnedByMob() {
+            checksRotation = false;
             return this;
         }
 

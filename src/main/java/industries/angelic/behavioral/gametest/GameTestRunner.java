@@ -77,6 +77,8 @@ public final class GameTestRunner {
                 .setOrCreateGameRule("doMobSpawning", "false");
             world.getGameRules()
                 .setOrCreateGameRule("doDaylightCycle", "false");
+            world.getGameRules()
+                .setOrCreateGameRule("mobGriefing", "false");
             world.setWorldTime(6000);
         }
     }

@@ -77,11 +77,19 @@ public final class Brain<E extends EntityLiving> {
             .bind(Walker.MOVE, motor);
         agent.actuation()
             .bind(Walker.LOOK, new LookController(entity, behavior.walk()));
+        for (Behavior.Binding<E, ?> binding : behavior.channels()) {
+            bind(binding);
+        }
         agent.addSensor(ownershipCheck());
         agent.addSensor(this::perceive);
         for (Sensor<E> sensor : behavior.sensors()) {
             agent.addSensor(sensor);
         }
+    }
+
+    private <R> void bind(Behavior.Binding<E, R> binding) {
+        agent.actuation()
+            .bind(binding.channel(), binding.createSink(entity));
     }
 
     public E entity() {
@@ -390,7 +398,7 @@ public final class Brain<E extends EntityLiving> {
 
     private Sensor<E> ownershipCheck() {
         return a -> {
-            if (!hasCommitted || entity.ridingEntity != null) {
+            if (!hasCommitted || entity.ridingEntity != null || !behavior.checksRotation()) {
                 return;
             }
             check("rotationYaw", committedYaw, entity.rotationYaw);
