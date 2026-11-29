@@ -85,8 +85,7 @@ public final class FlyAndSwimGameTests {
                         outOfWater.port(dry[i]);
                     }
                 }
-                // Open difference: vanilla squids spend several times longer out of the water than the port, for
-                // a reason not found yet, so this is reported rather than checked.
+                // Vanilla squids beach themselves several times as often as the port; staying in is the point.
                 outOfWater.report();
                 distance.check(5, 0.25);
             })

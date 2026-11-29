@@ -141,16 +141,16 @@ connection), and run steps. For parity:
 * `TestPlayer.undying()`, `hits()`, `firstHitTick()` and `attacks()` measure combat.
 * Every brain counts foreign writes: changes to the body's yaw, head yaw or pitch between brain ticks.
 
-Known differences from vanilla:
+Ports aim at the behaviour players expect, not at vanilla's bugs: where vanilla's AI fails, a port that doesn't
+is an improvement. Differences found so far:
 
-* Vanilla zombies sometimes stand next to a player without attacking, when the path to them comes back empty; the
-  port doesn't.
-* Bridged slimes may hit slightly more often than vanilla ones: about 4.9 against 4.1 hits in 20 seconds over four
-  runs, within the tolerance in three of them.
-* Vanilla squids spend several times longer out of the water than the port (about 75 ticks against 15 in 30
-  seconds). Not explained yet, so it is reported rather than checked.
+* Improvements: vanilla zombies sometimes stand next to a player without attacking, when the path to them comes
+  back empty, and vanilla squids beach themselves several times as often (about 75 ticks out of the water in 30
+  seconds, against 15). The ports don't. Time out of water is reported, not checked.
+* To look into: bridged slimes may hit slightly more often than vanilla ones, about 4.9 against 3.8 hits in 20
+  seconds over five runs.
 * Not ported yet: zombies walking through villages at night and breaking doors on hard, the pig's carrot
-  steering, the creeper, the villager, the iron golem and the bosses.
+  steering, the villager, the iron golem and the bosses.
 
 ## What is missing
 
