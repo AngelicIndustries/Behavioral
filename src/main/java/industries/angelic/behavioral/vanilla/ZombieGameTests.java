@@ -140,6 +140,7 @@ public final class ZombieGameTests {
         double[] distanceSum = new double[lanes.length];
         int[] samples = new int[lanes.length];
         int[] attackTicks = new int[lanes.length];
+        int[] hitsBefore = new int[lanes.length];
         t.always("measuring", () -> {
             for (int i = 0; i < lanes.length; i++) {
                 TestPlayer player = players.get(i);
@@ -172,6 +173,13 @@ public final class ZombieGameTests {
                 () -> players.stream()
                     .allMatch(TestPlayer::wasHurt),
                 450)
+            // Counted from here, so a lane hit early doesn't gather hits while the slowest catches up.
+            .then(() -> {
+                for (int i = 0; i < lanes.length; i++) {
+                    hitsBefore[i] = players.get(i)
+                        .hits();
+                }
+            })
             .waitTicks(200)
             .then(() -> {
                 for (int i = 0; i < lanes.length; i++) {
@@ -179,14 +187,14 @@ public final class ZombieGameTests {
                     double meanDistance = distanceSum[i] / Math.max(1, samples[i]);
                     if (vanilla[i]) {
                         reach.vanilla(player.firstHitTick());
-                        hits.vanilla(player.hits());
+                        hits.vanilla(player.hits() - hitsBefore[i]);
                         inReach.vanilla(reachTicks[i]);
                         distance.vanilla(meanDistance);
                         attacking.vanilla(attackTicks[i]);
                         attempts.vanilla(player.attacks() - attemptsAtFirstHit[i]);
                     } else {
                         reach.port(player.firstHitTick());
-                        hits.port(player.hits());
+                        hits.port(player.hits() - hitsBefore[i]);
                         inReach.port(reachTicks[i]);
                         distance.port(meanDistance);
                         attacking.port(attackTicks[i]);
