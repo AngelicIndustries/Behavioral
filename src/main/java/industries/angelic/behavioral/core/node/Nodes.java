@@ -50,6 +50,16 @@ public final class Nodes {
         return new Parallel<>(name, Arrays.asList(children));
     }
 
+    /**
+     * Runs the child named by {@code variant}, for mobs that change what they are mid-life: a tamed beast, a
+     * transformed werewolf, a horse turned unicorn. When the variant changes, the old child is halted and the new one
+     * starts. FAILURE when the variant names no child.
+     */
+    @SafeVarargs
+    public static <H> Node<H> variant(String name, Function<Agent<H>, String> variant, Node<H>... children) {
+        return new Variant<>(name, variant, Arrays.asList(children));
+    }
+
     /** SUCCESS when the test passes, FAILURE otherwise. Never runs. */
     public static <H> Node<H> condition(String name, Predicate<Agent<H>> test) {
         Objects.requireNonNull(test, "test");
@@ -312,6 +322,51 @@ public final class Nodes {
                         allSucceeded &= status == Status.SUCCESS;
                     }
                     return running ? Status.RUNNING : allSucceeded ? Status.SUCCESS : Status.FAILURE;
+                }
+            };
+        }
+    }
+
+    private static final class Variant<H> extends Composite<H> {
+
+        private final Function<Agent<H>, String> variant;
+        private final List<String> names;
+
+        Variant(String name, Function<Agent<H>, String> variant, List<Node<H>> children) {
+            super(name, children);
+            this.variant = Objects.requireNonNull(variant, "variant");
+            List<String> childNames = new java.util.ArrayList<>();
+            for (Node<H> child : children) {
+                childNames.add(child.name());
+            }
+            this.names = childNames;
+        }
+
+        @Override
+        protected Task<H> createTask(String path) {
+            return new CompositeTask<H>(path, instantiateChildren(path)) {
+
+                private int current = -1;
+
+                @Override
+                protected Status onTick(Agent<H> agent) {
+                    int chosen = names.indexOf(variant.apply(agent));
+                    if (chosen != current && current >= 0) {
+                        children.get(current)
+                            .halt(agent);
+                    }
+                    current = chosen;
+                    if (chosen < 0) {
+                        return Status.FAILURE;
+                    }
+                    return children.get(chosen)
+                        .tick(agent);
+                }
+
+                @Override
+                protected void onHalt(Agent<H> agent) {
+                    super.onHalt(agent);
+                    current = -1;
                 }
             };
         }

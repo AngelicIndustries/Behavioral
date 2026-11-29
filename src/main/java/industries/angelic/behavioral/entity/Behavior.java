@@ -37,6 +37,7 @@ public final class Behavior<E extends EntityLiving> {
     private final boolean checksRotation;
     private final List<Binding<E, ?>> channels;
     private final List<java.util.function.Consumer<Agent<E>>> deathHooks;
+    private final List<DamageFilter<E>> damageFilters;
 
     private Behavior(Builder<E> builder) {
         this.root = builder.root;
@@ -59,6 +60,7 @@ public final class Behavior<E extends EntityLiving> {
         this.checksRotation = builder.checksRotation;
         this.channels = Collections.unmodifiableList(new ArrayList<>(builder.channels));
         this.deathHooks = Collections.unmodifiableList(new ArrayList<>(builder.deathHooks));
+        this.damageFilters = Collections.unmodifiableList(new ArrayList<>(builder.damageFilters));
     }
 
     public static <E extends EntityLiving> Builder<E> builder(Node<E> root) {
@@ -111,6 +113,11 @@ public final class Behavior<E extends EntityLiving> {
      */
     public boolean checksRotation() {
         return checksRotation;
+    }
+
+    /** What stops blows from landing at all; see {@link DamageFilter}. */
+    public List<DamageFilter<E>> damageFilters() {
+        return damageFilters;
     }
 
     /** What to do when the mob dies, before its brain halts: dismiss minions, drop what it carries. */
@@ -168,6 +175,7 @@ public final class Behavior<E extends EntityLiving> {
         private boolean checksRotation = true;
         private final List<Binding<E, ?>> channels = new ArrayList<>();
         private final List<java.util.function.Consumer<Agent<E>>> deathHooks = new ArrayList<>();
+        private final List<DamageFilter<E>> damageFilters = new ArrayList<>();
 
         private Builder(Node<E> root) {
             this.root = Objects.requireNonNull(root, "root");
@@ -224,6 +232,12 @@ public final class Behavior<E extends EntityLiving> {
         public <R> Builder<E> channel(Channel<R> channel, Function<E, ChannelSink<R>> sink) {
             channels
                 .add(new Binding<>(Objects.requireNonNull(channel, "channel"), Objects.requireNonNull(sink, "sink")));
+            return this;
+        }
+
+        /** Stops blows that the filter blocks; see {@link DamageFilters}. */
+        public Builder<E> blocksDamage(DamageFilter<E> filter) {
+            damageFilters.add(Objects.requireNonNull(filter, "filter"));
             return this;
         }
 

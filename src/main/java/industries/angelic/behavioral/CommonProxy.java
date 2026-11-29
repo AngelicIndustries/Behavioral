@@ -25,6 +25,7 @@ import industries.angelic.behavioral.testmob.EntityTestCow;
 import industries.angelic.behavioral.testmob.EntityTestSerpent;
 import industries.angelic.behavioral.testmob.HerdGameTests;
 import industries.angelic.behavioral.testmob.HerdPigBehavior;
+import industries.angelic.behavioral.testmob.InteractionGameTests;
 import industries.angelic.behavioral.testmob.SerpentGameTests;
 import industries.angelic.behavioral.testmob.TestCowGameTests;
 import industries.angelic.behavioral.testmob.ToolkitGameTests;
@@ -61,6 +62,7 @@ public class CommonProxy {
         GameTests.register(ModernGameTests.class);
         GameTests.register(SerpentGameTests.class);
         GameTests.register(TuningGameTests.class);
+        GameTests.register(InteractionGameTests.class);
         Behavioral.LOG.info("Behavioral " + Tags.VERSION);
     }
 

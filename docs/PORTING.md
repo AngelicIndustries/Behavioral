@@ -120,6 +120,12 @@ For bosses and complex mod mobs (`core.node`, `core.nav`, `core.steer`, `entity.
 * `Projectiles` and `Ballistics`: shots that lead a moving target, with gravity and drag.
 * `SegmentedBody` with `Chain`: hitbox parts that trail the head at a fixed spacing and bend limit, for serpents.
   A mixin on `Chunk` lets entity searches find parts far from their mob's own box, which vanilla doesn't.
+* `Forage`: walk to dropped items that pass a test and take them (eat, hold, breed).
+* `BlockEdits`: break blocks only with `mobGriefing` and Forge's `canEntityDestroy`; find the nearest matching block.
+* `DamageFilter` (`Behavior.Builder.blocksDamage`): blows that don't land at all, e.g. `DamageFilters.fromFront(120)`
+  for a shield or `whileRemembering(key)` for an invulnerable phase; the brain hears of each blocked blow.
+* `Nodes.variant`: run a different behaviour per variant, for mobs that transform mid-life.
+* `WorldSenses`: day, night, light, open sky and sunlight as considerations.
 
 ## Tuning
 
@@ -209,7 +215,7 @@ is an improvement. Differences found so far:
 ## What is missing
 
 `research/PORTING_SURVEY.md` ranks what the pack's mobs need and Behavioral doesn't have yet. The largest gaps
-left: item and block interaction helpers, runtime transforms (one mob switching body and goals mid-life),
-directional damage gating, effects that own a player's motion (grabs and flings), and day and light senses beyond
-the vanilla sun goals. Taming, breeding, herding, multipart bodies, carrying, riding, arenas, phases, summons,
-teleports and leading shots have primitives now.
+left: a modern Brain adapter (memories, sensors, schedules) for mobs written that way, flinging players with a
+validated client update, and level-of-detail scheduling for crowds far from players. Taming, breeding, herding,
+multipart bodies, carrying, riding, arenas, phases, summons, teleports, leading shots, foraging, block breaking,
+damage filters, variants and world senses have primitives now.

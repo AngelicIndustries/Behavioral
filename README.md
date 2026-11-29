@@ -28,11 +28,12 @@ vanilla ports exist; see [`docs/PORTING.md`](docs/PORTING.md).
   actuators.
 * Replacing the AI of any mob class by mixin, on both of 1.7.10's AI paths, with config switches; and a bridge
   that runs any mob's own AI inside a brain.
-* Vanilla ports with game tests, most against vanilla: zombie, spider, skeleton, cow, wolf, squid, ghast,
-  creeper, blaze, zombie pigman, enderman, cave spider.
+* Native ports of 21 vanilla mobs with game tests, many against vanilla; villagers, witches, chickens and silverfish
+  run their own AI through the bridge.
 * Adapters for goals written the modern way, for backports.
 * Herding, economic fleeing, pursuit guidance and context steering taken from the literature, and a toolkit for
-  bosses and mod mobs: arenas, phases, minions, teleports, carrying, riding, leading shots, multipart bodies.
+  bosses and mod mobs: arenas, phases, minions, teleports, carrying, riding, leading shots, multipart bodies,
+  foraging, block breaking, damage filters and variants.
 * Behaviour numbers tunable from JSON files, reloadable on a running server.
 * `/behavioral` (op) lists behaviour-driven entities, streams one entity's decisions to your HUD, dumps traces to
   `logs/behavioral/`, and switches replacements.

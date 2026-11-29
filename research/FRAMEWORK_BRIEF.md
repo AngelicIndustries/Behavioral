@@ -375,6 +375,6 @@ As of 2026-11-30, on the `porting-framework` branch:
 | 4 Primitives | Vanilla goal library; Couzin flocking, economic escape, proportional navigation, context steering, correlated random walk; arenas, minions, teleports, carrying, riding, leading shots, multipart bodies. No statistical tests of turn-angle and step-length distributions yet. |
 | 5 Backport adapters | The legacy bridge runs 1.7.10 goals as they are; `compat.modern` runs modern-style goals with modern base goals. The modern Brain (memories, sensors, schedules) has no adapter yet. |
 | P Parity | Within 1.7.10: vanilla versus port in the same scenario, compared by mean and standard error. The 1.20.1 recorder is not started. |
-| 9 Foreign mobs | Replacement registry with config switches, both AI paths, the bridge, native ports of twelve vanilla mobs. Goals other mods inject survive only through the bridge so far. |
+| 9 Foreign mobs | Replacement registry with config switches, both AI paths, the bridge, native ports of 21 vanilla mobs. Checked in the full pack with mobs from six mods bridged. Goals other mods inject survive only through the bridge so far. |
 
 `research/PORTING_SURVEY.md` lists what the pack's mobs still need.

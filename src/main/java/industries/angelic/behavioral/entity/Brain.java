@@ -176,6 +176,20 @@ public final class Brain<E extends EntityLiving> {
         hasCommitted = false;
     }
 
+    /** Whether a damage filter stops this blow; if so the brain hears of it as a {@link DamageFilters.Blocked}. */
+    public boolean blocksDamage(net.minecraft.util.DamageSource source, float amount) {
+        if (failed) {
+            return false;
+        }
+        for (DamageFilter<E> filter : behavior.damageFilters()) {
+            if (filter.blocks(agent, source, amount)) {
+                post(new DamageFilters.Blocked(source, amount));
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** The mob died: run the behaviour's death hooks, then halt. */
     public void died() {
         if (!failed) {
