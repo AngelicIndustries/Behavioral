@@ -53,6 +53,8 @@ golem re-planning toward a target it couldn't reach peaked at 9.4 ms on tick 1, 
 Later peaks are real work. With every vanilla port and the bridges on in the pack (29 brains, 1.75 ms a tick
 together), the largest were a bridged spider pig's own AI at 15.4 ms and a ported villager at 9.6 ms, most likely
 one of the at-once path searches vanilla-style goals make, which the search budget charges but can't spread.
+Those were measured before the search cache, which cut such searches by 30 percent for walkers and 60 for
+golem-sized bodies.
 
 Parity checked against vanilla, same scenario, 4 mobs each: witches (hits in 20 s: 13.8 vanilla, 13.0 bridged),
 slimes (first hit 156 / 155 ticks), chickens (blocks walked in a minute: 20.6 / 22.6).
@@ -207,7 +209,9 @@ water, lava, step up 1, drop 3), sized to the body, and can also climb walls and
 hundred nodes per tick, within the world's search budget (`pathNodesPerTick`, 4000 by default): when a crowd
 searches at once, the allowance is split among the searches and the longest-waiting go first, so they take turns
 whatever order the world ticks them in. `Navigator.searchNow` finishes one at once where vanilla goals expect that,
-and is charged to the budget afterwards. The navigator a mob follows a path with is in its `following` memory,
+and is charged to the budget afterwards. Each search keeps a cache that reads every cell from the world once and
+remembers whether a body fits and stands at a position, since a search asks that of a position from each of its
+neighbours: a 2000-node search in a real world takes about 1.9 ms for a walker and 2.8 ms for a golem-sized body. The navigator a mob follows a path with is in its `following` memory,
 for goals that act on the path ahead (`Doors.Open`, `Doors.Break`), and `doorsShut` keeps every navigator of the
 mob to its side of doors, as vanilla's villagers shut themselves in at night. `PathMover`
 gives goals vanilla's `PathNavigate` semantics ("no path" once the end is reached). Sun avoidance is shared through

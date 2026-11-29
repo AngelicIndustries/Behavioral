@@ -2,10 +2,7 @@ package industries.angelic.behavioral.core.nav;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.PriorityQueue;
 
 /**
  * A* over a mobility's nodes, run in slices so a long search can spread over several ticks. If the goal can't be
@@ -32,8 +29,10 @@ public final class PathSearch {
     private final int startX;
     private final int startY;
     private final int startZ;
-    private final Map<Long, Node> nodes = new HashMap<>();
-    private final PriorityQueue<Entry> open = new PriorityQueue<>();
+    private final NodeMap nodes = new NodeMap();
+    /** The open list: a binary heap ordered by f, then h, that knows where each node sits for decrease-key. */
+    private Node[] heap = new Node[256];
+    private int heapSize;
     private final Mobility.Neighbors relax = this::relax;
     private Node current;
     private Node best;
@@ -49,7 +48,8 @@ public final class PathSearch {
      */
     public PathSearch(Terrain terrain, Mobility mobility, long start, Goal goal, int maxNodes, double maxDistance,
         double weight) {
-        this.terrain = terrain;
+        // Each position is asked about from all its neighbours; the cache answers the repeats.
+        this.terrain = SearchCache.of(terrain);
         this.mobility = mobility;
         this.goal = goal;
         this.maxNodes = maxNodes;
@@ -58,7 +58,7 @@ public final class PathSearch {
         this.startX = Voxel.x(start);
         this.startY = Voxel.y(start);
         this.startZ = Voxel.z(start);
-        if (start == Long.MIN_VALUE || !mobility.valid(terrain, startX, startY, startZ)) {
+        if (start == Long.MIN_VALUE || !mobility.valid(this.terrain, startX, startY, startZ)) {
             state = State.FAILED;
             return;
         }
@@ -67,7 +67,7 @@ public final class PathSearch {
         first.h = estimate(first);
         first.f = first.h * weight;
         best = first;
-        open.add(new Entry(first));
+        push(first);
     }
 
     public State state() {
@@ -104,13 +104,9 @@ public final class PathSearch {
     }
 
     private void expandOne() {
-        Entry entry = open.poll();
-        if (entry == null) {
+        Node node = poll();
+        if (node == null) {
             finish(false);
-            return;
-        }
-        Node node = entry.node;
-        if (node.closed || entry.f != node.f) {
             return;
         }
         node.closed = true;
@@ -153,8 +149,75 @@ public final class PathSearch {
         next.parent = current;
         next.g = g;
         next.f = g + next.h * weight;
-        // The old entry, if any, goes stale and is skipped when polled.
-        open.add(new Entry(next));
+        if (next.heapIndex < 0) {
+            push(next);
+        } else {
+            siftUp(next.heapIndex);
+        }
+    }
+
+    private static boolean before(Node a, Node b) {
+        return a.f < b.f || a.f == b.f && a.h < b.h;
+    }
+
+    private void push(Node node) {
+        if (heapSize == heap.length) {
+            heap = java.util.Arrays.copyOf(heap, heapSize * 2);
+        }
+        heap[heapSize] = node;
+        node.heapIndex = heapSize;
+        siftUp(heapSize++);
+    }
+
+    private Node poll() {
+        if (heapSize == 0) {
+            return null;
+        }
+        Node top = heap[0];
+        top.heapIndex = -1;
+        Node last = heap[--heapSize];
+        heap[heapSize] = null;
+        if (heapSize > 0) {
+            heap[0] = last;
+            last.heapIndex = 0;
+            siftDown(0);
+        }
+        return top;
+    }
+
+    private void siftUp(int i) {
+        Node node = heap[i];
+        while (i > 0) {
+            int parent = (i - 1) >>> 1;
+            if (!before(node, heap[parent])) {
+                break;
+            }
+            heap[i] = heap[parent];
+            heap[i].heapIndex = i;
+            i = parent;
+        }
+        heap[i] = node;
+        node.heapIndex = i;
+    }
+
+    private void siftDown(int i) {
+        Node node = heap[i];
+        int half = heapSize >>> 1;
+        while (i < half) {
+            int child = 2 * i + 1;
+            int right = child + 1;
+            if (right < heapSize && before(heap[right], heap[child])) {
+                child = right;
+            }
+            if (!before(heap[child], node)) {
+                break;
+            }
+            heap[i] = heap[child];
+            heap[i].heapIndex = i;
+            i = child;
+        }
+        heap[i] = node;
+        node.heapIndex = i;
     }
 
     private void finish(boolean reached) {
@@ -173,7 +236,8 @@ public final class PathSearch {
         }
         path = new Path(packed, mobility.footprint(), reached);
         state = reached ? State.FOUND : State.PARTIAL;
-        open.clear();
+        java.util.Arrays.fill(heap, 0, heapSize, null);
+        heapSize = 0;
     }
 
     private double estimate(Node node) {
@@ -207,6 +271,7 @@ public final class PathSearch {
         double f;
         Node parent;
         boolean closed;
+        int heapIndex = -1;
 
         Node(int x, int y, int z) {
             this.x = x;
@@ -215,22 +280,59 @@ public final class PathSearch {
         }
     }
 
-    private static final class Entry implements Comparable<Entry> {
+    /** Nodes by packed position, without boxing: open addressing with linear probing. */
+    private static final class NodeMap {
 
-        final Node node;
-        final double f;
-        final double h;
+        private long[] keys = new long[1024];
+        private Node[] values = new Node[1024];
+        private int size;
 
-        Entry(Node node) {
-            this.node = node;
-            this.f = node.f;
-            this.h = node.h;
+        Node get(long key) {
+            int mask = keys.length - 1;
+            for (int i = index(key, mask); values[i] != null; i = (i + 1) & mask) {
+                if (keys[i] == key) {
+                    return values[i];
+                }
+            }
+            return null;
         }
 
-        @Override
-        public int compareTo(Entry other) {
-            int byF = Double.compare(f, other.f);
-            return byF != 0 ? byF : Double.compare(h, other.h);
+        void put(long key, Node node) {
+            int mask = keys.length - 1;
+            int i = index(key, mask);
+            while (values[i] != null) {
+                if (keys[i] == key) {
+                    values[i] = node;
+                    return;
+                }
+                i = (i + 1) & mask;
+            }
+            keys[i] = key;
+            values[i] = node;
+            if (++size * 2 > keys.length) {
+                grow();
+            }
+        }
+
+        private static int index(long key, int mask) {
+            long h = key;
+            h ^= h >>> 33;
+            h *= 0xff51afd7ed558ccdL;
+            h ^= h >>> 33;
+            return (int) h & mask;
+        }
+
+        private void grow() {
+            long[] oldKeys = keys;
+            Node[] oldValues = values;
+            keys = new long[oldKeys.length * 2];
+            values = new Node[oldValues.length * 2];
+            size = 0;
+            for (int i = 0; i < oldKeys.length; i++) {
+                if (oldValues[i] != null) {
+                    put(oldKeys[i], oldValues[i]);
+                }
+            }
         }
     }
 }

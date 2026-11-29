@@ -284,6 +284,21 @@ public final class Ground implements Mobility {
 
     /** Whether the body fits at the node, ignoring support. */
     public boolean fits(Terrain terrain, int x, int y, int z) {
+        if (terrain instanceof SearchCache) {
+            // One memo per position: bits 0-1 whether the body fits (0 unknown, 1 no, 2 yes), bits 2-4 its support.
+            SearchCache cache = (SearchCache) terrain;
+            int memo = Math.max(0, cache.recall(this, x, y, z));
+            if ((memo & 3) != 0) {
+                return (memo & 3) == 2;
+            }
+            boolean fits = checkFits(terrain, x, y, z);
+            cache.remember(this, x, y, z, memo | (fits ? 2 : 1));
+            return fits;
+        }
+        return checkFits(terrain, x, y, z);
+    }
+
+    private boolean checkFits(Terrain terrain, int x, int y, int z) {
         if (y < terrain.minY() || y + height - 1 > terrain.maxY()) {
             return false;
         }
@@ -301,6 +316,20 @@ public final class Ground implements Mobility {
 
     /** What holds the body up at a node it fits in, if anything. */
     private Support support(Terrain terrain, int x, int y, int z) {
+        if (terrain instanceof SearchCache) {
+            SearchCache cache = (SearchCache) terrain;
+            int memo = Math.max(0, cache.recall(this, x, y, z));
+            if (memo >> 2 != 0) {
+                return SUPPORTS[(memo >> 2) - 1];
+            }
+            Support support = checkSupport(terrain, x, y, z);
+            cache.remember(this, x, y, z, memo | (support.ordinal() + 1) << 2);
+            return support;
+        }
+        return checkSupport(terrain, x, y, z);
+    }
+
+    private Support checkSupport(Terrain terrain, int x, int y, int z) {
         boolean floor = false;
         for (int i = x; i < x + footprint; i++) {
             for (int k = z; k < z + footprint; k++) {
@@ -491,4 +520,6 @@ public final class Ground implements Mobility {
         LIQUID,
         CLIMB
     }
+
+    private static final Support[] SUPPORTS = Support.values();
 }
