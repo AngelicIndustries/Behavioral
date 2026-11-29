@@ -258,14 +258,19 @@ public final class GameTestRunner {
         }
     }
 
+    /**
+     * Removes every entity near the arena but players. The box reaches well past the arena, since mobs leave it, a
+     * fleeing villager by 16 blocks, and one left over would take part in the next test.
+     */
     private void clearArena() {
+        int reach = ARENA_RADIUS + 40;
         AxisAlignedBB box = AxisAlignedBB.getBoundingBox(
-            originX - ARENA_RADIUS - 2,
-            originY - 4,
-            originZ - ARENA_RADIUS - 2,
-            originX + ARENA_RADIUS + 3,
-            originY + ARENA_HEIGHT + 2,
-            originZ + ARENA_RADIUS + 3);
+            originX - reach,
+            originY - 16,
+            originZ - reach,
+            originX + reach + 1,
+            originY + ARENA_HEIGHT + 32,
+            originZ + reach + 1);
         for (Object o : world.getEntitiesWithinAABB(Entity.class, box)) {
             if (!(o instanceof EntityPlayer)) {
                 ((Entity) o).setDead();
