@@ -51,6 +51,7 @@ public final class FlyAndSwimGameTests {
         t.replace(VanillaReplacements.SQUID);
         t.fill(-12, 0, -12, 12, 5, 12, Blocks.stonebrick);
         t.fill(-11, 0, -11, 11, 4, 11, Blocks.water);
+        t.fill(-11, 5, -11, 11, 5, 11, Blocks.air);
         t.player("Watcher", 0, 0)
             .gameMode(WorldSettings.GameType.CREATIVE)
             .entity()

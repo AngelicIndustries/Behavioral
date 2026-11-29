@@ -11,7 +11,7 @@ import industries.angelic.behavioral.core.motion.Move;
  * The single writer of a flyer's or swimmer's motion and body yaw. Each tick it changes the velocity toward the
  * requested one (direction times speed) by at most {@link Profile#acceleration}, the way vanilla's ghast, bat and
  * squid write their motion, and turns the body toward where it goes or toward the request's facing. A swimmer's
- * motor only steers in water; out of it the body falls as usual.
+ * motor only steers in water; out of it the body falls as usual, though launches still apply.
  */
 public final class SteerMotor implements Motor {
 
@@ -29,14 +29,18 @@ public final class SteerMotor implements Motor {
 
     @Override
     public void commit(Move move) {
-        if (profile.waterOnly && !body.isInWater()) {
-            return;
-        }
+        // The walking inputs are this motor's too: a jump flag left from the mob's own AI would keep a swimmer
+        // rising through 1.7.10's swim-up impulse.
+        rest();
+        // A launch is an impulse, so a swimmer can still hop or leap out of the water.
         if (move != null && move.isLaunch()) {
             body.motionX = move.launchX();
             body.motionY = move.launchY();
             body.motionZ = move.launchZ();
             turn(move);
+            return;
+        }
+        if (profile.waterOnly && !body.isInWater()) {
             return;
         }
         double tx = 0;
@@ -123,8 +127,11 @@ public final class SteerMotor implements Motor {
 
         /** A flyer that hovers in place when nothing is requested, like a blaze or a bat. */
         public static final Profile FLYER = new Profile(0.1, 20f, 0.5, true, false, true);
-        /** A swimmer that only steers in water and drifts when nothing is requested, like a squid. */
-        public static final Profile SWIMMER = new Profile(0.05, 10f, 0.5, false, true, true);
+        /**
+         * A swimmer that only steers in water and holds its depth when nothing is requested, as modern fish do;
+         * {@link #drifting()} for one that sinks and drifts, like a squid.
+         */
+        public static final Profile SWIMMER = new Profile(0.05, 10f, 0.5, true, true, true);
 
         private final double acceleration;
         private final float turnRate;

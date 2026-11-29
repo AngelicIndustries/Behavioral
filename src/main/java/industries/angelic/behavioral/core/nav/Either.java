@@ -2,7 +2,7 @@ package industries.angelic.behavioral.core.nav;
 
 /**
  * An amphibious body: valid wherever either mobility is, moving the way each one allows from the nodes valid for it,
- * and changing over with a one-block step up, down or sideways, e.g. diving from the surface. Both must have the same
+ * and changing over with a one-block step up, down or sideways, e.g. diving from the surface. Both have the same
  * footprint and height.
  */
 public final class Either implements Mobility {
@@ -21,7 +21,15 @@ public final class Either implements Mobility {
         this.second = second;
     }
 
+    /**
+     * The second is sized to the first if they differ, since a profile sizes both to each body anyway, so
+     * {@code Either.of(Ground.walker(), Free.swimmer())} works as it reads.
+     */
     public static Mobility of(Mobility first, Mobility second) {
+        if (first.footprint() != second.footprint() || first.height() != second.height()) {
+            // Cells are a body's size in blocks plus one, rounded down.
+            second = second.resized(first.footprint() - 0.5f, first.height() - 0.5f);
+        }
         return new Either(first, second);
     }
 

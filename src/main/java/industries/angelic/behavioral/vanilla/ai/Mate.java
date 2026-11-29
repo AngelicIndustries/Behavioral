@@ -63,7 +63,7 @@ public class Mate<E extends EntityAnimal> extends MoverGoal<E> {
         walk(agent);
         ++babyDelay;
         if (babyDelay >= 60 && animal.getDistanceSqToEntity(mate) < 9.0D) {
-            spawnBaby(animal);
+            breed(animal, mate);
         }
     }
 
@@ -82,7 +82,8 @@ public class Mate<E extends EntityAnimal> extends MoverGoal<E> {
         return found;
     }
 
-    private void spawnBaby(E animal) {
+    /** Vanilla's birth: the baby, both parents' cooldowns, the breeding stat, hearts and experience. */
+    public static void breed(EntityAnimal animal, EntityAnimal mate) {
         EntityAgeable child = animal.createChild(mate);
         if (child == null) {
             return;
