@@ -68,3 +68,7 @@ McKeeman) and tick time doesn't go up.
   crowds dearer than vanilla AI does. Skipping decision ticks would also change timing: goal selectors roll their
   chances every few of their own ticks, so an idle mob that thinks every fourth tick wanders a quarter as often,
   unless every node cooperates. Revisit if a pack profile shows brains above vanilla's cost.
+* **Memory key versions: done.** A persisted key can carry a version and an upgrade; its version is saved beside
+  the value. An entry saved under another version or type goes through the upgrade, numbers convert to the key's
+  number type on their own, and anything else is dropped with a warning. Before, a key that changed type could
+  throw while the chunk loaded.

@@ -159,6 +159,13 @@ reported and keep the default. Reload on a running server:
   swim direction and writes it into the squid's own swim stroke; `rotationOwnedByMob()` tells the brain the squid
   turns itself.
 
+## Saving
+
+Memory keys made with `Persistence.PERSIST` are saved with the mob; `REDERIVE` and `TRANSIENT` keys are worked out
+again or forgotten. When a saved key changes, give it a version and an upgrade,
+`key.version(1, (old, value) -> ...)`: entries saved under another version or type go through it. Numbers convert
+to the key's number type on their own, and anything else is dropped with a warning instead of failing the load.
+
 ## Navigation
 
 `NavProfile` holds a mobility and search limits. `Ground` follows vanilla's rules (doors, fences, trapdoors,
@@ -221,6 +228,6 @@ is an improvement. Differences found so far:
 
 `research/PORTING_SURVEY.md` ranks what the pack's mobs need and Behavioral doesn't have yet. The largest gaps
 left: a modern Brain adapter (memories, sensors, schedules) for mobs written that way, flinging players with a
-validated client update, and versioned memory keys. Taming, breeding, herding,
+validated client update. Taming, breeding, herding,
 multipart bodies, carrying, riding, arenas, phases, summons, teleports, leading shots, foraging, block breaking,
 damage filters, variants, world senses and a shared path search budget have primitives now.

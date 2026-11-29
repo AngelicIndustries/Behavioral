@@ -217,7 +217,7 @@ public final class Brain<E extends EntityLiving> {
         agent.memory()
             .forEachPersisted((key, value) -> {
                 try {
-                    MemoryCodec.write(memoryTag, key.name(), value);
+                    MemoryCodec.write(memoryTag, key, value);
                 } catch (IllegalArgumentException e) {
                     Behavioral.LOG.error("Couldn't save memory {} of {}", key, entity, e);
                 }
@@ -233,12 +233,21 @@ public final class Brain<E extends EntityLiving> {
         }
         NBTTagCompound memoryTag = entityTag.getCompoundTag(NBT_KEY);
         for (Key<?> key : behavior.persisted()) {
-            if (memoryTag.hasKey(key.name())) {
-                MemoryCodec.read(memoryTag, key, agent.memory());
-            }
+            readEntry(memoryTag, key);
         }
-        if (memoryTag.hasKey(ActivitySelector.DISABLED.name())) {
-            MemoryCodec.read(memoryTag, ActivitySelector.DISABLED, agent.memory());
+        readEntry(memoryTag, ActivitySelector.DISABLED);
+    }
+
+    /** Reads one saved entry; one that can't be read is dropped with a warning, never failing the load. */
+    private void readEntry(NBTTagCompound memoryTag, Key<?> key) {
+        String dropped;
+        try {
+            dropped = MemoryCodec.read(memoryTag, key, agent.memory());
+        } catch (RuntimeException e) {
+            dropped = e.toString();
+        }
+        if (dropped != null) {
+            Behavioral.LOG.warn("Dropped saved memory {} of {}: {}", key, entity, dropped);
         }
     }
 
