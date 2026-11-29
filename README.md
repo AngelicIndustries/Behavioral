@@ -3,8 +3,8 @@
 An entity AI framework for Minecraft 1.7.10, built to make complex mob behaviour easy to define and modern
 mob mods easy to backport. Mob Rewind will be rebuilt on top of it.
 
-Status: work in progress. The decision layer, navigation, AI replacement for any mob class and a first set of
-vanilla ports exist; see [`docs/PORTING.md`](docs/PORTING.md).
+Status: work in progress. The decision layer, navigation, AI replacement for any mob class and native ports of
+vanilla's mobs exist; see [`docs/PORTING.md`](docs/PORTING.md).
 
 * The Minecraft-free core (`industries.angelic.behavioral.core`) has typed memory, sensors, channels with exactly
   one writer each, a behaviour tree runtime with guaranteed halts and decorators, walking and looking motion math,
@@ -23,17 +23,19 @@ vanilla ports exist; see [`docs/PORTING.md`](docs/PORTING.md).
 * A goal selector with vanilla `EntityAITasks` semantics, whose mutex flags are channel claims, so vanilla and
   modded goal lists port one to one. The 1.7.10 goals are ported with vanilla's numbers.
 * Navigation (`core.nav`): time-sliced A* over voxels with vanilla's reachability rules for walkers of any size,
-  wall and ladder climbing, 3D flying and swimming, and amphibious bodies, plus a path follower.
+  wall and ladder climbing, 3D flying and swimming, and amphibious bodies, plus a path follower, a search budget
+  each world's mobs share, and a per-search cache.
 * Motors for walkers (new-AI and old-AI physics) and for flyers and swimmers, and channels for mob-specific
   actuators.
 * Replacing the AI of any mob class by mixin, on both of 1.7.10's AI paths, with config switches; and a bridge
-  that runs any mob's own AI inside a brain.
-* Native ports of 21 vanilla mobs with game tests, many against vanilla; villagers, witches, chickens and silverfish
-  run their own AI through the bridge.
-* Adapters for goals written the modern way, for backports.
+  that runs any mob's own AI inside a brain. Goals other mods add to vanilla mobs keep running under their ports.
+* Native ports of 27 vanilla mobs, all but the ender dragon, with game tests, many against vanilla.
+* Adapters for goals and brains written the modern way, for backports.
+* `/behavioral survey` writes a porting inventory of every registered mob: AI path, goals, helpers, overrides,
+  self-turning read from bytecode, parts and a suggested route.
 * Herding, economic fleeing, pursuit guidance and context steering taken from the literature, and a toolkit for
-  bosses and mod mobs: arenas, phases, minions, teleports, carrying, riding, leading shots, multipart bodies,
-  foraging, block breaking, damage filters and variants.
+  bosses and mod mobs: arenas, phases, minions, teleports, carrying, throwing and pulling, riding, leading shots,
+  multipart bodies, foraging, block breaking, doors, damage filters, variants and squads.
 * Behaviour numbers tunable from JSON files, reloadable on a running server.
 * `/behavioral` (op) lists behaviour-driven entities, streams one entity's decisions to your HUD, dumps traces to
   `logs/behavioral/`, and switches replacements.
