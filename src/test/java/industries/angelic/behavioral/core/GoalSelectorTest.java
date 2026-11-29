@@ -114,10 +114,12 @@ public class GoalSelectorTest {
         int[] asked = { 0 };
         Agent<TestBody> agent = agent(
             selector().add(5, MOVE, "wander", TestGoal::new)
-                .withExtras(a -> {
+                .withExtras((a, declared) -> {
                     asked[0]++;
-                    return java.util.Collections
-                        .singletonList(new GoalSelector.Extra<TestBody>(1, MOVE, "flee", TestGoal::new));
+                    return new GoalSelector.Found<>(
+                        java.util.Collections
+                            .singletonList(new GoalSelector.Extra<TestBody>(1, MOVE, "flee", TestGoal::new)),
+                        java.util.Collections.emptyList());
                 }));
         agent.tick();
         // As in vanilla, the declared goal is checked first and starts; the extra one, more important and sharing
@@ -143,13 +145,31 @@ public class GoalSelectorTest {
         Agent<TestBody> agent = agent(
             selector().add(5, MOVE, "wander", TestGoal::new)
                 .withExtras(
-                    a -> java.util.Collections
-                        .singletonList(new GoalSelector.Extra<TestBody>(1, MOVE, "flee", TestGoal::new))));
+                    (a, declared) -> new GoalSelector.Found<>(
+                        java.util.Collections
+                            .singletonList(new GoalSelector.Extra<TestBody>(1, MOVE, "flee", TestGoal::new)),
+                        java.util.Collections.emptyList())));
         agent.memory()
             .set(ActivitySelector.DISABLED, "flee");
         agent.tick();
         assertEquals(0, goals.get("flee").starts);
         assertEquals(1, goals.get("wander").starts);
+    }
+
+    @Test
+    public void declaredGoalsCanBeKeptOffForGood() {
+        Agent<TestBody> agent = agent(
+            selector().add(5, MOVE, "eat", TestGoal::new)
+                .add(6, LOOK, "watch", TestGoal::new)
+                .withExtras(
+                    (a, declared) -> new GoalSelector.Found<>(
+                        java.util.Collections.emptyList(),
+                        java.util.Collections.singletonList(declared.get(0)))));
+        for (int i = 0; i < 7; i++) {
+            agent.tick();
+        }
+        assertEquals(0, goals.get("eat").starts);
+        assertEquals(1, goals.get("watch").starts);
     }
 
     @Test

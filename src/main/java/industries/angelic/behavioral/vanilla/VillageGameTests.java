@@ -116,7 +116,7 @@ public final class VillageGameTests {
 
     @GameTest(
         timeout = 600,
-        description = "on hard, a replaced zombie that can break doors breaks one to reach a player")
+        description = "on hard, a replaced zombie that can break doors breaks one to reach a villager")
     public static void zombiesBreakDoorsOnHard(TestContext t) {
         t.replace(VanillaReplacements.ZOMBIE);
         EnumDifficulty difficulty = t.world().difficultySetting;
@@ -134,12 +134,11 @@ public final class VillageGameTests {
                 .setOrCreateGameRule("mobGriefing", griefing);
         });
         doorInAWall(t);
-        // A slit at head height, too low to climb through, so the zombie sees the player but must use the door.
-        t.fill(0, 1, 1, 0, 1, 3, Blocks.air);
         EntityZombie zombie = t.spawn(VillageGameTests::helmetedZombie, -6, 0);
         zombie.func_146070_a(true);
-        TestPlayer player = t.player("Hiding", 6, 6)
-            .undying();
+        // Zombies go for villagers without needing to see them, which is how doors get broken in villages.
+        EntityVillager villager = t.spawnVanilla(EntityVillager::new, 4, 0);
+        Hosts.setNoAI(villager, true);
         int x = (int) Math.floor(t.x(0));
         int y = (int) t.y(0);
         int z = (int) Math.floor(t.z(0));
@@ -150,11 +149,6 @@ public final class VillageGameTests {
                 () -> t.world()
                     .getBlock(x, y, z) != Blocks.wooden_door,
                 560)
-            .then(
-                () -> t.check(
-                    player.entity()
-                        .isEntityAlive(),
-                    "the player died"))
             .succeed();
     }
 
@@ -165,9 +159,18 @@ public final class VillageGameTests {
         TestPlayer customer = t.player("Customer", 3, 0);
         double[] start = new double[2];
         double[] drift = { 0 };
+        int[] looking = { 0, 0 };
         t.always("tracking", () -> {
             if (villager.getCustomer() != null) {
                 drift[0] = Math.max(drift[0], Math.hypot(villager.posX - start[0], villager.posZ - start[1]));
+                double toward = Math.toDegrees(
+                    Math.atan2(customer.entity().posZ - villager.posZ, customer.entity().posX - villager.posX)) - 90;
+                float off = net.minecraft.util.MathHelper
+                    .wrapAngleTo180_float((float) (villager.rotationYawHead - toward));
+                looking[1]++;
+                if (Math.abs(off) < 20) {
+                    looking[0]++;
+                }
             }
             return true;
         });
@@ -181,11 +184,10 @@ public final class VillageGameTests {
             .waitTicks(120)
             .then(() -> {
                 t.check(drift[0] < 0.3, "the villager walked off while trading: " + drift[0]);
-                double toward = Math.toDegrees(
-                    Math.atan2(customer.entity().posZ - villager.posZ, customer.entity().posX - villager.posX)) - 90;
-                float off = net.minecraft.util.MathHelper
-                    .wrapAngleTo180_float((float) (villager.rotationYawHead - toward));
-                t.check(Math.abs(off) < 20, "the villager isn't looking at its customer: " + off + " degrees off");
+                // Vanilla's look goal stops when its look time runs out and starts again a moment later.
+                t.check(
+                    looking[0] > looking[1] * 0.7,
+                    "the villager looked at its customer for only " + looking[0] + " of " + looking[1] + " ticks");
                 villager.setCustomer(null);
             })
             .succeed();

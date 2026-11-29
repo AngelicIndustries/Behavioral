@@ -2,11 +2,13 @@ package industries.angelic.behavioral.core.decide;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.ToIntFunction;
 
@@ -34,10 +36,10 @@ public final class GoalSelector<H> extends Node<H> {
     private final List<Entry<H>> entries;
     private final int interval;
     private final ToIntFunction<Channel<?>> flagOf;
-    private final Function<Agent<H>, List<Extra<H>>> extras;
+    private final BiFunction<Agent<H>, List<Goal<H>>, Found<H>> extras;
 
     private GoalSelector(String name, List<Entry<H>> entries, int interval, ToIntFunction<Channel<?>> flagOf,
-        Function<Agent<H>, List<Extra<H>>> extras) {
+        BiFunction<Agent<H>, List<Goal<H>>, Found<H>> extras) {
         super(name);
         Set<String> names = new HashSet<>();
         for (Entry<H> entry : entries) {
@@ -73,10 +75,11 @@ public final class GoalSelector<H> extends Node<H> {
     }
 
     /**
-     * Goals found per agent on its first tick and added after the declared ones, such as goals other mods put into
-     * a mob's own task list, which a port would otherwise drop.
+     * Changes made per agent on its first tick, given its declared goals: goals to add after them, such as goals other
+     * mods put into a mob's own task list, which a port would otherwise drop, and declared goals to keep off, such as
+     * ones whose vanilla counterpart another mod removed.
      */
-    public GoalSelector<H> withExtras(Function<Agent<H>, List<Extra<H>>> source) {
+    public GoalSelector<H> withExtras(BiFunction<Agent<H>, List<Goal<H>>, Found<H>> source) {
         return new GoalSelector<>(name(), entries, interval, flagOf, Objects.requireNonNull(source, "source"));
     }
 
@@ -110,6 +113,22 @@ public final class GoalSelector<H> extends Node<H> {
         }
     }
 
+    /** What {@link #withExtras} found for one agent: goals to add, and declared goals to keep off. */
+    public static final class Found<H> {
+
+        final List<Extra<H>> added;
+        final Collection<Goal<H>> suppressed;
+
+        public Found(List<Extra<H>> added, Collection<Goal<H>> suppressed) {
+            this.added = added;
+            this.suppressed = suppressed;
+        }
+
+        public static <H> Found<H> nothing() {
+            return new Found<>(Collections.emptyList(), Collections.emptyList());
+        }
+    }
+
     private final class SelectorTask extends Task<H> implements ActivitySelector.Inspectable {
 
         private final List<Entry<H>> entries = new ArrayList<>();
@@ -118,6 +137,8 @@ public final class GoalSelector<H> extends Node<H> {
         private boolean[] running = new boolean[0];
         private long[] startedAt = new long[0];
         private boolean[] off = new boolean[0];
+        /** Declared goals kept off for good, e.g. because another mod removed their vanilla counterpart. */
+        private boolean[] suppressed = new boolean[0];
         /** Running goals in the order they started, as vanilla ticks them. */
         private final List<Integer> order = new ArrayList<>();
         private String offSource;
@@ -152,6 +173,7 @@ public final class GoalSelector<H> extends Node<H> {
             running = Arrays.copyOf(running, size);
             startedAt = Arrays.copyOf(startedAt, size);
             off = Arrays.copyOf(off, size);
+            suppressed = Arrays.copyOf(suppressed, size);
             for (int i = from; i < size; i++) {
                 int own = goals.get(i)
                     .flags();
@@ -170,8 +192,17 @@ public final class GoalSelector<H> extends Node<H> {
             if (!extrasAdded) {
                 extrasAdded = true;
                 if (extras != null) {
+                    Found<H> found = extras.apply(agent, Collections.unmodifiableList(new ArrayList<>(goals)));
+                    for (Goal<H> goal : found.suppressed) {
+                        int index = goals.indexOf(goal);
+                        if (index >= 0) {
+                            suppressed[index] = true;
+                            agent.trace()
+                                .decision(path(), "keeping " + entries.get(index).name + " off");
+                        }
+                    }
                     List<Entry<H>> added = new ArrayList<>();
-                    for (Extra<H> extra : extras.apply(agent)) {
+                    for (Extra<H> extra : found.added) {
                         added.add(extra.entry);
                     }
                     if (!added.isEmpty()) {
@@ -179,6 +210,7 @@ public final class GoalSelector<H> extends Node<H> {
                         agent.trace()
                             .decision(path(), "added " + added.size() + " goals found at run time");
                     }
+                    offNamesFor = -1;
                 }
             }
             updateOff(agent);
@@ -286,7 +318,7 @@ public final class GoalSelector<H> extends Node<H> {
                 offSource = disabled;
                 Set<String> names = ActivitySelector.disabledNames(disabled);
                 for (int i = 0; i < off.length; i++) {
-                    off[i] = names.contains(entries.get(i).name);
+                    off[i] = suppressed[i] || names.contains(entries.get(i).name);
                 }
             }
         }

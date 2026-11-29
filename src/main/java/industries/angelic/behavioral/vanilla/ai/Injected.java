@@ -1,13 +1,12 @@
 package industries.angelic.behavioral.vanilla.ai;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.ai.EntityAIBase;
@@ -24,75 +23,187 @@ import industries.angelic.behavioral.entity.Walker;
 import industries.angelic.behavioral.host.HelperWishes;
 
 /**
- * Goals other mods add to a vanilla mob, run beside its port. A native port stands in for the goals vanilla's
- * constructor adds; anything more in the mob's own task lists was put there by another mod, usually when the mob
- * joined the world, and would otherwise be dropped. To tell them apart, a spare mob of the same class is built once
- * and its goals counted by class; goals past those counts are the injected ones. Each runs as a {@link ForeignGoal}
- * at its own priority, with its own mutex bits as flags, after the port's goals.
+ * Goals other mods add to a vanilla mob, run beside its port, and vanilla goals other mods take away, kept off in
+ * it. A native port stands in for the goals vanilla's constructor adds. To tell those apart from the rest of the
+ * mob's own task lists, a spare mob of the class is built once and its goals counted by class. For each class, the
+ * first entries, as many as vanilla adds or the port has goals standing for it (the zombie's door breaking is only
+ * added to some zombies), are the port's; entries past those are injected, and run as {@link ForeignGoal}s at their
+ * own priority, with their own mutex bits as flags, after the port's goals. A class with fewer entries than vanilla
+ * adds was removed by another mod, usually to put its own goal in its place, and that many of the port's goals
+ * standing for it are kept off; goals vanilla itself adds or removes by state, like the skeleton's combat goals,
+ * don't count.
  */
 public final class Injected {
 
     private static final Map<Class<?>, Map<Class<?>, Integer>> VANILLA = new ConcurrentHashMap<>();
-    /** Mob classes and lists whose injected goals were logged, so each is named once. */
+    /** Mob classes and lists already logged, so each is named once. */
     private static final java.util.Set<String> LOGGED = ConcurrentHashMap.newKeySet();
+    /**
+     * Vanilla goals vanilla itself adds or takes away by state, so a spare mob's count says nothing about removals:
+     * the skeleton's melee and bow goals follow its held item, and only some zombies can break doors.
+     */
+    private static final java.util.Set<Class<?>> STATEFUL = new java.util.HashSet<>(
+        java.util.Arrays.asList(
+            net.minecraft.entity.ai.EntityAIAttackOnCollide.class,
+            net.minecraft.entity.ai.EntityAIArrowAttack.class,
+            net.minecraft.entity.ai.EntityAIBreakDoor.class));
+    /** The vanilla goal each port goal class stands for. */
+    private static final Map<Class<?>, Class<?>> COUNTERPARTS = new HashMap<>();
+
+    static {
+        counterpart(Wander.class, net.minecraft.entity.ai.EntityAIWander.class);
+        counterpart(LookIdle.class, net.minecraft.entity.ai.EntityAILookIdle.class);
+        counterpart(WatchClosest.class, net.minecraft.entity.ai.EntityAIWatchClosest.class);
+        counterpart(Panic.class, net.minecraft.entity.ai.EntityAIPanic.class);
+        counterpart(Tempt.class, net.minecraft.entity.ai.EntityAITempt.class);
+        counterpart(Mate.class, net.minecraft.entity.ai.EntityAIMate.class);
+        counterpart(FollowParent.class, net.minecraft.entity.ai.EntityAIFollowParent.class);
+        counterpart(EatGrass.class, net.minecraft.entity.ai.EntityAIEatGrass.class);
+        counterpart(AvoidEntity.class, net.minecraft.entity.ai.EntityAIAvoidEntity.class);
+        counterpart(AttackOnCollide.class, net.minecraft.entity.ai.EntityAIAttackOnCollide.class);
+        counterpart(ArrowAttack.class, net.minecraft.entity.ai.EntityAIArrowAttack.class);
+        counterpart(LeapAtTarget.class, net.minecraft.entity.ai.EntityAILeapAtTarget.class);
+        counterpart(MoveTowardsRestriction.class, net.minecraft.entity.ai.EntityAIMoveTowardsRestriction.class);
+        counterpart(FollowOwner.class, net.minecraft.entity.ai.EntityAIFollowOwner.class);
+        counterpart(Sit.class, net.minecraft.entity.ai.EntityAISit.class);
+        counterpart(Beg.class, net.minecraft.entity.ai.EntityAIBeg.class);
+        counterpart(CreeperSwell.class, net.minecraft.entity.ai.EntityAICreeperSwell.class);
+        counterpart(HurtByTarget.class, net.minecraft.entity.ai.EntityAIHurtByTarget.class);
+        counterpart(NearestAttackableTarget.class, net.minecraft.entity.ai.EntityAINearestAttackableTarget.class);
+        counterpart(ControlledByPlayer.class, net.minecraft.entity.ai.EntityAIControlledByPlayer.class);
+        counterpart(RunAroundLikeCrazy.class, net.minecraft.entity.ai.EntityAIRunAroundLikeCrazy.class);
+        counterpart(Village.MoveThrough.class, net.minecraft.entity.ai.EntityAIMoveThroughVillage.class);
+        counterpart(Village.MoveTowardsTarget.class, net.minecraft.entity.ai.EntityAIMoveTowardsTarget.class);
+        counterpart(Village.OfferFlower.class, net.minecraft.entity.ai.EntityAILookAtVillager.class);
+        counterpart(Village.Defend.class, net.minecraft.entity.ai.EntityAIDefendVillage.class);
+        counterpart(OwnerTargets.HurtByOwnersAttacker.class, net.minecraft.entity.ai.EntityAIOwnerHurtByTarget.class);
+        counterpart(OwnerTargets.OwnersTarget.class, net.minecraft.entity.ai.EntityAIOwnerHurtTarget.class);
+        counterpart(OwnerTargets.NonTamed.class, net.minecraft.entity.ai.EntityAITargetNonTamed.class);
+        counterpart(Doors.Open.class, net.minecraft.entity.ai.EntityAIOpenDoor.class);
+        counterpart(Doors.Break.class, net.minecraft.entity.ai.EntityAIBreakDoor.class);
+        counterpart(Villagers.TradePlayer.class, net.minecraft.entity.ai.EntityAITradePlayer.class);
+        counterpart(Villagers.LookAtTradePlayer.class, net.minecraft.entity.ai.EntityAILookAtTradePlayer.class);
+        counterpart(Villagers.MoveIndoors.class, net.minecraft.entity.ai.EntityAIMoveIndoors.class);
+        counterpart(Villagers.RestrictOpenDoor.class, net.minecraft.entity.ai.EntityAIRestrictOpenDoor.class);
+        counterpart(Villagers.Mate.class, net.minecraft.entity.ai.EntityAIVillagerMate.class);
+        counterpart(Villagers.FollowGolem.class, net.minecraft.entity.ai.EntityAIFollowGolem.class);
+        counterpart(Villagers.Play.class, net.minecraft.entity.ai.EntityAIPlay.class);
+        counterpart(Sun.Restrict.class, net.minecraft.entity.ai.EntityAIRestrictSun.class);
+        counterpart(Sun.Flee.class, net.minecraft.entity.ai.EntityAIFleeSun.class);
+        counterpart(Ocelot.SitOnBlock.class, net.minecraft.entity.ai.EntityAIOcelotSit.class);
+        counterpart(Ocelot.Attack.class, net.minecraft.entity.ai.EntityAIOcelotAttack.class);
+    }
 
     private Injected() {}
 
-    /** The injected goals of the mob's {@code tasks}, for {@link GoalSelector#withExtras}. */
-    public static <E extends EntityLiving> Function<Agent<E>, List<GoalSelector.Extra<E>>> tasks() {
-        return agent -> find(agent.host(), false);
+    private static void counterpart(Class<?> port, Class<?> vanilla) {
+        COUNTERPARTS.put(port, vanilla);
     }
 
-    /** The injected goals of the mob's {@code targetTasks}. */
-    public static <E extends EntityLiving> Function<Agent<E>, List<GoalSelector.Extra<E>>> targetTasks() {
-        return agent -> find(agent.host(), true);
-    }
-
-    private static <E extends EntityLiving> List<GoalSelector.Extra<E>> find(E entity, boolean targets) {
-        Map<Class<?>, Integer> vanilla = VANILLA
-            .computeIfAbsent(entity.getClass(), type -> count(type, entity.worldObj));
-        if (vanilla == null) {
-            return Collections.emptyList();
+    /** The vanilla goal class a port goal stands for, or null; subclasses of port goals stand for the same. */
+    static Class<?> counterpartOf(Class<?> port) {
+        for (Class<?> c = port; c != null && c != Object.class; c = c.getSuperclass()) {
+            Class<?> vanilla = COUNTERPARTS.get(c);
+            if (vanilla != null) {
+                return vanilla;
+            }
         }
-        Map<Class<?>, Integer> remaining = new HashMap<>(vanilla);
-        List<GoalSelector.Extra<E>> found = new ArrayList<>();
-        List<String> injectedClasses = new ArrayList<>();
+        return null;
+    }
+
+    /** For the mob's {@code tasks}, for {@link GoalSelector#withExtras}. */
+    public static <E extends EntityLiving> BiFunction<Agent<E>, List<Goal<E>>, GoalSelector.Found<E>> tasks() {
+        return (agent, declared) -> find(agent.host(), false, declared);
+    }
+
+    /** For the mob's {@code targetTasks}. */
+    public static <E extends EntityLiving> BiFunction<Agent<E>, List<Goal<E>>, GoalSelector.Found<E>> targetTasks() {
+        return (agent, declared) -> find(agent.host(), true, declared);
+    }
+
+    private static <E extends EntityLiving> GoalSelector.Found<E> find(E entity, boolean targets,
+        List<Goal<E>> declared) {
+        Map<Class<?>, Integer> counted = VANILLA
+            .computeIfAbsent(entity.getClass(), type -> count(type, entity.worldObj));
+        if (counted == null) {
+            return GoalSelector.Found.nothing();
+        }
+        // The spare's counts for this list only.
+        Map<Class<?>, Integer> vanilla = new HashMap<>();
+        for (Map.Entry<Class<?>, Integer> e : counted.entrySet()) {
+            boolean target = e.getKey()
+                .isArray();
+            if (target == targets) {
+                vanilla.put(
+                    target ? e.getKey()
+                        .getComponentType() : e.getKey(),
+                    e.getValue());
+            }
+        }
+        Map<Class<?>, Integer> ported = new HashMap<>();
+        for (Goal<E> goal : declared) {
+            Class<?> counterpart = counterpartOf(goal.getClass());
+            if (counterpart != null) {
+                ported.merge(counterpart, 1, Integer::sum);
+            }
+        }
         EntityAITasks tasks = targets ? entity.targetTasks : entity.tasks;
-        // Target goals and goals keep separate counts: the key carries which list it came from.
+        Map<Class<?>, Integer> present = new HashMap<>();
+        Map<Class<?>, Integer> covered = new HashMap<>();
+        List<GoalSelector.Extra<E>> added = new ArrayList<>();
+        List<String> injectedClasses = new ArrayList<>();
         for (Object o : tasks.taskEntries) {
             EntityAITasks.EntityAITaskEntry entry = (EntityAITasks.EntityAITaskEntry) o;
-            Class<?> key = key(entry.action.getClass(), targets);
-            int left = remaining.getOrDefault(key, 0);
-            if (left > 0) {
-                remaining.put(key, left - 1);
+            EntityAIBase action = entry.action;
+            Class<?> type = action.getClass();
+            present.merge(type, 1, Integer::sum);
+            int share = Math.max(vanilla.getOrDefault(type, 0), ported.getOrDefault(type, 0));
+            if (covered.getOrDefault(type, 0) < share) {
+                covered.merge(type, 1, Integer::sum);
                 continue;
             }
-            EntityAIBase action = entry.action;
-            injectedClasses.add(
-                action.getClass()
-                    .getName());
-            String name = "injected." + action.getClass()
-                .getSimpleName()
+            injectedClasses.add(type.getName());
+            String name = "injected." + type.getSimpleName()
                 .replace("EntityAI", "")
-                .toLowerCase(Locale.ROOT) + "." + found.size();
-            found.add(
+                .toLowerCase(Locale.ROOT) + "." + added.size();
+            added.add(
                 new GoalSelector.Extra<>(
                     entry.priority,
                     action.getMutexBits(),
                     name,
                     path -> new ForeignGoal<>(path, action)));
         }
-        if (!found.isEmpty() && LOGGED.add(
+        // Vanilla goals another mod took away: keep that many of the port's stand-ins off, the last ones first.
+        List<Goal<E>> suppressed = new ArrayList<>();
+        List<String> removedClasses = new ArrayList<>();
+        for (Map.Entry<Class<?>, Integer> e : vanilla.entrySet()) {
+            if (STATEFUL.contains(e.getKey())) {
+                continue;
+            }
+            int missing = e.getValue() - present.getOrDefault(e.getKey(), 0);
+            for (int i = declared.size() - 1; i >= 0 && missing > 0; i--) {
+                Goal<E> goal = declared.get(i);
+                if (counterpartOf(goal.getClass()) == e.getKey() && !suppressed.contains(goal)) {
+                    suppressed.add(goal);
+                    removedClasses.add(
+                        e.getKey()
+                            .getName());
+                    missing--;
+                }
+            }
+        }
+        if ((!added.isEmpty() || !suppressed.isEmpty()) && LOGGED.add(
             entity.getClass()
                 .getName() + (targets ? " targetTasks" : " tasks"))) {
             Behavioral.LOG.info(
-                "{} has goals other mods added to its {}, which run beside its port: {}",
+                "{} {}: goals other mods added, which run beside its port: {}; vanilla goals they removed, whose port goals stay off: {}",
                 entity.getClass()
                     .getSimpleName(),
                 targets ? "targetTasks" : "tasks",
-                injectedClasses);
+                injectedClasses,
+                removedClasses);
         }
-        return found;
+        return new GoalSelector.Found<>(added, suppressed);
     }
 
     /** Builds a spare mob of the class and counts its goals by class, or returns null if it can't be built. */

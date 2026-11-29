@@ -87,16 +87,19 @@ cube, blaze, ghast, zombie pigman, enderman, cow, mooshroom, sheep, chicken, pig
 horse, wolf, ocelot, squid, bat, villager, silverfish, iron golem and snow golem. Most also have parity tests
 against vanilla. Zombies break doors on hard, as the ones that spawn able to do in vanilla.
 
-Goals other mods add to a vanilla mob keep working under its port. `VanillaAi.tasks()` and `targetTasks()` look
-through the mob's own task lists on its first tick: a spare mob of the class, built once, tells which goals vanilla's
-constructor adds, and every goal past those (usually added when the mob joined the world) runs as an
-`Injected.ForeignGoal` after the port's own, at its priority and with its mutex bits as flags. What it tells the
-vanilla helpers becomes its requests, and one that claims movement keeps the vanilla navigator going. Goals a mod
-adds from the constructor itself can't be told apart and are dropped. Each mob class's injected goals are logged
-once. In the Adventura Arcana pack ten vanilla classes have some: Biomes O' Plenty's armour tempting on farm
-animals, Netherlicious's golems watching piglins, Salty Mod's own grass eating on sheep, Eyes in the Shadows' and
-MobRewind's targets on wolves and villagers, and more. A mod that removes a vanilla goal to put its own in its place
-isn't noticed: the port's version of the removed goal still runs beside the replacement.
+Goals other mods add to a vanilla mob keep working under its port, and vanilla goals they take away stay away.
+`VanillaAi.tasks()` and `targetTasks()` look through the mob's own task lists on its first tick. A spare mob of the
+class, built once, tells how many goals of each class vanilla's constructor adds. For each class the first entries,
+as many as vanilla adds or the port has goals standing for it (only some zombies get door breaking), are the
+port's; entries past those were added by other mods, usually when the mob joined the world, and run as
+`Injected.ForeignGoal`s after the port's own, at their priority and with their mutex bits as flags. What one tells
+the vanilla helpers becomes its requests, and one that claims movement keeps the vanilla navigator going. A class
+with fewer entries than vanilla adds was removed by a mod, usually to put its own goal in its place, and the port's
+goals standing for it stay off. Goals vanilla itself swaps by state (the skeleton's bow and melee goals, door
+breaking) don't count as removed, and goals a mod adds from the constructor can't be told from vanilla's. What
+each mob class gained and lost is logged once. In the Adventura Arcana pack ten vanilla classes gain goals: Biomes
+O' Plenty's armour tempting on farm animals, Netherlicious's golems watching piglins, Salty Mod's grass eating on
+sheep, Eyes in the Shadows' and MobRewind's targets on wolves and villagers, and more.
 
 Some mobs keep AI outside their AI tick. The enderman turns to its target in `onLivingUpdate`; a small mixin
 (`MixinEntityEnderman`) skips that while a brain drives it. Mod mobs that steer from `onLivingUpdate` need the same

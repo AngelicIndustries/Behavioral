@@ -36,6 +36,41 @@ public final class FarmAndVillageGameTests {
             .succeed();
     }
 
+    @GameTest(timeout = 400, description = "a vanilla goal another mod removes stays off in the port")
+    public static void removedGoalsStayOff(TestContext t) {
+        t.replace(VanillaReplacements.SHEEP);
+        EntitySheep lamb = t.spawn(EntitySheep::new, 0, 0);
+        lamb.setGrowingAge(-24000);
+        lamb.setSheared(true);
+        // What a mod does to put its own grass eating in vanilla's place.
+        for (Object o : new java.util.ArrayList<>(lamb.tasks.taskEntries)) {
+            net.minecraft.entity.ai.EntityAIBase action = ((net.minecraft.entity.ai.EntityAITasks.EntityAITaskEntry) o).action;
+            if (action instanceof net.minecraft.entity.ai.EntityAIEatGrass) {
+                lamb.tasks.removeTask(action);
+            }
+        }
+        t.player("Shepherd", 0, 10)
+            .gameMode(WorldSettings.GameType.CREATIVE);
+        t.always("the lamb never eats grass", () -> {
+            if (!Hosts.isReplaced(lamb)) {
+                return true;
+            }
+            for (String leaf : t.brain(lamb)
+                .agent()
+                .runningLeaves()) {
+                if (leaf.contains("eatGrass")) {
+                    return false;
+                }
+            }
+            return true;
+        });
+        // A sheared lamb eats about every few seconds; this is long enough to be sure it doesn't.
+        t.sequence()
+            .waitTicks(360)
+            .then(() -> t.check(lamb.getSheared(), "the lamb grew its wool back, so it ate"))
+            .succeed();
+    }
+
     @GameTest(timeout = 200, description = "a wild ocelot keeps away from a player")
     public static void wildOcelotsAvoidPlayers(TestContext t) {
         t.replace(VanillaReplacements.OCELOT);
