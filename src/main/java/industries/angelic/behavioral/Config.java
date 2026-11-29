@@ -38,6 +38,15 @@ public class Config {
             enableTestEntities,
             "Allow /behavioral spawn to place test mobs outside the dev environment. Only the server needs this.");
 
+        industries.angelic.behavioral.entity.nav.SearchBudgets.setNodesPerTick(
+            config.getInt(
+                "pathNodesPerTick",
+                Categories.general,
+                industries.angelic.behavioral.entity.nav.SearchBudgets.DEFAULT_NODES_PER_TICK,
+                0,
+                1000000,
+                "Path search nodes each world may expand per tick, shared by its mobs; a crowd that searches at once takes turns. 0 for no limit."));
+
         if (config.hasChanged()) {
             config.save();
         }

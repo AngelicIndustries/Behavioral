@@ -365,7 +365,7 @@ Taken on 2026-11-04:
 
 ## 9. Status
 
-As of 2026-11-30, on the `porting-framework` branch:
+As of 2026-11-29, on the `porting-framework` branch:
 
 | Phase | State |
 |---|---|
@@ -375,8 +375,7 @@ As of 2026-11-30, on the `porting-framework` branch:
 | 4 Primitives | Vanilla goal library; Couzin flocking, economic escape, proportional navigation, context steering, correlated random walk; arenas, minions, teleports, carrying, riding, leading shots, multipart bodies. No statistical tests of turn-angle and step-length distributions yet. |
 | 5 Backport adapters | The legacy bridge runs 1.7.10 goals as they are; `compat.modern` runs modern-style goals with modern base goals. The modern Brain (memories, sensors, schedules) has no adapter yet. |
 | P Parity | Within 1.7.10: vanilla versus port in the same scenario, compared by mean and standard error. The 1.20.1 recorder is not started. |
+| 8 ECS | Studied in `research/ECS_STUDY.md`: no ECS storage. World path search budget done; level-of-detail scheduling measured as not needed (ports cost no more than vanilla AI); memory key versioning next. |
 | 9 Foreign mobs | Replacement registry with config switches, both AI paths, the bridge, native ports of 21 vanilla mobs. Checked in the full pack with mobs from six mods bridged. Goals other mods inject survive only through the bridge so far. |
-
-| 8 ECS | Studied in `research/ECS_STUDY.md`: no ECS storage; a world path budget, level-of-detail scheduling and memory key versioning instead. |
 
 `research/PORTING_SURVEY.md` lists what the pack's mobs still need.

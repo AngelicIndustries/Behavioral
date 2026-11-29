@@ -43,7 +43,9 @@ snake, ostrich, scorpion), Mutant Creatures (mutant zombie, spider pig), Natura 
 armour creeper), Twilight Forest (minotaur, redcap, troll, yeti, wild boar, naga) and Project Zulu (armadillo),
 all ran for 30 seconds with no foreign writes, no errors and their models drawn as usual. `/behavioral report` shows
 what each brain costs: there, 19 brains took 0.28 ms a tick together (about 15 microseconds each, including the
-bridged mobs' own AI), and the slowest single tick was 1.85 ms, a bridged mutant zombie's own path search.
+bridged mobs' own AI), and the slowest single tick was 1.85 ms, a bridged mutant zombie's own path search. In the
+cost game test, 90 ported cows, wolves and zombies cost the server no more than the same mobs on vanilla AI (a mean
+tick of 0.60 ms against 0.79 ms), so far-away mobs are not ticked less often.
 
 Parity checked against vanilla, same scenario, 4 mobs each: witches (hits in 20 s: 13.8 vanilla, 13.0 bridged),
 slimes (first hit 156 / 155 ticks), chickens (blocks walked in a minute: 20.6 / 22.6).
@@ -162,7 +164,10 @@ reported and keep the default. Reload on a running server:
 `NavProfile` holds a mobility and search limits. `Ground` follows vanilla's rules (doors, fences, trapdoors,
 water, lava, step up 1, drop 3), sized to the body, and can also climb walls and ladders and keep to the shade.
 `Free` moves in 3D through air or water; `Either` is amphibious and can dive. Searches run in slices of a few
-hundred nodes per tick; `Navigator.searchNow` finishes one at once where vanilla goals expect that. `PathMover`
+hundred nodes per tick, within the world's search budget (`pathNodesPerTick`, 4000 by default): when a crowd
+searches at once, the allowance is split among the searches and the longest-waiting go first, so they take turns
+whatever order the world ticks them in. `Navigator.searchNow` finishes one at once where vanilla goals expect that,
+and is charged to the budget afterwards. `PathMover`
 gives goals vanilla's `PathNavigate` semantics ("no path" once the end is reached). Sun avoidance is shared through
 the `avoidSun` memory key, as `EntityAIRestrictSun` shares it through the navigator.
 
@@ -216,6 +221,6 @@ is an improvement. Differences found so far:
 
 `research/PORTING_SURVEY.md` ranks what the pack's mobs need and Behavioral doesn't have yet. The largest gaps
 left: a modern Brain adapter (memories, sensors, schedules) for mobs written that way, flinging players with a
-validated client update, and level-of-detail scheduling for crowds far from players. Taming, breeding, herding,
+validated client update, and versioned memory keys. Taming, breeding, herding,
 multipart bodies, carrying, riding, arenas, phases, summons, teleports, leading shots, foraging, block breaking,
-damage filters, variants and world senses have primitives now.
+damage filters, variants, world senses and a shared path search budget have primitives now.

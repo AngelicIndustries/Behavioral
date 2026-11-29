@@ -288,6 +288,10 @@ public final class CommandBehavioral extends CommandBase {
                 brains.size(),
                 total / 1e6,
                 worst / 1e6));
+        send(
+            sender,
+            "Path search budget: "
+                + industries.angelic.behavioral.entity.nav.SearchBudgets.of(sender.getEntityWorld()));
     }
 
     private void watch(ICommandSender sender, String[] args) {

@@ -54,3 +54,17 @@ into the two world-level services from question 2 and memory key versioning from
 The brief's exit criterion still applies to those: a world-level path budget or level-of-detail scheduler is done
 when traces of the reference mobs match the per-entity version within the parity tolerances (differential test,
 McKeeman) and tick time doesn't go up.
+
+## Follow-up
+
+* **Path budget: done.** `SearchBudget` gives each world a node allowance per tick (`pathNodesPerTick`, 4000 by
+  default). It splits the allowance among the searches and, when the shares don't go round, serves the
+  longest-waiting first, so a crowd takes turns whatever order the world ticks it in. Searches finished at once are
+  charged afterwards. In the crowd game test, 20 mobs searching around a wall against a 300-node allowance peaked
+  at exactly 300 nodes a tick, and no search waited more than one tick. Under the default allowance, eight walkers
+  can search at full speed at once, so the rest of the suite runs as before (all game tests pass).
+* **Level of detail: not needed now.** The cost game test runs 90 mobs (cows, wolves, helmeted zombies) on vanilla
+  AI, then as ports. The ports' mean server tick was 0.60 ms against vanilla's 0.79 ms, so brains don't make
+  crowds dearer than vanilla AI does. Skipping decision ticks would also change timing: goal selectors roll their
+  chances every few of their own ticks, so an idle mob that thinks every fourth tick wanders a quarter as often,
+  unless every node cooperates. Revisit if a pack profile shows brains above vanilla's cost.

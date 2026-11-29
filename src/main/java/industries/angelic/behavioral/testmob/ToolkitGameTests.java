@@ -15,18 +15,23 @@ import industries.angelic.behavioral.core.Agent;
 import industries.angelic.behavioral.core.decide.GoalSelector.Flags;
 import industries.angelic.behavioral.core.memory.Key;
 import industries.angelic.behavioral.core.memory.Persistence;
+import industries.angelic.behavioral.core.motion.Move;
 import industries.angelic.behavioral.core.motion.WalkProfile;
 import industries.angelic.behavioral.core.nav.Region;
+import industries.angelic.behavioral.core.nav.SearchBudget;
 import industries.angelic.behavioral.core.node.Node;
 import industries.angelic.behavioral.core.node.Nodes;
 import industries.angelic.behavioral.core.node.Status;
 import industries.angelic.behavioral.core.node.Task;
 import industries.angelic.behavioral.entity.Behavior;
+import industries.angelic.behavioral.entity.Walker;
 import industries.angelic.behavioral.entity.act.Carry;
 import industries.angelic.behavioral.entity.act.Minions;
 import industries.angelic.behavioral.entity.act.Projectiles;
 import industries.angelic.behavioral.entity.act.RiderControl;
 import industries.angelic.behavioral.entity.nav.NavProfile;
+import industries.angelic.behavioral.entity.nav.Navigator;
+import industries.angelic.behavioral.entity.nav.SearchBudgets;
 import industries.angelic.behavioral.gametest.GameTest;
 import industries.angelic.behavioral.gametest.TestContext;
 import industries.angelic.behavioral.gametest.TestPlayer;
@@ -245,6 +250,66 @@ public final class ToolkitGameTests {
                 int aimHits = target.hits() - leadHits[0];
                 Behavioral.LOG.info("[gametest] hits leading {} aiming {}", leadHits[0], aimHits);
                 t.check(leadHits[0] > aimHits, "leading " + leadHits[0] + " hits, aiming " + aimHits);
+            })
+            .succeed();
+    }
+
+    @GameTest(timeout = 700, description = "a crowd searching at once takes turns within the world's search budget")
+    public static void crowdsShareTheSearchBudget(TestContext t) {
+        int allowance = 300;
+        int previous = SearchBudgets.nodesPerTick();
+        SearchBudgets.setNodesPerTick(allowance);
+        t.onEnd(() -> SearchBudgets.setNodesPerTick(previous));
+        // A wall between the crowd and its goals, open only at the east end, so every search is long.
+        t.fill(-16, 0, 0, 12, 1, 0, net.minecraft.init.Blocks.stonebrick);
+        int crowd = 20;
+        int[] arrived = new int[crowd];
+        for (int i = 0; i < crowd; i++) {
+            int index = i;
+            double goalX = t.x(-12 + i);
+            double goalZ = t.z(5);
+            net.minecraft.entity.monster.EntityPigZombie mob = t
+                .spawn(net.minecraft.entity.monster.EntityPigZombie::new, -12 + i, -5);
+            Hosts.drive(mob, just(path -> new Task<net.minecraft.entity.monster.EntityPigZombie>(path) {
+
+                private final Navigator navigator = new Navigator(NavProfile.WALKER);
+
+                @Override
+                protected void onStart(Agent<net.minecraft.entity.monster.EntityPigZombie> agent) {
+                    navigator.goTo(goalX, t.y(0), goalZ, 1.0);
+                }
+
+                @Override
+                protected Status onTick(Agent<net.minecraft.entity.monster.EntityPigZombie> agent) {
+                    if (navigator.update(agent, path()) == Navigator.State.ARRIVED && arrived[index] == 0) {
+                        arrived[index] = (int) t.tick() + 1;
+                    }
+                    Move move = navigator.move(1.0f);
+                    if (move != null) {
+                        request(agent, Walker.MOVE, move);
+                    }
+                    return Status.RUNNING;
+                }
+            }));
+        }
+        SearchBudget budget = SearchBudgets.of(t.world());
+        t.sequence()
+            .waitUntil("every mob arrived", () -> {
+                for (int tick : arrived) {
+                    if (tick == 0) {
+                        return false;
+                    }
+                }
+                return true;
+            }, 650)
+            .then(() -> {
+                Behavioral.LOG.info("[gametest] crowd budget: {}", budget);
+                t.check(budget.deferred() > 0, "the crowd never had to wait, so the test shows nothing");
+                t.check(
+                    budget.peak() <= allowance,
+                    "a tick expanded " + budget.peak() + " nodes, over the allowance of " + allowance);
+                // Twenty searches against room for about nineteen shares: nobody should wait more than a few ticks.
+                t.check(budget.longestWait() <= 3, "a search waited " + budget.longestWait() + " ticks");
             })
             .succeed();
     }

@@ -14,11 +14,13 @@ import industries.angelic.behavioral.core.nav.Mobility;
 import industries.angelic.behavioral.core.nav.Path;
 import industries.angelic.behavioral.core.nav.PathFollower;
 import industries.angelic.behavioral.core.nav.PathSearch;
+import industries.angelic.behavioral.core.nav.SearchBudget;
 
 /**
  * Gets a body to a goal: searches for a path in slices, follows it, and searches again when the body gets stuck or a
  * followed entity moves away from where the path leads. A task owns one and calls {@link #update} once per tick,
- * then requests {@link #move}. It never writes the body itself.
+ * then requests {@link #move}. It never writes the body itself. Sliced searches share the world's
+ * {@link SearchBudgets search budget}; searches finished at once are charged to it.
  */
 public final class Navigator {
 
@@ -57,6 +59,7 @@ public final class Navigator {
     private int attempts;
     private int ticks;
     private int searchedAt;
+    private int waited;
 
     public Navigator(NavProfile profile) {
         this.profile = profile;
@@ -111,7 +114,10 @@ public final class Navigator {
             startSearch(agent);
         }
         if (search != null) {
+            int before = search.expanded();
             search.run();
+            SearchBudgets.of(body.worldObj)
+                .charge(body.worldObj.getTotalWorldTime(), search.expanded() - before);
             finishSearch(agent, source, body);
         }
         return follower != null || state == State.ARRIVED;
@@ -161,7 +167,7 @@ public final class Navigator {
         if (search == null && follower == null) {
             startSearch(agent);
         }
-        if (search != null && search.step(profile.nodesPerTick()) != PathSearch.State.SEARCHING) {
+        if (search != null && step(body) != PathSearch.State.SEARCHING) {
             finishSearch(agent, source, body);
         }
         if (follower != null
@@ -212,6 +218,22 @@ public final class Navigator {
         return true;
     }
 
+    /** Advances the search by what the world's budget grants it this tick. */
+    private PathSearch.State step(EntityLiving body) {
+        SearchBudget budget = SearchBudgets.of(body.worldObj);
+        long now = body.worldObj.getTotalWorldTime();
+        int granted = budget.grant(now, profile.nodesPerTick(), waited);
+        if (granted == 0) {
+            waited++;
+            return search.state();
+        }
+        waited = 0;
+        int before = search.expanded();
+        PathSearch.State result = search.step(granted);
+        budget.giveBack(now, granted - (search.expanded() - before));
+        return result;
+    }
+
     private void startSearch(Agent<? extends EntityLiving> agent) {
         EntityLiving body = agent.host();
         WorldTerrain terrain = new WorldTerrain(body.worldObj);
@@ -228,6 +250,7 @@ public final class Navigator {
             profile.range(body),
             profile.weight());
         searchedAt = ticks;
+        waited = 0;
     }
 
     /**
