@@ -309,7 +309,7 @@ def port(path, catalogue=None):
     out += lines['targetSelector']
     out += ['                .build(),', '            ModernGoals.<%s>goalSelector()' % entity]
     out += lines['goalSelector']
-    out += ['                .build(),', '            ModernGoals.controls()))', '    .walk(WalkProfile.VANILLA)']
+    out += ['                .build(),', '            ModernGoals.controls()))', '    .walk(WalkProfile.NATURAL)']
     if motor:
         out.append('    ' + motor)
     out.append('    .build();')

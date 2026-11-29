@@ -118,7 +118,8 @@ float, melee attack (with modern's working attack cooldown), random stroll, look
 panic, move to block, hurt by target, nearest attackable target, breed, tempt, follow parent, avoid entity, try
 find water, breathe air, random swimming, follow boat, sit when ordered to, follow owner, the owner target goals and
 the universal anger reset (with `NeutralMob`). A modern mob's custom move control becomes its motor (`SteerMotor`
-for flyers and swimmers). Porting a goal is mostly replacing `mob.getNavigation()` with `navigation()`; as in
+for flyers and swimmers), and walkers take `WalkProfile.NATURAL`, which turns them as fast as their size allows and
+slows them into tight turns. Porting a goal is mostly replacing `mob.getNavigation()` with `navigation()`; as in
 modern versions, asking the navigation again for the block it already heads to keeps the path, so goals can call
 `moveTo` every tick. `RandomPos` gives modern's random positions on ground or in water the body can reach. Other
 Behavioral goals, such as the vanilla ports, go into a modern selector with their flags:

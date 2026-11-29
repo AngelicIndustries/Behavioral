@@ -42,7 +42,7 @@ public final class ModernBrainGameTests {
                             .or(1, new Tasks.DoNothing<>(30, 60)))
                     .startingWith("idle")
                     .build(p)))
-            .walk(WalkProfile.VANILLA)
+            .walk(WalkProfile.NATURAL)
             .build();
     }
 
@@ -72,7 +72,7 @@ public final class ModernBrainGameTests {
                             .or(2, new Tasks.DoNothing<>(30, 60)))
                     .startingWith("idle")
                     .build(p)))
-            .walk(WalkProfile.VANILLA)
+            .walk(WalkProfile.NATURAL)
             .build();
     }
 

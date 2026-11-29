@@ -62,7 +62,7 @@ public class EntityTestGazelle extends EntityAnimal implements HerdPanic {
                     .add(7, "lookAround", p -> new LookGoals.RandomLookAround<>(p, NAV))
                     .build(),
                 ModernGoals.controls()))
-        .walk(WalkProfile.VANILLA)
+        .walk(WalkProfile.NATURAL)
         .build();
 
     public int panics;

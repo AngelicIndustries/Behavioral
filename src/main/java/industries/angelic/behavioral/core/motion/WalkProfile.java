@@ -11,6 +11,14 @@ public final class WalkProfile {
      */
     public static final WalkProfile VANILLA = new WalkProfile(30f, 179f, 180f, 10f, 40f, 75f, true, false);
 
+    /**
+     * An animal's walk, for mobs ported from modern versions or written anew: it turns as fast as its size allows,
+     * about 37 degrees a tick for a body 0.45 wide like a roadrunner's down to 14 for an elephant's 3, and slows into
+     * turns too tight for its speed instead of running circles around a spot. It steps up blocks in its way.
+     * {@link #withTurnRate} sets a turn rate of its own for a mob nimbler or clumsier than its size.
+     */
+    public static final WalkProfile NATURAL = new WalkProfile(30f, 179f, 180f, 10f, 40f, 75f, true, true, true, true);
+
     private final float turnRate;
     private final float fullSpeedWithin;
     private final float stopBeyond;
@@ -19,6 +27,8 @@ public final class WalkProfile {
     private final float maxHeadOffset;
     private final boolean floats;
     private final boolean jumpsWhenBlocked;
+    private final boolean scalesWithBody;
+    private final boolean slowsIntoTurns;
 
     private WalkProfile(float turnRate, float fullSpeedWithin, float stopBeyond, float headYawRate, float headPitchRate,
         float maxHeadOffset) {
@@ -27,6 +37,21 @@ public final class WalkProfile {
 
     private WalkProfile(float turnRate, float fullSpeedWithin, float stopBeyond, float headYawRate, float headPitchRate,
         float maxHeadOffset, boolean floats, boolean jumpsWhenBlocked) {
+        this(
+            turnRate,
+            fullSpeedWithin,
+            stopBeyond,
+            headYawRate,
+            headPitchRate,
+            maxHeadOffset,
+            floats,
+            jumpsWhenBlocked,
+            false,
+            false);
+    }
+
+    private WalkProfile(float turnRate, float fullSpeedWithin, float stopBeyond, float headYawRate, float headPitchRate,
+        float maxHeadOffset, boolean floats, boolean jumpsWhenBlocked, boolean scalesWithBody, boolean slowsIntoTurns) {
         if (turnRate <= 0f || headYawRate <= 0f || headPitchRate <= 0f) {
             throw new IllegalArgumentException("Turn rates must be positive");
         }
@@ -44,11 +69,26 @@ public final class WalkProfile {
         this.maxHeadOffset = maxHeadOffset;
         this.floats = floats;
         this.jumpsWhenBlocked = jumpsWhenBlocked;
+        this.scalesWithBody = scalesWithBody;
+        this.slowsIntoTurns = slowsIntoTurns;
     }
 
     /** Maximum body turn in degrees per tick. */
     public float turnRate() {
         return turnRate;
+    }
+
+    /** Maximum body turn in degrees per tick for a body this wide: {@link #turnRate()}, or one from its size. */
+    public float turnRate(float bodyWidth) {
+        if (!scalesWithBody) {
+            return turnRate;
+        }
+        return Math.max(8f, Math.min(45f, 25f / (float) Math.sqrt(Math.max(0.1f, bodyWidth))));
+    }
+
+    /** Whether the body slows down for a point too close beside it to reach at full speed. */
+    public boolean slowsIntoTurns() {
+        return slowsIntoTurns;
     }
 
     public float headYawRate() {
@@ -77,6 +117,7 @@ public final class WalkProfile {
         return floats;
     }
 
+    /** A turn rate of its own, whatever the body's size. */
     public WalkProfile withTurnRate(float degreesPerTick) {
         return new WalkProfile(
             degreesPerTick,
@@ -86,7 +127,9 @@ public final class WalkProfile {
             headPitchRate,
             maxHeadOffset,
             floats,
-            jumpsWhenBlocked);
+            jumpsWhenBlocked,
+            false,
+            slowsIntoTurns);
     }
 
     /** Full speed while the heading error is within {@code fullSpeedWithin}, none beyond {@code stopBeyond}. */
@@ -99,7 +142,9 @@ public final class WalkProfile {
             headPitchRate,
             maxHeadOffset,
             floats,
-            jumpsWhenBlocked);
+            jumpsWhenBlocked,
+            scalesWithBody,
+            slowsIntoTurns);
     }
 
     public WalkProfile withHead(float yawRate, float pitchRate, float maxOffset) {
@@ -111,7 +156,9 @@ public final class WalkProfile {
             pitchRate,
             maxOffset,
             floats,
-            jumpsWhenBlocked);
+            jumpsWhenBlocked,
+            scalesWithBody,
+            slowsIntoTurns);
     }
 
     /** For bodies without vanilla's swimming goal, which sink. */

@@ -356,7 +356,7 @@ public final class AlexsMobsWaterGameTests {
                                     .build(),
                                 goals.build(),
                                 ModernGoals.controls()))
-                        .walk(WalkProfile.VANILLA);
+                        .walk(WalkProfile.NATURAL);
                     if (pig == diver) {
                         brain.motor(SwitchMotor.amphibious(SteerMotor.Profile.SWIMMER));
                     }

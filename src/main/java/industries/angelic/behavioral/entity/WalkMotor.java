@@ -25,6 +25,7 @@ public final class WalkMotor implements Motor {
 
     private final EntityLiving body;
     private final WalkProfile profile;
+    private double turnThrottle = 1.0;
 
     public WalkMotor(EntityLiving body, WalkProfile profile) {
         this.body = body;
@@ -49,7 +50,7 @@ public final class WalkMotor implements Motor {
         float target = move.yawFrom(body.posX, body.posZ);
         if (move.hasFacing()) {
             // Face one way and walk another: split the speed into forward and sideways inputs.
-            body.rotationYaw = Angles.approach(body.rotationYaw, move.facingYaw(), profile.turnRate());
+            body.rotationYaw = Angles.approach(body.rotationYaw, move.facingYaw(), profile.turnRate(body.width));
             float speed = (float) (move.speed() * attribute);
             double relative = Math.toRadians(target - body.rotationYaw);
             setInputs(
@@ -60,9 +61,15 @@ public final class WalkMotor implements Motor {
             body.moveStrafing = (float) (-speed * Math.sin(relative) + move.strafe() * attribute);
             return;
         }
-        body.rotationYaw = Angles.approach(body.rotationYaw, target, profile.turnRate());
+        float turnRate = profile.turnRate(body.width);
+        body.rotationYaw = Angles.approach(body.rotationYaw, target, turnRate);
         float remainingError = Angles.difference(body.rotationYaw, target);
         float speed = (float) (move.speed() * attribute) * profile.forwardFactor(remainingError);
+        if (profile.slowsIntoTurns() && move.isTowardPoint()) {
+            speed *= throttle(move, turnRate, remainingError);
+        } else {
+            turnThrottle = 1.0;
+        }
         // Step up onto a block in the way, the way vanilla mobs hop up ledges.
         boolean blocked = profile.jumpsWhenBlocked() && body.isCollidedHorizontally;
         boolean jump = move.jump() || speed > 0f && body.onGround && (blocked || pointAbove(move));
@@ -70,6 +77,30 @@ public final class WalkMotor implements Motor {
         if (move.strafe() != 0f) {
             body.moveStrafing = (float) (move.strafe() * attribute);
         }
+    }
+
+    /**
+     * The share of its speed the body may use to reach a point it isn't facing. Turning at its rate, it follows a
+     * circle
+     * of radius speed / rate, and the circle through a point beside it that leaves along its heading has radius
+     * d / (2 sin error); a point behind takes a U-turn as tight as d / 2. While it is faster than that the throttle
+     * drops, and it recovers once the turn fits, since the body's speed answers its input with a lag and not in
+     * proportion. Never below a tenth, so the body creeps round rather than turning on the spot.
+     */
+    private double throttle(Move move, float turnRate, float error) {
+        double angle = Math.abs(error);
+        double sin = angle >= 90.0 ? 1.0 : Math.sin(Math.toRadians(angle));
+        if (sin < 1e-3) {
+            turnThrottle = Math.min(1.0, turnThrottle * 1.25 + 0.05);
+            return turnThrottle;
+        }
+        double dx = move.x() - body.posX;
+        double dz = move.z() - body.posZ;
+        double limit = Math.toRadians(turnRate) * Math.sqrt(dx * dx + dz * dz) / (2 * sin);
+        double now = Math.sqrt(body.motionX * body.motionX + body.motionZ * body.motionZ);
+        turnThrottle = now > limit ? Math.max(0.1, turnThrottle * limit / now)
+            : Math.min(1.0, turnThrottle * 1.25 + 0.05);
+        return turnThrottle;
     }
 
     /** Vanilla's move helper jumps when the target is higher than the feet and within a block sideways. */

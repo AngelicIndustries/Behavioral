@@ -46,7 +46,7 @@ public final class ModernGameTests {
                     .add(8, "lookAround", p -> new LookGoals.RandomLookAround<>(p, NAV))
                     .build(),
                 ModernGoals.controls()))
-            .walk(WalkProfile.VANILLA)
+            .walk(WalkProfile.NATURAL)
             .build();
     }
 
@@ -107,7 +107,7 @@ public final class ModernGameTests {
                                 .add(1, "findGold", p -> goal[0] = new FindGold(p))
                                 .build(),
                             ModernGoals.controls()))
-                        .walk(WalkProfile.VANILLA)
+                        .walk(WalkProfile.NATURAL)
                         .build()))
             .waitUntil("the pig stands on the gold", () -> goal[0] != null && goal[0].arrived, 380)
             .succeed();
