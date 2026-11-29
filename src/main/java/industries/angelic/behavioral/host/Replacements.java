@@ -28,7 +28,7 @@ public final class Replacements {
      * @param name    a stable config name, e.g. {@code minecraft.zombie}
      * @param enabled whether it applies unless the config says otherwise
      */
-    public static synchronized <E extends EntityLiving> Replacement<E> register(String name, Class<E> type,
+    public static synchronized <E extends EntityLiving> Replacement<E> register(String name, Class<? extends E> type,
         Behavior<E> behavior, boolean enabled) {
         Objects.requireNonNull(name, "name");
         if (BY_NAME.containsKey(name) || BY_CLASS.containsKey(type)) {
@@ -71,12 +71,12 @@ public final class Replacements {
     public static final class Replacement<E extends EntityLiving> {
 
         private final String name;
-        private final Class<E> type;
+        private final Class<? extends E> type;
         private final Behavior<E> behavior;
         private final boolean enabledByDefault;
         private volatile boolean enabled;
 
-        private Replacement(String name, Class<E> type, Behavior<E> behavior, boolean enabled) {
+        private Replacement(String name, Class<? extends E> type, Behavior<E> behavior, boolean enabled) {
             this.name = name;
             this.type = type;
             this.behavior = behavior;
@@ -88,7 +88,8 @@ public final class Replacements {
             return name;
         }
 
-        public Class<E> type() {
+        /** Exactly the class it replaces, which may be a subclass of what the behaviour is written for. */
+        public Class<? extends E> type() {
             return type;
         }
 
