@@ -18,6 +18,7 @@ import net.minecraft.world.WorldSettings;
 import industries.angelic.behavioral.gametest.GameTest;
 import industries.angelic.behavioral.gametest.Parity;
 import industries.angelic.behavioral.gametest.TestContext;
+import industries.angelic.behavioral.gametest.TestPlayer;
 import industries.angelic.behavioral.host.Hosts;
 
 /** The squid and ghast ports, a swimmer and a flyer, against vanilla ones. */
@@ -89,6 +90,30 @@ public final class FlyAndSwimGameTests {
                 outOfWater.report();
                 distance.check(5, 0.25);
             })
+            .succeed();
+    }
+
+    @GameTest(timeout = 300, description = "a replaced bat flutters about and wakes when a player comes near")
+    public static void batsFlutterAndWake(TestContext t) {
+        t.replace(VanillaReplacements.BAT);
+        net.minecraft.entity.passive.EntityBat flyer = t
+            .spawnAt(net.minecraft.entity.passive.EntityBat::new, -8, 4, 0, false);
+        // Low enough that a player beside it is within the 4 blocks that wake a bat.
+        t.setBlock(8, 3, 0, Blocks.stonebrick);
+        net.minecraft.entity.passive.EntityBat sleeper = t
+            .spawnAt(net.minecraft.entity.passive.EntityBat::new, 8, 2.05, 0, false);
+        List<net.minecraft.entity.passive.EntityBat> bats = new ArrayList<>();
+        bats.add(flyer);
+        double[] flown = tracked(t, bats);
+        TestPlayer[] visitor = new TestPlayer[1];
+        t.sequence()
+            .then(() -> sleeper.setIsBatHanging(true))
+            .waitTicks(100)
+            .then(() -> t.check(sleeper.getIsBatHanging(), "the bat let go with nobody near"))
+            .then(() -> visitor[0] = t.player("Spelunker", 9, 0))
+            .waitUntil("the bat wakes", () -> !sleeper.getIsBatHanging(), 40)
+            .waitTicks(100)
+            .then(() -> t.check(flown[0] > 10, "the bat hardly flew: " + flown[0]))
             .succeed();
     }
 

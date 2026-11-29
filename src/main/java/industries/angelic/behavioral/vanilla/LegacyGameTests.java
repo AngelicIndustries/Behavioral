@@ -36,7 +36,7 @@ public final class LegacyGameTests {
     }
 
     /** A slime of size 2, so lanes don't differ by the random size. */
-    private static EntitySlime slime(World world) {
+    static EntitySlime slime(World world) {
         EntitySlime slime = new EntitySlime(world);
         NBTTagCompound tag = new NBTTagCompound();
         slime.writeEntityToNBT(tag);
@@ -99,12 +99,6 @@ public final class LegacyGameTests {
     public static void witchesThrowLikeVanilla(TestContext t) {
         t.replace(VanillaReplacements.WITCH_LEGACY);
         laneDuel(t, EntityWitch::new, -6, 6, 400, 20, 0.25);
-    }
-
-    @GameTest(timeout = 500, description = "bridged slimes hop and hit as well as vanilla ones")
-    public static void slimesHitLikeVanilla(TestContext t) {
-        t.replace(VanillaReplacements.SLIME_LEGACY);
-        laneDuel(t, LegacyGameTests::slime, -6, 6, 400, 20, 0.25);
     }
 
     @GameTest(timeout = 300, description = "a bridged chicken names its running goals")

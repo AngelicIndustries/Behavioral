@@ -111,6 +111,12 @@ public final class MonsterGameTests {
             .succeed();
     }
 
+    @GameTest(timeout = 500, description = "replaced slimes hop and hit as well as vanilla ones")
+    public static void slimesHitLikeVanilla(TestContext t) {
+        t.replace(VanillaReplacements.SLIME);
+        LegacyGameTests.laneDuel(t, LegacyGameTests::slime, -6, 6, 400, 20, 0.25);
+    }
+
     @GameTest(timeout = 40, description = "teleports only land on open, dry ground")
     public static void teleportsLandOnOpenGround(TestContext t) {
         EntityZombie zombie = t.spawn(EntityZombie::new, 0, 0);
