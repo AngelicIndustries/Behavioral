@@ -877,4 +877,42 @@ public final class AlexsMobsGameTests {
             .then(() -> t.check(flying[0] > 20, "the bird flew for only " + flying[0] + " ticks"))
             .succeed();
     }
+
+    @GameTest(timeout = 200, description = "ModernGoals.onlyWhen keeps a goal from starting while its condition fails")
+    public static void onlyWhenGatesAGoal(TestContext t) {
+        EntityPig gated = t.spawn(EntityPig::new, -3, 0);
+        EntityPig free = t.spawn(EntityPig::new, 3, 0);
+        TestPlayer player = t.player("Farmer", 0, 4);
+        boolean[] open = new boolean[1];
+        t.sequence()
+            .then(() -> {
+                Hosts.drive(
+                    gated,
+                    brain(
+                        ModernGoals.<EntityPig>goalSelector()
+                            .add(
+                                4,
+                                "tempt",
+                                p -> ModernGoals.onlyWhen(
+                                    mob -> open[0],
+                                    new TemptGoal<>(p, NAV, 1.2D, TemptGoal.anyOf(Items.carrot), false)))));
+                Hosts.drive(
+                    free,
+                    brain(
+                        ModernGoals.<EntityPig>goalSelector()
+                            .add(
+                                4,
+                                "tempt",
+                                p -> new TemptGoal<>(p, NAV, 1.2D, TemptGoal.anyOf(Items.carrot), false))));
+                player.entity().inventory.setInventorySlotContents(0, new ItemStack(Items.carrot));
+                player.entity().inventory.currentItem = 0;
+            })
+            .waitUntil("the free pig comes to the carrot", () -> player.distanceTo(free) < 3, 120)
+            .then(() -> {
+                t.check(player.distanceTo(gated) > 4, "the gated pig came too");
+                open[0] = true;
+            })
+            .waitUntil("the gated pig comes once the gate opens", () -> player.distanceTo(gated) < 3, 70)
+            .succeed();
+    }
 }

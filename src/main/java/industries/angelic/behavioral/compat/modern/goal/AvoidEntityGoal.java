@@ -34,6 +34,20 @@ public class AvoidEntityGoal<E extends EntityLiving, T extends EntityLivingBase>
         this(path, nav, avoidClass, maxDist, walkSpeedModifier, sprintSpeedModifier, AvoidEntityGoal::notCreative);
     }
 
+    /** Modern's longest form: a condition on what to fear, and one on whether to fear it now. */
+    public AvoidEntityGoal(String path, NavProfile nav, Class<T> avoidClass, Predicate<EntityLivingBase> avoidPredicate,
+        float maxDist, double walkSpeedModifier, double sprintSpeedModifier,
+        Predicate<EntityLivingBase> predicateOnAvoidEntity) {
+        this(
+            path,
+            nav,
+            avoidClass,
+            maxDist,
+            walkSpeedModifier,
+            sprintSpeedModifier,
+            avoidPredicate.and(predicateOnAvoidEntity));
+    }
+
     public AvoidEntityGoal(String path, NavProfile nav, Class<T> avoidClass, float maxDist, double walkSpeedModifier,
         double sprintSpeedModifier, Predicate<EntityLivingBase> avoidPredicate) {
         super(path, nav);

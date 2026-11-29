@@ -27,7 +27,8 @@ port does it on Behavioral's navigation and may do it better.
       .build();
   ```
 
-  and hooked up with `Replacements.register(name, EntityGazelle.class, BEHAVIOR, true)`.
+  and hooked up with `Replacements.own("mymod.gazelle", EntityGazelle.class, BEHAVIOR)`: always on, with no config
+  switch, since the mob has no other AI.
   `testmob.EntityTestGazelle` is a whole sample port of the gazelle.
 * **Interfaces:** the mob implements the Behavioral versions of Alex's Mobs' interfaces, with the same methods:
   `ISemiAquatic` -> `SemiAquatic`, `IHerdPanic` -> `HerdPanic`, `ITargetsDroppedItems` -> `TargetsDroppedItems`,
@@ -109,7 +110,10 @@ water. `Controls.MoveControl.launch` takes the impulses modern goals write with 
 `tools/port_goals.py` reads decompiled 1.20.1 entity sources and writes each mob's brain as a first draft: shared
 goals with their arguments, vanilla classes as their 1.7.10 counterparts, and a TODO line for each of the mob's own
 goals (with the shared goal to start from where there is one), anonymous subclasses (with the methods they
-override), item tags and modern-only mobs. On Alex's Mobs it drafts 90 mobs, most of them 1 to 4 TODO lines short:
+override), item tags and modern-only mobs. An anonymous subclass that only adds a condition to `canUse` becomes
+`ModernGoals.onlyWhen(mob -> condition, goal)` (`onlyWhile` when `canContinueToUse` has it too), with the common
+modern calls renamed; check those conditions. On Alex's Mobs it drafts 90 mobs, most of them 1 to 4 TODO lines
+short:
 
 ```
 python3 tools/port_goals.py <decompiled entity dir> <out dir>

@@ -131,7 +131,10 @@ def arg(text):
         return 'x -> true'
     m = re.match(r'Ingredient\.of\((.*)\)$', text, re.S)
     if m:
-        return 'TemptGoal.anyOf(/* TODO items for %s */)' % ' '.join(m.group(1).split())
+        return 'TemptGoal.anyOf(/* TODO items for %s */)' % ' '.join(m.group(1).split()).replace('*/', '')
+    if text.startswith('Ingredient.'):
+        tags = re.findall(r'AMTagRegistry\.(\w+)', text)
+        return 'TemptGoal.anyOf(/* TODO items for %s */)' % (', '.join(tags) or 'an ingredient')
     if text.startswith('new Class[]{') or text.startswith('new Class[0]'):
         inner = text[text.find('{') + 1:text.rfind('}')] if '{' in text else ''
         return inner
@@ -140,16 +143,23 @@ def arg(text):
     return text
 
 
-def translate(expr, own):
+def translate(expr, own, entity=''):
     """The Behavioral factory for one goal expression, or a TODO line."""
     expr = ' '.join(expr.split())
     alert = '.setAlertOthers(' in expr
     expr = re.sub(r'^\((new .*)\)\.setAlertOthers\(.*\)$', r'\1', expr)
     anonymous = None
+    gate = None
     m = re.match(r'new ([A-Za-z0-9_$.]+)\((.*?)\)\s*\{(.*)\}$', expr)
     if m:
         anonymous = sorted(set(re.findall(r'(?:public|protected) [\w<>]+ (\w+)\(', m.group(3))))
         name, raw = m.group(1), m.group(2)
+        if anonymous in (['canUse'], ['canContinueToUse', 'canUse']):
+            use = condition(method(m.group(3), 'canUse') or '', entity)
+            keep = method(m.group(3), 'canContinueToUse')
+            if use and (keep is None or condition(keep.replace('canContinueToUse', 'canUse'), entity) == use):
+                gate = ('onlyWhen' if keep is None else 'onlyWhile', use)
+                anonymous = None
     else:
         m = re.match(r'new ([A-Za-z0-9_$.]+)\((.*)\)$', expr)
         if not m:
@@ -162,11 +172,15 @@ def translate(expr, own):
     note = ''
     if anonymous is not None:
         note = ' // TODO anonymous subclass overrides %s' % ', '.join(anonymous)
+    def gated(goal):
+        if gate is None:
+            return 'p -> ' + goal
+        return 'p -> ModernGoals.%s(%s, %s) /* TODO check the condition */' % (gate[0], gate[1], goal)
+
     if short in ALERTING and takes_mob:
         cls = ALERTING[short]
         classes = [r for r in rest if r]
-        return short, 'p -> new %s<>(%s)%s' % (cls, ', '.join(['p', 'NAV', 'true' if alert else 'false'] + classes),
-                                               note)
+        return short, gated('new %s<>(%s)' % (cls, ', '.join(['p', 'NAV', 'true' if alert else 'false'] + classes))) + note
     if short in SAME or short in RENAMED:
         cls = RENAMED.get(short, short)
         if not takes_mob:
@@ -174,7 +188,7 @@ def translate(expr, own):
         if short in ('NearestAttackableTargetGoal', 'EntityAINearestTarget3D') and len(rest) == 3:
             # (class, mustSee, mustReach) -> (class, 10, mustSee, mustReach, any)
             rest = [rest[0], '10', rest[1], rest[2], 'x -> true']
-        return short, 'p -> new %s<>(%s)%s' % (cls, ', '.join(['p', 'NAV'] + rest), note)
+        return short, gated('new %s<>(%s)' % (cls, ', '.join(['p', 'NAV'] + rest))) + note
     if short in own or not takes_mob:
         hint = ' -> start from %s' % HINTS[short] if short in HINTS else ''
         return None, 'TODO own goal %s(%s)%s' % (short, ', '.join(rest), hint)
@@ -219,6 +233,37 @@ def body_lines(entry):
     return lines, motor
 
 
+# Modern calls on a mob and their 1.7.10 counterparts, for translated conditions.
+CALLS = [
+    (r'\.isBaby\(\)', '.isChild()'), (r'\.isTame\(\)', '.isTamed()'), (r'\.getTarget\(\)', '.getAttackTarget()'),
+    (r'\.isInWaterOrBubble\(\)', '.isInWater()'), (r'\.getAirSupply\(\)', '.getAir()'),
+    (r'\.isAlive\(\)', '.isEntityAlive()'), (r'\.isVehicle\(\)', '.riddenByEntity != null'),
+    (r'\.isPassenger\(\)', '.ridingEntity != null'), (r'\.onGround\(\)', '.onGround'),
+    (r'\.getRandom\(\)', '.getRNG()'), (r'\.getMainHandItem\(\)\.isEmpty\(\)', '.getHeldItem() == null'),
+    (r'\.level\(\)\.getDifficulty\(\)', '.worldObj.difficultySetting'), (r'\.level\(\)', '.worldObj'),
+    (r'\bDifficulty\.PEACEFUL\b', 'EnumDifficulty.PEACEFUL'),
+    (r'\.getX\(\)', '.posX'), (r'\.getY\(\)', '.posY'), (r'\.getZ\(\)', '.posZ'),
+]
+
+
+def condition(body, entity):
+    """The extra condition of an anonymous canUse that adds one to super.canUse(), as a lambda on the mob, or None."""
+    m = re.fullmatch(r'return (.+) && super\.canUse\(\);', body) or re.fullmatch(r'return super\.canUse\(\) && (.+);', body)
+    if not m or 'super.' in m.group(1) or 'this.mob' in m.group(1):
+        return None
+    cond = m.group(1).replace(entity + '.this.', 'mob.')
+    if re.search(r'\bthis\.', cond):
+        return None
+    for pattern, replacement in CALLS:
+        cond = re.sub(pattern, replacement, cond)
+    return 'mob -> ' + cond
+
+
+def method(body_text, name):
+    m = re.search(r'public boolean %s\(\) \{\s*(.*?)\s*\}(?=\s*(public|protected|$))' % name, body_text, re.S)
+    return ' '.join(m.group(1).split()) if m else None
+
+
 def own_goals(text):
     return set(re.findall(r'class (\w+) extends \w+', text))
 
@@ -235,7 +280,7 @@ def port(path, catalogue=None):
     todos = 0
     names = {}
     for selector, priority, expr in statements(body):
-        short, factory = translate(expr, own)
+        short, factory = translate(expr, own, entity)
         if 'TODO' in factory and not factory.startswith('TODO'):
             todos += 1
         if factory.startswith('TODO'):

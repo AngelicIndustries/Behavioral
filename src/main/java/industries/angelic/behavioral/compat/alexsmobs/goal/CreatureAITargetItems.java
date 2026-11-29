@@ -42,6 +42,16 @@ public class CreatureAITargetItems<E extends EntityCreature> extends ModernGoal<
         this(path, nav, 10, tickThreshold, 9, item -> true, CreatureAITargetItems::own);
     }
 
+    public CreatureAITargetItems(String path, NavProfile nav, boolean checkSight, boolean onlyNearby) {
+        this(path, nav, 10, 0, 9, item -> true, CreatureAITargetItems::own);
+    }
+
+    /** Alex's Mobs' longest form: chance, sight, nearby, a condition on the item and how long it must have lain. */
+    public CreatureAITargetItems(String path, NavProfile nav, int chance, boolean checkSight, boolean onlyNearby,
+        Predicate<EntityItem> condition, int ticksExisted) {
+        this(path, nav, chance, ticksExisted, 9, condition, CreatureAITargetItems::own);
+    }
+
     public CreatureAITargetItems(String path, NavProfile nav, boolean checkSight, boolean onlyNearby, int tickThreshold,
         int radius) {
         this(path, nav, 10, tickThreshold, radius, item -> true, CreatureAITargetItems::own);

@@ -27,6 +27,10 @@ public class RandomStrollGoal<E extends EntityLiving> extends ModernGoal<E> {
         this(path, nav, speedModifier, 120, true);
     }
 
+    public RandomStrollGoal(String path, NavProfile nav, double speedModifier, int interval) {
+        this(path, nav, speedModifier, interval, true);
+    }
+
     public RandomStrollGoal(String path, NavProfile nav, double speedModifier, int interval,
         boolean checkNoActionTime) {
         super(path, nav);

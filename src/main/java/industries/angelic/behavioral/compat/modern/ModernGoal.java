@@ -2,6 +2,7 @@ package industries.angelic.behavioral.compat.modern;
 
 import java.util.EnumSet;
 import java.util.Random;
+import java.util.function.Predicate;
 
 import net.minecraft.entity.EntityLiving;
 
@@ -23,10 +24,28 @@ public abstract class ModernGoal<E extends EntityLiving> extends Goal<E> {
     private Controls controls;
     private final NavProfile nav;
     private EnumSet<Flag> flags = EnumSet.noneOf(Flag.class);
+    private Predicate<? super E> startGate;
+    private Predicate<? super E> runGate;
 
     protected ModernGoal(String path, NavProfile nav) {
         super(path);
         this.nav = nav;
+    }
+
+    /**
+     * Starts only while the condition holds, as a modern mob's anonymous subclass does with
+     * {@code canUse() { return condition && super.canUse(); }}.
+     */
+    public final ModernGoal<E> onlyWhen(Predicate<? super E> condition) {
+        this.startGate = condition;
+        return this;
+    }
+
+    /** Starts and keeps running only while the condition holds, for subclasses that gate both checks. */
+    public final ModernGoal<E> onlyWhile(Predicate<? super E> condition) {
+        this.startGate = condition;
+        this.runGate = condition;
+        return this;
     }
 
     protected final void setFlags(EnumSet<Flag> flags) {
@@ -99,13 +118,13 @@ public abstract class ModernGoal<E extends EntityLiving> extends Goal<E> {
     @Override
     public final boolean canStart(Agent<E> agent) {
         bind(agent);
-        return canUse();
+        return (startGate == null || startGate.test(mob)) && canUse();
     }
 
     @Override
     public final boolean canContinue(Agent<E> agent) {
         bind(agent);
-        return canContinueToUse();
+        return (runGate == null || runGate.test(mob)) && canContinueToUse();
     }
 
     @Override

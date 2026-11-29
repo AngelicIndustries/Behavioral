@@ -29,6 +29,22 @@ public final class ModernGoals {
 
     private ModernGoals() {}
 
+    /**
+     * {@code goal}, starting only while {@code condition} holds: a modern mob's anonymous subclass with
+     * {@code canUse() { return condition && super.canUse(); }}. The mob's type comes from where it is used:
+     * {@code add(1, "melee", p -> ModernGoals.onlyWhen(mob -> !mob.isChild(), new MeleeAttackGoal<>(p, NAV, 1, true)))}.
+     */
+    public static <E extends EntityLiving> ModernGoal<E> onlyWhen(java.util.function.Predicate<? super E> condition,
+        ModernGoal<E> goal) {
+        return goal.onlyWhen(condition);
+    }
+
+    /** {@link #onlyWhen}, gating {@code canContinueToUse} too. */
+    public static <E extends EntityLiving> ModernGoal<E> onlyWhile(java.util.function.Predicate<? super E> condition,
+        ModernGoal<E> goal) {
+        return goal.onlyWhile(condition);
+    }
+
     /** A {@code goalSelector}, checking goals every tick. */
     public static <E extends EntityLiving> Builder<E> goalSelector() {
         return new Builder<>(
