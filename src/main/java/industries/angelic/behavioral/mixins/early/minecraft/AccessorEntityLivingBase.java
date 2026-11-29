@@ -18,6 +18,9 @@ public interface AccessorEntityLivingBase {
     @Invoker("updateEntityActionState")
     void behavioral$updateEntityActionState();
 
+    @Invoker("updateAITasks")
+    void behavioral$updateAITasks();
+
     @Accessor("isJumping")
     boolean behavioral$isJumping();
 

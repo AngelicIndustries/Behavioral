@@ -38,8 +38,10 @@ import industries.angelic.behavioral.mixins.early.minecraft.AccessorEntityMoveHe
  * mob its own {@code targetTasks} and {@code tasks} choose goals exactly as in vanilla, including goals other mods
  * added, and its navigator follows paths; the move, look and jump helpers' wishes then become channel requests, so
  * the brain's motor is still the only writer. Helpers a mod replaced with its own classes run as they are, since
- * they may move the body in their own way. On an old-AI mob its own {@code updateEntityActionState} runs as one
- * step. Either way reflexes and native activities can pre-empt it, and the trace, the inspector and game tests work
+ * they may move the body in their own way. A mob that overrides {@code updateAITasks} with code of its own runs
+ * that whole override instead, and on an old-AI mob its own {@code updateEntityActionState} runs; either way the
+ * inputs they leave are requested again. Either way reflexes and native activities can pre-empt it, and the trace, the
+ * inspector and game tests work
  * for the mob. Goals can be left out by class, to replace them with native ones.
  */
 public final class LegacyAi<E extends EntityLiving> extends Task<E> {
@@ -47,6 +49,7 @@ public final class LegacyAi<E extends EntityLiving> extends Task<E> {
     private final List<Class<? extends EntityAIBase>> removed;
     private boolean prepared;
     private boolean oldAi;
+    private boolean ownAiTick;
 
     private LegacyAi(String path, List<Class<? extends EntityAIBase>> removed) {
         super(path);
@@ -76,11 +79,16 @@ public final class LegacyAi<E extends EntityLiving> extends Task<E> {
         if (!prepared) {
             prepared = true;
             oldAi = !((AccessorEntityLivingBase) entity).behavioral$isAIEnabled();
+            ownAiTick = !oldAi && overridesAiTick(entity.getClass());
             strip(entity.tasks);
             strip(entity.targetTasks);
         }
         if (oldAi) {
             runOldAi(agent, entity);
+            return Status.RUNNING;
+        }
+        if (ownAiTick) {
+            runOwnAiTick(agent, entity);
             return Status.RUNNING;
         }
         AccessorEntityLivingBase base = (AccessorEntityLivingBase) entity;
@@ -115,6 +123,40 @@ public final class LegacyAi<E extends EntityLiving> extends Task<E> {
             Walker.LOOK,
             Look.direction(entity.rotationYawHead, entity.rotationPitch)
                 .withRates(180f, 180f));
+    }
+
+    /**
+     * Runs a new-AI mob's own {@code updateAITasks}, for mobs that put code of their own there (the wither's heads,
+     * the bat's flight), helpers and all, then requests the inputs they left so the motor keeps them.
+     */
+    private void runOwnAiTick(Agent<E> agent, E entity) {
+        AccessorEntityLivingBase base = (AccessorEntityLivingBase) entity;
+        base.behavioral$updateAITasks();
+        IAttributeInstance attribute = entity.getEntityAttribute(SharedMonsterAttributes.movementSpeed);
+        double speed = attribute == null || attribute.getAttributeValue() <= 0 ? 1 : attribute.getAttributeValue();
+        Move move = Move.heading(entity.rotationYaw, (float) Math.max(0, entity.moveForward / speed))
+            .strafing((float) (entity.moveStrafing / speed));
+        request(agent, Walker.MOVE, base.behavioral$isJumping() ? move.jumping() : move);
+        request(
+            agent,
+            Walker.LOOK,
+            Look.direction(entity.rotationYawHead, entity.rotationPitch)
+                .withRates(180f, 180f));
+    }
+
+    /** Whether a class below {@code EntityLiving} overrides {@code updateAITasks}, by its dev or obfuscated name. */
+    static boolean overridesAiTick(Class<?> type) {
+        for (Class<?> c = type; c != null && c != EntityLiving.class; c = c.getSuperclass()) {
+            for (java.lang.reflect.Method method : c.getDeclaredMethods()) {
+                if (method.getParameterTypes().length == 0 && (method.getName()
+                    .equals("updateAITasks")
+                    || method.getName()
+                        .equals("func_70619_bc"))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Turns what the goals told the helpers into requests; foreign helper classes run themselves. */

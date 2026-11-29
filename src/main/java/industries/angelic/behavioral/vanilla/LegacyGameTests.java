@@ -101,6 +101,35 @@ public final class LegacyGameTests {
         laneDuel(t, EntityWitch::new, -6, 6, 400, 20, 0.25);
     }
 
+    @GameTest(timeout = 300, description = "a bridged bat keeps its own flight code, which lives in its AI tick")
+    public static void ownAiTicksRun(TestContext t) {
+        net.minecraft.entity.passive.EntityBat bat = t
+            .spawnAt(net.minecraft.entity.passive.EntityBat::new, 0, 4, 0, false);
+        double[] start = new double[3];
+        double[] flown = { 0 };
+        t.always("tracking", () -> {
+            if (start[0] != 0) {
+                flown[0] = Math.max(flown[0], Math.sqrt(bat.getDistanceSq(start[0], start[1], start[2])));
+            }
+            return true;
+        });
+        t.sequence()
+            .then(() -> {
+                Hosts.drive(bat, LegacyAi.<net.minecraft.entity.passive.EntityBat>behavior());
+                start[0] = bat.posX;
+                start[1] = bat.posY;
+                start[2] = bat.posZ;
+            })
+            .waitTicks(200)
+            .then(() -> t.check(flown[0] > 4, "the bat hardly flew: " + flown[0]))
+            .then(
+                () -> t.check(
+                    t.brain(bat)
+                        .foreignWrites() == 0,
+                    "foreign writes"))
+            .succeed();
+    }
+
     @GameTest(timeout = 300, description = "a bridged chicken names its running goals")
     public static void chickenRunsItsOwnGoals(TestContext t) {
         t.replace(VanillaReplacements.CHICKEN_LEGACY);
