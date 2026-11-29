@@ -115,9 +115,15 @@ For mobs backported from modern versions, `compat.modern` takes goals written th
 shared controls through `navigation()`, `moveControl()`, `lookControl()` and `jumpControl()`, which become the
 brain's requests once a tick through `ModernGoals.controls()`. The common base goals are there with modern numbers:
 float, melee attack (with modern's working attack cooldown), random stroll, look at player, random look around,
-panic, move to block, hurt by target, nearest attackable target. A modern mob's custom move control becomes its
-motor (`SteerMotor` for flyers and swimmers). Porting a goal is mostly replacing `mob.getNavigation()` with
-`navigation()`. `compat.modern.ModernGameTests` has a zombie and a foraging pig on modern goals.
+panic, move to block, hurt by target, nearest attackable target, breed, tempt, follow parent, avoid entity, try
+find water, breathe air, random swimming, follow boat, sit when ordered to, follow owner, the owner target goals and
+the universal anger reset (with `NeutralMob`). A modern mob's custom move control becomes its motor (`SteerMotor`
+for flyers and swimmers). Porting a goal is mostly replacing `mob.getNavigation()` with `navigation()`; as in
+modern versions, asking the navigation again for the block it already heads to keeps the path, so goals can call
+`moveTo` every tick. `RandomPos` gives modern's random positions on ground or in water the body can reach. Other
+Behavioral goals, such as the vanilla ports, go into a modern selector with their flags:
+`add(priority, EnumSet.of(Flag.MOVE), name, goal)`. `compat.modern.ModernGameTests` has a zombie and a foraging pig
+on modern goals. `docs/ALEXS_MOBS.md` covers Alex's Mobs, whose shared goals are all in `compat.alexsmobs`.
 
 ### Modern brains
 

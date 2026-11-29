@@ -30,7 +30,8 @@ vanilla's mobs exist; see [`docs/PORTING.md`](docs/PORTING.md).
 * Replacing the AI of any mob class by mixin, on both of 1.7.10's AI paths, with config switches; and a bridge
   that runs any mob's own AI inside a brain. Goals other mods add to vanilla mobs keep running under their ports.
 * Native ports of 27 vanilla mobs, all but the ender dragon, with game tests, many against vanilla.
-* Adapters for goals and brains written the modern way, for backports.
+* Adapters for goals and brains written the modern way, for backports, with every goal Alex's Mobs shares
+  between its mobs.
 * `/behavioral survey` writes a porting inventory of every registered mob: AI path, goals, helpers, overrides,
   self-turning read from bytecode, parts and a suggested route.
 * Herding, economic fleeing, pursuit guidance and context steering taken from the literature, and a toolkit for

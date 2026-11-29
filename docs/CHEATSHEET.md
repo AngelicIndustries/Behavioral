@@ -238,5 +238,5 @@ VERSION=0.1.0 ./gradlew runServer -PgameTests=zombie,spider
 ```
 
 The groups: `testcow`, `zombie`, `spider`, `legacy`, `flyandswim`, `petandfarm`, `monster`, `farmandvillage`, `herd`,
-`toolkit`, `modern`, `serpent`, `tuning`, `interaction`. Parity results go to
+`toolkit`, `modern`, `serpent`, `tuning`, `interaction`, `alexsmobs`, `alexsmobswater`. Parity results go to
 `run/gametest/gametest-results/parity.txt`.
