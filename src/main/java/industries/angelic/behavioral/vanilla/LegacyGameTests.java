@@ -54,7 +54,7 @@ public final class LegacyGameTests {
     /** Vanilla and bridged mobs in alternate lanes, each with its own undying player; compares hits. */
     static <E extends EntityLiving> void laneDuel(TestContext t, Function<World, E> mob, int mobX, int playerX,
         int window, double absolute, double relative) {
-        int[] lanes = darkLanes(t, 6, 14);
+        int[] lanes = darkLanes(t, 8, 14);
         List<TestPlayer> players = new ArrayList<>();
         List<E> mobs = new ArrayList<>();
         for (int i = 0; i < lanes.length; i++) {
