@@ -84,8 +84,8 @@ are rewritten. `SpiderBehavior` is the example.
 
 Native ports so far, each with game tests: zombie, spider, cave spider, skeleton, creeper, witch, slime, magma
 cube, blaze, ghast, zombie pigman, enderman, cow, mooshroom, sheep, chicken, pig (with carrot-on-a-stick steering),
-horse, wolf, ocelot, squid, bat, villager, silverfish, iron golem and snow golem. Most also have parity tests
-against vanilla. Zombies break doors on hard, as the ones that spawn able to do in vanilla.
+horse, wolf, ocelot, squid, bat, villager, silverfish, iron golem, snow golem and wither. Most also have parity
+tests against vanilla. Zombies break doors on hard, as the ones that spawn able to do in vanilla.
 
 Goals other mods add to a vanilla mob keep working under its port, and vanilla goals they take away stay away.
 `VanillaAi.tasks()` and `targetTasks()` look through the mob's own task lists on its first tick. A spare mob of the
@@ -101,9 +101,12 @@ each mob class gained and lost is logged once. In the Adventura Arcana pack ten 
 O' Plenty's armour tempting on farm animals, Netherlicious's golems watching piglins, Salty Mod's grass eating on
 sheep, Eyes in the Shadows' and MobRewind's targets on wolves and villagers, and more.
 
-Some mobs keep AI outside their AI tick. The enderman turns to its target in `onLivingUpdate`; a small mixin
-(`MixinEntityEnderman`) skips that while a brain drives it. Mod mobs that steer from `onLivingUpdate` need the same
-treatment, which the foreign-write check finds for them.
+Some mobs keep AI outside their AI tick. The enderman turns to its target in `onLivingUpdate`, and the wither
+turns to where it flies; small mixins (`MixinEntityEnderman`, `MixinEntityWither`) skip that while a native port
+drives them, checking `Hosts.isPorted`, and leave a bridged mob's own code alone. `WitherBehavior` shows a boss: a
+spawning phase picked by `Nodes.variant`, vanilla's goals for the middle head, and a task for what its AI tick did
+besides (side heads with their own targets and timers, breaking out after a hit, healing). Mod mobs that steer
+from `onLivingUpdate` need the same treatment, which the foreign-write check finds for them.
 
 ### Modern goals
 
@@ -282,12 +285,12 @@ is an improvement. Differences found so far:
   vanilla's spread, which the first-hit check allows.
 * To look into: bridged slimes may hit slightly more often than vanilla ones, about 4.9 against 3.8 hits in 20
   seconds over five runs.
-* Not ported natively yet: the wither and the ender dragon.
+* Not ported natively yet: the ender dragon, which runs bridged.
 
 ## What is missing
 
 `research/PORTING_SURVEY.md` ranks what the pack's mobs need. Taming, breeding, herding, squads, multipart bodies,
 carrying, throwing and pulling players, riding, arenas, phases, summons, teleports, leading shots, foraging, block
 breaking, doors, damage filters, variants, world senses, a shared path search budget, modern goals and modern
-brains have primitives now. Vanilla's two bosses, the wither and the ender dragon, run bridged rather than ported;
-both steer from their own mob code, which a native port would need suppression mixins for, as the enderman has.
+brains have primitives now. Of vanilla's mobs only the ender dragon runs bridged rather than ported: it has no AI
+tick at all, everything is in its own update.

@@ -1,5 +1,6 @@
 package industries.angelic.behavioral.vanilla;
 
+import net.minecraft.entity.boss.EntityWither;
 import net.minecraft.entity.monster.EntityBlaze;
 import net.minecraft.entity.monster.EntityCaveSpider;
 import net.minecraft.entity.monster.EntityCreeper;
@@ -58,6 +59,7 @@ public final class VanillaReplacements {
     public static final String WITCH = "minecraft.witch";
     public static final String CHICKEN = "minecraft.chicken";
     public static final String PIG = "minecraft.pig";
+    public static final String WITHER = "minecraft.wither";
 
     private VanillaReplacements() {}
 
@@ -88,5 +90,6 @@ public final class VanillaReplacements {
         Replacements.register(WITCH, EntityWitch.class, WitchBehavior.BEHAVIOR, false);
         Replacements.register(CHICKEN, EntityChicken.class, ChickenAndPigBehaviors.CHICKEN, false);
         Replacements.register(PIG, EntityPig.class, ChickenAndPigBehaviors.PIG, false);
+        Replacements.register(WITHER, EntityWither.class, WitherBehavior.BEHAVIOR, false);
     }
 }

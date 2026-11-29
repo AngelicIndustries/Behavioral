@@ -376,6 +376,6 @@ As of 2026-11-29, on the `porting-framework` branch:
 | 5 Backport adapters | The legacy bridge runs 1.7.10 goals as they are; `compat.modern` runs modern-style goals with modern base goals. `compat.modern.brain` runs modern Brain mobs: memory modules with expiry, sensors, tasks with entry conditions, activities and schedules. |
 | P Parity | Within 1.7.10: vanilla versus port in the same scenario, compared by mean and standard error. The 1.20.1 recorder is not started. |
 | 8 ECS | Studied in `research/ECS_STUDY.md`: no ECS storage. World path search budget done; level-of-detail scheduling measured as not needed (ports cost no more than vanilla AI); memory keys versioned, with upgrades and safe drops. |
-| 9 Foreign mobs | Replacement registry with config switches, both AI paths, the bridge, native ports of 26 vanilla mobs; the wither and the ender dragon run bridged. Checked in the full pack with mobs from six mods bridged. Goals other mods inject into vanilla mobs run in the native ports too, told apart from vanilla's by counting a spare mob's goals. |
+| 9 Foreign mobs | Replacement registry with config switches, both AI paths, the bridge, native ports of 27 vanilla mobs; only the ender dragon runs bridged. Checked in the full pack with mobs from six mods bridged. Goals other mods inject into vanilla mobs run in the native ports too, told apart from vanilla's by counting a spare mob's goals. |
 
 `research/PORTING_SURVEY.md` lists what the pack's mobs still need.

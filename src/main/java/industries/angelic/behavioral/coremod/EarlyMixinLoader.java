@@ -36,10 +36,12 @@ public class EarlyMixinLoader implements IEarlyMixinLoader, IFMLLoadingPlugin {
             "minecraft.AccessorEntitySlime",
             "minecraft.AccessorEntitySquid",
             "minecraft.AccessorEntityTameable",
+            "minecraft.AccessorEntityWither",
             "minecraft.MixinChunk",
             "minecraft.MixinEntityEnderman",
             "minecraft.MixinEntityLiving",
             "minecraft.MixinEntityLivingBase",
+            "minecraft.MixinEntityWither",
             "minecraft.MixinWorld");
     }
 

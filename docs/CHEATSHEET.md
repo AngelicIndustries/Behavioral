@@ -140,7 +140,7 @@ The native ports: `minecraft.zombie`, `minecraft.spider`, `minecraft.skeleton`, 
 `minecraft.enderman`, `minecraft.cave_spider`, `minecraft.sheep`, `minecraft.ocelot`, `minecraft.horse`,
 `minecraft.iron_golem`, `minecraft.snow_golem`, `minecraft.mooshroom`, `minecraft.slime`, `minecraft.magma_cube`,
 `minecraft.bat`, `minecraft.witch`, `minecraft.chicken`, `minecraft.pig`, `minecraft.villager`,
-`minecraft.silverfish`.
+`minecraft.silverfish`, `minecraft.wither`.
 
 Turn them all on or off at once:
 

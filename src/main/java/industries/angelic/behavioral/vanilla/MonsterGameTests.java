@@ -185,6 +185,58 @@ public final class MonsterGameTests {
             .succeed();
     }
 
+    @GameTest(
+        timeout = 300,
+        description = "a freshly built replaced wither heals while it gathers strength, then wakes")
+    public static void withersGatherStrength(TestContext t) {
+        t.replace(VanillaReplacements.WITHER);
+        net.minecraft.entity.boss.EntityWither wither = t
+            .spawnAt(net.minecraft.entity.boss.EntityWither::new, 0, 2, 0, false);
+        float[] start = { 0 };
+        t.sequence()
+            .then(() -> {
+                // What building one does: a third of its health and eleven seconds to gather strength.
+                wither.func_82206_m();
+                start[0] = wither.getHealth();
+            })
+            .waitTicks(100)
+            .then(() -> t.check(wither.getHealth() > start[0], "it didn't heal while gathering strength"))
+            .waitUntil("the wither wakes", () -> wither.func_82212_n() == 0, 180)
+            .then(
+                () -> t.check(
+                    t.brain(wither)
+                        .foreignWrites() == 0,
+                    "foreign writes"))
+            .succeed();
+    }
+
+    @GameTest(timeout = 300, description = "a replaced wither's heads find and shoot a cow, without foreign writes")
+    public static void withersShoot(TestContext t) {
+        t.replace(VanillaReplacements.WITHER);
+        net.minecraft.entity.boss.EntityWither wither = t
+            .spawnAt(net.minecraft.entity.boss.EntityWither::new, 0, 2, 0, false);
+        net.minecraft.entity.passive.EntityCow cow = t.spawnVanilla(net.minecraft.entity.passive.EntityCow::new, 12, 0);
+        float[] health = { 0 };
+        boolean[] sideHead = { false };
+        t.always("watching", () -> {
+            sideHead[0] |= wither.getWatchedTargetId(1) > 0 || wither.getWatchedTargetId(2) > 0;
+            return true;
+        });
+        t.sequence()
+            .then(() -> {
+                t.check(Hosts.isReplaced(wither), "the wither isn't replaced");
+                health[0] = cow.getHealth();
+            })
+            .waitUntil("the cow is hurt", () -> cow.getHealth() < health[0] || cow.isDead, 280)
+            .then(() -> t.check(sideHead[0], "no side head ever picked a target"))
+            .then(
+                () -> t.check(
+                    t.brain(wither)
+                        .foreignWrites() == 0,
+                    "foreign writes"))
+            .succeed();
+    }
+
     @GameTest(timeout = 40, description = "teleports only land on open, dry ground")
     public static void teleportsLandOnOpenGround(TestContext t) {
         EntityZombie zombie = t.spawn(EntityZombie::new, 0, 0);
