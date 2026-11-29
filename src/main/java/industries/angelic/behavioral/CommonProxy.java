@@ -19,8 +19,13 @@ import industries.angelic.behavioral.gametest.TestPlayer;
 import industries.angelic.behavioral.inspect.Banners;
 import industries.angelic.behavioral.inspect.InspectService;
 import industries.angelic.behavioral.network.Network;
+import industries.angelic.behavioral.testmob.EntityTestBird;
+import industries.angelic.behavioral.testmob.EntityTestBiter;
 import industries.angelic.behavioral.testmob.EntityTestCow;
+import industries.angelic.behavioral.testmob.EntityTestFish;
+import industries.angelic.behavioral.testmob.EntityTestGazelle;
 import industries.angelic.behavioral.testmob.EntityTestSerpent;
+import industries.angelic.behavioral.testmob.EntityTestTurtle;
 import industries.angelic.behavioral.testmob.HerdGameTests;
 import industries.angelic.behavioral.testmob.InteractionGameTests;
 import industries.angelic.behavioral.testmob.SerpentGameTests;
@@ -46,8 +51,15 @@ public class CommonProxy {
         // Always registered so client and server agree; only spawning it is gated.
         EntityRegistry.registerModEntity(EntityTestCow.class, "TestCow", 0, Behavioral.instance, 80, 3, true);
         EntityRegistry.registerModEntity(EntityTestSerpent.class, "TestSerpent", 1, Behavioral.instance, 80, 1, true);
+        EntityRegistry.registerModEntity(EntityTestFish.class, "TestFish", 2, Behavioral.instance, 80, 3, true);
+        EntityRegistry.registerModEntity(EntityTestGazelle.class, "TestGazelle", 3, Behavioral.instance, 80, 3, true);
+        EntityRegistry.registerModEntity(EntityTestBiter.class, "TestBiter", 4, Behavioral.instance, 80, 3, true);
+        EntityRegistry.registerModEntity(EntityTestBird.class, "TestBird", 5, Behavioral.instance, 80, 3, true);
+        EntityRegistry.registerModEntity(EntityTestTurtle.class, "TestTurtle", 6, Behavioral.instance, 80, 3, true);
         GameTests.register(TestCowGameTests.class);
         VanillaReplacements.register();
+        industries.angelic.behavioral.host.Replacements
+            .register("behavioral.testgazelle", EntityTestGazelle.class, EntityTestGazelle.BEHAVIOR, true);
         GameTests.register(ZombieGameTests.class);
         GameTests.register(SpiderGameTests.class);
         GameTests.register(LegacyGameTests.class);
@@ -65,6 +77,8 @@ public class CommonProxy {
         GameTests.register(SerpentGameTests.class);
         GameTests.register(TuningGameTests.class);
         GameTests.register(InteractionGameTests.class);
+        GameTests.register(industries.angelic.behavioral.compat.alexsmobs.AlexsMobsGameTests.class);
+        GameTests.register(industries.angelic.behavioral.compat.alexsmobs.AlexsMobsWaterGameTests.class);
         Behavioral.LOG.info("Behavioral " + Tags.VERSION);
     }
 
