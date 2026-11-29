@@ -15,8 +15,11 @@ import industries.angelic.behavioral.entity.nav.Navigator;
  */
 public final class PathMover {
 
-    /** How close to a point counts as there, about where vanilla's path ends. */
-    private static final double ARRIVAL = 1.0;
+    /**
+     * How close to a point counts as there. Vanilla's path only ends when the mob stands at its last node, so a
+     * zombie pushing against a player keeps its path, and its attack goal, going.
+     */
+    private static final double ARRIVAL = 0.5;
 
     private final Navigator navigator;
     private float speed;

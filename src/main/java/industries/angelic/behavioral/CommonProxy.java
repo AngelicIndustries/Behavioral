@@ -10,6 +10,7 @@ import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
 import cpw.mods.fml.common.registry.EntityRegistry;
 import industries.angelic.behavioral.command.CommandBehavioral;
+import industries.angelic.behavioral.compat.modern.ModernGameTests;
 import industries.angelic.behavioral.entity.EventRouter;
 import industries.angelic.behavioral.gametest.GameTestRunner;
 import industries.angelic.behavioral.gametest.GameTests;
@@ -49,6 +50,7 @@ public class CommonProxy {
         Replacements.register(HerdGameTests.PIG, EntityPig.class, HerdPigBehavior.BEHAVIOR, false);
         GameTests.register(HerdGameTests.class);
         GameTests.register(ToolkitGameTests.class);
+        GameTests.register(ModernGameTests.class);
         Behavioral.LOG.info("Behavioral " + Tags.VERSION);
     }
 

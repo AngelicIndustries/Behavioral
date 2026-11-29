@@ -92,6 +92,7 @@ public final class GoalSelector<H> extends Node<H> {
     private final class SelectorTask extends Task<H> implements ActivitySelector.Inspectable {
 
         private final List<Goal<H>> goals = new ArrayList<>();
+        private final int[] flags;
         private final boolean[] running;
         private final long[] startedAt;
         private final boolean[] off;
@@ -108,6 +109,12 @@ public final class GoalSelector<H> extends Node<H> {
                     throw new IllegalStateException("Goal " + entry.name + " must be created at its given path");
                 }
                 goals.add(goal);
+            }
+            flags = new int[entries.size()];
+            for (int i = 0; i < flags.length; i++) {
+                int own = goals.get(i)
+                    .flags();
+                flags[i] = own >= 0 ? own : entries.get(i).flags;
             }
             running = new boolean[entries.size()];
             startedAt = new long[entries.size()];
@@ -172,7 +179,7 @@ public final class GoalSelector<H> extends Node<H> {
             for (Channel<?> channel : agent.actuation()
                 .channelsSince(mark)) {
                 int flag = flagOf.applyAsInt(channel);
-                if (flag != 0 && (entries.get(i).flags & flag) == 0) {
+                if (flag != 0 && (flags[i] & flag) == 0) {
                     throw new IllegalStateException(
                         goal.path() + " requested " + channel + " without claiming it in its flags");
                 }
@@ -196,7 +203,7 @@ public final class GoalSelector<H> extends Node<H> {
                 }
                 Entry<H> other = entries.get(j);
                 if (entry.priority >= other.priority) {
-                    if ((entry.flags & other.flags) != 0) {
+                    if ((flags[index] & flags[j]) != 0) {
                         return false;
                     }
                 } else if (!goals.get(j)

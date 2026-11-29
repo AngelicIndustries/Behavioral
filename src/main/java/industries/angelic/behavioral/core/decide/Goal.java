@@ -25,6 +25,14 @@ public abstract class Goal<H> extends Task<H> {
         return true;
     }
 
+    /**
+     * The goal's own flags, for goals that declare them themselves as modern goals do, or -1 to use the flags it was
+     * added with.
+     */
+    public int flags() {
+        return -1;
+    }
+
     /** Whether a goal of higher priority may stop this one. */
     public boolean isInterruptible() {
         return true;

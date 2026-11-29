@@ -62,8 +62,9 @@ public final class MonsterGameTests {
     @GameTest(timeout = 400, description = "a replaced blaze shoots a player")
     public static void blazeShoots(TestContext t) {
         t.replace(VanillaReplacements.BLAZE);
-        EntityBlaze blaze = t.spawn(EntityBlaze::new, -8, 0);
-        TestPlayer player = t.player("Target", 8, 0)
+        // Well inside the 16 blocks a blaze notices players from.
+        EntityBlaze blaze = t.spawn(EntityBlaze::new, -5, 0);
+        TestPlayer player = t.player("Target", 5, 0)
             .undying();
         t.sequence()
             .then(() -> t.check(Hosts.isReplaced(blaze), "the blaze isn't replaced"))

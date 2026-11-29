@@ -1,0 +1,115 @@
+package industries.angelic.behavioral.compat.modern;
+
+import net.minecraft.entity.monster.EntityZombie;
+import net.minecraft.entity.passive.EntityPig;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Blocks;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldSettings;
+
+import industries.angelic.behavioral.compat.modern.goal.FloatGoal;
+import industries.angelic.behavioral.compat.modern.goal.LookGoals;
+import industries.angelic.behavioral.compat.modern.goal.MeleeAttackGoal;
+import industries.angelic.behavioral.compat.modern.goal.MoveToBlockGoal;
+import industries.angelic.behavioral.compat.modern.goal.RandomStrollGoal;
+import industries.angelic.behavioral.compat.modern.goal.TargetGoals;
+import industries.angelic.behavioral.core.motion.WalkProfile;
+import industries.angelic.behavioral.core.node.Nodes;
+import industries.angelic.behavioral.entity.Behavior;
+import industries.angelic.behavioral.entity.nav.NavProfile;
+import industries.angelic.behavioral.gametest.GameTest;
+import industries.angelic.behavioral.gametest.TestContext;
+import industries.angelic.behavioral.gametest.TestPlayer;
+import industries.angelic.behavioral.host.Hosts;
+
+/** Goals written the modern way, run on 1.7.10 mobs. */
+public final class ModernGameTests {
+
+    private static final NavProfile NAV = NavProfile.WALKER;
+
+    private ModernGameTests() {}
+
+    /** A modern zombie's goals, as a modern mob's {@code registerGoals} would add them. */
+    static Behavior<EntityZombie> modernZombie() {
+        return Behavior.builder(
+            Nodes.parallel(
+                "ai",
+                ModernGoals.<EntityZombie>targetSelector()
+                    .add(1, "hurtBy", p -> new TargetGoals.HurtBy<>(p, NAV, true))
+                    .add(2, "nearestPlayer", p -> new TargetGoals.NearestAttackable<>(p, NAV, EntityPlayer.class, true))
+                    .build(),
+                ModernGoals.<EntityZombie>goalSelector()
+                    .add(0, "float", p -> new FloatGoal<>(p, NAV))
+                    .add(2, "melee", p -> new MeleeAttackGoal<>(p, NAV, 1.0D, false))
+                    .add(7, "stroll", p -> new RandomStrollGoal<>(p, NAV, 1.0D))
+                    .add(8, "lookAtPlayer", p -> new LookGoals.LookAtPlayer<>(p, NAV, EntityPlayer.class, 8.0F))
+                    .add(8, "lookAround", p -> new LookGoals.RandomLookAround<>(p, NAV))
+                    .build(),
+                ModernGoals.controls()))
+            .walk(WalkProfile.VANILLA)
+            .build();
+    }
+
+    @GameTest(timeout = 400, description = "a zombie on modern-style goals hunts and hits a player")
+    public static void modernGoalsHunt(TestContext t) {
+        EntityZombie zombie = t.spawn(EntityZombie::new, -10, 0);
+        TestPlayer player = t.player("Victim", 10, 0)
+            .undying();
+        t.always(
+            "no foreign writes",
+            () -> !Hosts.isReplaced(zombie) || t.brain(zombie)
+                .foreignWrites() == 0);
+        t.sequence()
+            .then(() -> Hosts.drive(zombie, modernZombie()))
+            .waitUntil("the player is hit", player::wasHurt, 380)
+            .succeed();
+    }
+
+    /** A modern-style forager: walks to the nearest gold block within 12 blocks. */
+    static final class FindGold extends MoveToBlockGoal<EntityPig> {
+
+        boolean arrived;
+
+        FindGold(String path) {
+            super(path, NAV, 1.0D, 12, 2);
+        }
+
+        @Override
+        protected boolean isValidTarget(World world, int x, int y, int z) {
+            return world.getBlock(x, y, z) == Blocks.gold_block;
+        }
+
+        @Override
+        public void tick() {
+            super.tick();
+            if (isReachedTarget()) {
+                arrived = true;
+            }
+        }
+
+    }
+
+    @GameTest(timeout = 400, description = "a modern-style move-to-block goal finds a block and walks onto it")
+    public static void modernMoveToBlock(TestContext t) {
+        t.setBlock(8, -1, 4, Blocks.gold_block);
+        EntityPig pig = t.spawn(EntityPig::new, -2, 0);
+        t.player("Watcher", 0, 16)
+            .gameMode(WorldSettings.GameType.CREATIVE);
+        FindGold[] goal = new FindGold[1];
+        t.sequence()
+            .then(
+                () -> Hosts.drive(
+                    pig,
+                    Behavior.<EntityPig>builder(
+                        Nodes.parallel(
+                            "ai",
+                            ModernGoals.<EntityPig>goalSelector()
+                                .add(1, "findGold", p -> goal[0] = new FindGold(p))
+                                .build(),
+                            ModernGoals.controls()))
+                        .walk(WalkProfile.VANILLA)
+                        .build()))
+            .waitUntil("the pig stands on the gold", () -> goal[0] != null && goal[0].arrived, 380)
+            .succeed();
+    }
+}

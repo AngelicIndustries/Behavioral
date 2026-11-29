@@ -230,12 +230,18 @@ public final class Navigator {
         searchedAt = ticks;
     }
 
-    /** Bodies with even footprints stand centred on block corners, so a point goal needs some slack. */
+    /**
+     * What the search aims for: the node nearest the point rather than anything within the arrival radius, so the
+     * body, which stops within its reach of the last node, still ends up within that radius. Bodies with even
+     * footprints stand centred on block corners and need some slack. Goals that aren't points, such as fleeing, are
+     * searched as they are.
+     */
     private Goal evenFootprintGoal(Mobility mobility) {
-        if (followed == null && within == 0 || mobility.footprint() % 2 != 0 || within >= 0.75) {
+        if (followed == null && within == 0) {
             return goal;
         }
-        return Goal.near(goalX, goalY, goalZ, 0.75);
+        double slack = mobility.footprint() % 2 == 0 ? 0.75 : 0.5;
+        return Goal.near(goalX, goalY, goalZ, Math.min(within, slack));
     }
 
     private void finishSearch(Agent<? extends EntityLiving> agent, String source, EntityLiving body) {

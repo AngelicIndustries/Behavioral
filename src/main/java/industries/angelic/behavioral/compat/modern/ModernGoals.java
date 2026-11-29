@@ -1,0 +1,91 @@
+package industries.angelic.behavioral.compat.modern;
+
+import java.util.function.Function;
+
+import net.minecraft.entity.EntityLiving;
+
+import industries.angelic.behavioral.core.Agent;
+import industries.angelic.behavioral.core.channel.Channel;
+import industries.angelic.behavioral.core.decide.GoalSelector;
+import industries.angelic.behavioral.core.node.Node;
+import industries.angelic.behavioral.core.node.Nodes;
+import industries.angelic.behavioral.core.node.Status;
+import industries.angelic.behavioral.core.node.Task;
+
+/**
+ * Modern goal selectors on Behavioral. Modern goals don't request channels themselves; they tell the shared
+ * {@link Controls}, which {@link #controls()} turns into requests once a tick, so put it after the selectors:
+ *
+ * <pre>
+ * Nodes.parallel("ai", targetSelector, goalSelector, ModernGoals.controls())
+ * </pre>
+ *
+ * Differences from modern Minecraft: goals are checked every tick rather than every other tick for most goals, and
+ * a mob's custom move control is replaced by its motor.
+ */
+public final class ModernGoals {
+
+    private ModernGoals() {}
+
+    /** A {@code goalSelector}, checking goals every tick. */
+    public static <E extends EntityLiving> Builder<E> goalSelector() {
+        return new Builder<>(
+            GoalSelector.<E>of("goalSelector", channel -> 0)
+                .evaluatingEvery(1));
+    }
+
+    /** A {@code targetSelector}. */
+    public static <E extends EntityLiving> Builder<E> targetSelector() {
+        return new Builder<>(
+            GoalSelector.<E>of("targetSelector", channel -> 0)
+                .evaluatingEvery(1));
+    }
+
+    /** Adds goals in priority order. */
+    public static final class Builder<E extends EntityLiving> {
+
+        private GoalSelector<E> selector;
+
+        private Builder(GoalSelector<E> selector) {
+            this.selector = selector;
+        }
+
+        /** {@code addGoal(priority, goal)}; the goal sets its flags in its constructor, as modern goals do. */
+        public Builder<E> add(int priority, String name, Function<String, ? extends ModernGoal<E>> goal) {
+            selector = selector.add(priority, 0, name, goal);
+            return this;
+        }
+
+        public GoalSelector<E> build() {
+            return selector;
+        }
+    }
+
+    /** The node that turns the controls' wishes into move and look requests each tick. */
+    public static <E extends EntityLiving> Node<E> controls() {
+        return Nodes.action("controls", ControlsTask::new);
+    }
+
+    static final class ControlsTask<E extends EntityLiving> extends Task<E> {
+
+        ControlsTask(String path) {
+            super(path);
+        }
+
+        @Override
+        protected Status onTick(Agent<E> agent) {
+            Controls controls = agent.memory()
+                .get(Controls.KEY);
+            if (controls != null) {
+                controls.flush(this, agent);
+            }
+            return Status.RUNNING;
+        }
+
+        <R> void submit(Agent<? extends EntityLiving> agent, Channel<R> channel, R value) {
+            @SuppressWarnings("unchecked")
+            Agent<E> own = (Agent<E>) agent;
+            request(own, channel, value);
+        }
+    }
+}
