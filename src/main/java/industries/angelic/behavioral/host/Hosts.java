@@ -38,6 +38,25 @@ public final class Hosts {
         return resolve((EntityLiving) entity);
     }
 
+    /**
+     * Halts the entity's brain, if it has one, as it leaves its world, unloaded with its chunk or dead. Never makes
+     * a brain.
+     */
+    public static void removed(Entity entity) {
+        if (entity.worldObj == null || entity.worldObj.isRemote) {
+            return;
+        }
+        Brain<?> brain = null;
+        if (entity instanceof BehavioralHost) {
+            brain = ((BehavioralHost) entity).behavioralBrain();
+        } else if (entity instanceof BrainSlot) {
+            brain = ((BrainSlot) entity).behavioral$brain();
+        }
+        if (brain != null) {
+            brain.halt(entity.isDead ? "removed from the world" : "unloaded");
+        }
+    }
+
     /** Whether a brain replaces this mob's vanilla AI. */
     public static boolean isReplaced(EntityLivingBase entity) {
         return entity instanceof EntityLiving && !(entity instanceof BehavioralHost)

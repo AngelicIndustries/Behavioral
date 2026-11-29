@@ -369,7 +369,7 @@ As of 2026-11-29, on the `porting-framework` branch:
 
 | Phase | State |
 |---|---|
-| 1 Core runtime | Done for walkers, flyers and swimmers (`WalkMotor`, `SteerMotor`); hosts for our entities and for any `EntityLiving` class by mixin. Halt on chunk unload still relies on save and reload. |
+| 1 Core runtime | Done for walkers, flyers and swimmers (`WalkMotor`, `SteerMotor`); hosts for our entities and for any `EntityLiving` class by mixin. A brain halts when its mob leaves the world, unloaded with its chunk or dead, so every task's stop hook runs. |
 | 2 Decision layer | Activities, state machines, teleo-reactive lists, reflexes, a `GoalSelector` with vanilla semantics, boss phases, and JSON tuning with `/behavioral reload`. |
 | 3 Navigation | Time-sliced A* with clearance per body size, vanilla reachability, climbing, 3D and amphibious mobilities, a follower with shortcuts and stuck detection, a per-world search budget, and a per-search cache that reads each cell once and remembers fit and support per position (a 2000-node search in a real world: 2.7 to 1.9 ms for a walker, 7.2 to 2.8 ms for a golem-sized body). JPS, HPA* and Lazy Theta* not done. |
 | 4 Primitives | Vanilla goal library; Couzin flocking, economic escape, proportional navigation, context steering, correlated random walk; arenas, minions, teleports, carrying, throwing and pulling, doors, riding, leading shots, multipart bodies. No statistical tests of turn-angle and step-length distributions yet. |

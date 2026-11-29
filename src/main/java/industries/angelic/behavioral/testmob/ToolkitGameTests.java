@@ -415,6 +415,33 @@ public final class ToolkitGameTests {
             .succeed();
     }
 
+    @GameTest(timeout = 40, description = "a mob's brain halts when its chunk unloads, so its tasks let go")
+    public static void brainsHaltOnUnload(TestContext t) {
+        EntityCow cow = t.spawn(EntityCow::new, 0, 0);
+        int[] halts = { 0 };
+        Hosts.drive(cow, just(p -> new Task<EntityCow>(p) {
+
+            @Override
+            protected Status onTick(Agent<EntityCow> agent) {
+                return Status.RUNNING;
+            }
+
+            @Override
+            protected void onHalt(Agent<EntityCow> agent) {
+                halts[0]++;
+            }
+        }));
+        t.sequence()
+            .waitTicks(3)
+            .then(() -> t.check(halts[0] == 0, "halted before the unload"))
+            // What the world does with a chunk's entities when the chunk unloads.
+            .then(
+                () -> t.world()
+                    .unloadEntities(java.util.Collections.singletonList(cow)))
+            .waitUntil("the brain halted", () -> halts[0] == 1, 10)
+            .succeed();
+    }
+
     @GameTest(timeout = 200, description = "a rider steers a mount along where they look")
     public static void ridersSteerMounts(TestContext t) {
         EntityCow mount = t.spawn(EntityCow::new, -10, 0);
