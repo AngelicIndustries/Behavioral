@@ -463,8 +463,10 @@ public final class Brain<E extends EntityLiving> {
                 return;
             }
             check("rotationYaw", committedYaw, entity.rotationYaw);
-            check("rotationYawHead", committedHeadYaw, entity.rotationYawHead);
-            check("rotationPitch", committedPitch, entity.rotationPitch);
+            if (behavior.checksHead()) {
+                check("rotationYawHead", committedHeadYaw, entity.rotationYawHead);
+                check("rotationPitch", committedPitch, entity.rotationPitch);
+            }
         };
     }
 

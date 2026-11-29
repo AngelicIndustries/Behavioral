@@ -36,6 +36,7 @@ public final class Behavior<E extends EntityLiving> {
     private final boolean ownBookkeeping;
     private final boolean bridge;
     private final boolean checksRotation;
+    private final boolean checksHead;
     private final List<Binding<E, ?>> channels;
     private final List<java.util.function.Consumer<Agent<E>>> deathHooks;
     private final List<DamageFilter<E>> damageFilters;
@@ -60,6 +61,7 @@ public final class Behavior<E extends EntityLiving> {
         this.ownBookkeeping = builder.ownBookkeeping;
         this.bridge = builder.bridge;
         this.checksRotation = builder.checksRotation;
+        this.checksHead = builder.checksHead;
         this.channels = Collections.unmodifiableList(new ArrayList<>(builder.channels));
         this.deathHooks = Collections.unmodifiableList(new ArrayList<>(builder.deathHooks));
         this.damageFilters = Collections.unmodifiableList(new ArrayList<>(builder.damageFilters));
@@ -125,6 +127,14 @@ public final class Behavior<E extends EntityLiving> {
         return checksRotation;
     }
 
+    /**
+     * False when the mob points its own head, e.g. a fish whose head follows its body and pitches to its swim; its body
+     * yaw stays the brain's.
+     */
+    public boolean checksHead() {
+        return checksHead;
+    }
+
     /** What stops blows from landing at all; see {@link DamageFilter}. */
     public List<DamageFilter<E>> damageFilters() {
         return damageFilters;
@@ -184,6 +194,7 @@ public final class Behavior<E extends EntityLiving> {
         private boolean ownBookkeeping;
         private boolean bridge;
         private boolean checksRotation = true;
+        private boolean checksHead = true;
         private final List<Binding<E, ?>> channels = new ArrayList<>();
         private final List<java.util.function.Consumer<Agent<E>>> deathHooks = new ArrayList<>();
         private final List<DamageFilter<E>> damageFilters = new ArrayList<>();
@@ -261,6 +272,12 @@ public final class Behavior<E extends EntityLiving> {
         /** The mob's own mechanics turn it; see {@link Behavior#checksRotation()}. */
         public Builder<E> rotationOwnedByMob() {
             checksRotation = false;
+            return this;
+        }
+
+        /** The mob points its own head, as a fish does along its swim; see {@link Behavior#checksHead()}. */
+        public Builder<E> headOwnedByMob() {
+            checksHead = false;
             return this;
         }
 
