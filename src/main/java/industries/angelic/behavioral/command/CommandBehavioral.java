@@ -53,7 +53,7 @@ public final class CommandBehavioral extends CommandBase {
     @Override
     public String getCommandUsage(ICommandSender sender) {
         return "/behavioral <test [all|name|stop] | traits [id] | toggle <activity> [id] | banners [id] | watch [id] | unwatch | spawn [count] | "
-            + "set <key> <value|clear> | report | dump [id] | replace [name on|off] | bridge <entity> | reload | tuning [mod/mob]>";
+            + "set <key> <value|clear> | report | dump [id] | replace [name|all on|off] | bridge <entity> | mobs [filter] | reload | tuning [mod/mob]>";
     }
 
     @Override
@@ -112,6 +112,9 @@ public final class CommandBehavioral extends CommandBase {
             case "bridge":
                 bridge(sender, args);
                 break;
+            case "mobs":
+                mobs(sender, args);
+                break;
             case "banners":
                 if (args.length > 1) {
                     // Print one entity's banner as plain text, e.g. from the server console.
@@ -148,6 +151,7 @@ public final class CommandBehavioral extends CommandBase {
                 "banners",
                 "replace",
                 "bridge",
+                "mobs",
                 "reload",
                 "tuning")
             : args.length == 2 && args[0].equals("replace") ? getListOfStringsMatchingLastWord(args, replacementNames())
@@ -196,13 +200,42 @@ public final class CommandBehavioral extends CommandBase {
             }
             return;
         }
+        if (args.length >= 3 && args[1].equals("all") && (args[2].equals("on") || args[2].equals("off"))) {
+            int mobs = 0;
+            for (Replacements.Replacement<?> each : Replacements.all()) {
+                each.setEnabled(args[2].equals("on"));
+                mobs += Hosts.reresolve(each.type());
+            }
+            send(sender, "Every replacement " + args[2] + ", " + mobs + " loaded mobs switched over");
+            return;
+        }
         Replacements.Replacement<?> replacement = Replacements.named(args[1]);
         if (replacement == null || args.length < 3 || !(args[2].equals("on") || args[2].equals("off"))) {
-            throw new WrongUsageException("/behavioral replace <name> <on|off>");
+            throw new WrongUsageException("/behavioral replace <name|all> <on|off>");
         }
         replacement.setEnabled(args[2].equals("on"));
         int mobs = Hosts.reresolve(replacement.type());
         send(sender, replacement.name() + " " + args[2] + ", " + mobs + " loaded mobs switched over");
+    }
+
+    /** Lists the names of living entities, as /summon and the bridge take them, containing {@code filter}. */
+    private static void mobs(ICommandSender sender, String[] args) {
+        String filter = args.length > 1 ? args[1].toLowerCase(java.util.Locale.ROOT) : "";
+        List<String> names = new ArrayList<>();
+        for (Object o : net.minecraft.entity.EntityList.stringToClassMapping.entrySet()) {
+            java.util.Map.Entry<?, ?> entry = (java.util.Map.Entry<?, ?>) o;
+            if (entry.getValue() instanceof Class && EntityLiving.class.isAssignableFrom((Class<?>) entry.getValue())
+                && entry.getKey()
+                    .toString()
+                    .toLowerCase(java.util.Locale.ROOT)
+                    .contains(filter)) {
+                names.add(
+                    entry.getKey()
+                        .toString());
+            }
+        }
+        java.util.Collections.sort(names);
+        send(sender, names.size() + " mobs: " + String.join(", ", names));
     }
 
     /** Runs a mob's own AI inside a brain until the server stops; the config's bridge list makes it stay. */
