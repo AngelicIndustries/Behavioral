@@ -134,8 +134,9 @@ connection), and run steps. For parity:
 * `t.lanes(n, halfLength)` walls the arena into lanes, so vanilla and ported mobs run side by side without seeing
   each other; roof them for mobs that need the dark.
 * `t.parity(metric)` collects samples from both; `check(absolute, relative)` passes when the means differ by no more
-  than the largest of the two tolerances and twice the standard error of the difference, so noisy measurements need
-  more trials rather than looser tolerances; `report()` only records. Results go to the log and to
+  than the largest of the two tolerances and three standard errors of the difference, so noisy measurements need
+  more trials rather than looser tolerances (three, because a full run checks a few dozen measurements);
+  `report()` only records. Results go to the log and to
   `run/gametest/gametest-results/parity.txt`.
 * `TestPlayer.undying()`, `hits()`, `firstHitTick()` and `attacks()` measure combat.
 * Every brain counts foreign writes: changes to the body's yaw, head yaw or pitch between brain ticks.
@@ -144,6 +145,8 @@ Known differences from vanilla:
 
 * Vanilla zombies sometimes stand next to a player without attacking, when the path to them comes back empty; the
   port doesn't.
+* Bridged slimes may hit slightly more often than vanilla ones: about 4.9 against 4.1 hits in 20 seconds over four
+  runs, within the tolerance in three of them.
 * Vanilla squids spend several times longer out of the water than the port (about 75 ticks against 15 in 30
   seconds). Not explained yet, so it is reported rather than checked.
 * Not ported yet: zombies walking through villages at night and breaking doors on hard, the pig's carrot

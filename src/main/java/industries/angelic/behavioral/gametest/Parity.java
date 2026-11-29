@@ -9,8 +9,9 @@ import industries.angelic.behavioral.Behavioral;
 /**
  * One measurement taken from vanilla mobs and from their Behavioral replacements in the same scenario, compared by
  * mean. A port passes when the means differ by no more than the largest of an absolute tolerance, a relative one,
- * and twice the standard error of the difference, so noisy measurements need more trials rather than looser
- * tolerances. Each comparison is logged and written to {@code gametest-results/parity.txt}.
+ * and three standard errors of the difference, so noisy measurements need more trials rather than looser
+ * tolerances. Three rather than two because a full run checks a few dozen measurements: at two, one of them would
+ * fail by chance about every run. Each comparison is logged and written to {@code gametest-results/parity.txt}.
  */
 public final class Parity {
 
@@ -39,7 +40,7 @@ public final class Parity {
         double v = mean(vanilla);
         double p = mean(port);
         double standardError = Math.sqrt(variance(vanilla) / vanilla.size() + variance(port) / port.size());
-        double allowed = Math.max(Math.max(absolute, Math.abs(v) * relative), 2 * standardError);
+        double allowed = Math.max(Math.max(absolute, Math.abs(v) * relative), 3 * standardError);
         boolean pass = Math.abs(p - v) <= allowed;
         verdict = (pass ? "ok" : "OUT OF RANGE") + String.format(Locale.ROOT, ", allowed %.2f", allowed);
         Behavioral.LOG.info("[gametest] parity {}", summary());
