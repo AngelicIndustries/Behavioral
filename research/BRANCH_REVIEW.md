@@ -21,17 +21,19 @@ Over 40 commits, about 22,000 lines, most of them tests and ports. In order of d
 | Backports | Modern goals and modern brains (memories with expiry, sensors, activities, schedules) on 1.7.10 mobs | `compat/modern/` |
 | Tuning, saving | JSON-tuned parameters with `/behavioral reload`; versioned saved memory | `core/tune/`, `entity/MemoryCodec.java` |
 | Testing | A game test runner with scripted real players, lanes, and parity by mean and standard error | `gametest/` |
+| Survey | `/behavioral survey`: every registered mob's AI path, goals, helpers, overrides, self-turning (from bytecode), parts and a suggested route; the pack's 528 mobs inventoried | `command/Survey.java`, `research/PACK_INVENTORY.md` |
 
 `docs/PORTING.md` is the guide, `research/FRAMEWORK_BRIEF.md` section 9 the status by phase,
-`research/PORTING_SURVEY.md` the pack's needs and where each stands, `research/ECS_STUDY.md` why there is no ECS.
+`research/PORTING_SURVEY.md` the pack's needs and where each stands, `research/PACK_INVENTORY.md` every pack mob by
+route, `research/ECS_STUDY.md` why there is no ECS.
 
 ## How to check it
 
 * Unit tests (173, Minecraft-free core plus the memory codec): `./gradlew test`.
-* Game tests (78, headless server, fresh world each run, about 30 minutes): `./gradlew runServer -PgameTests`, or
+* Game tests (79, headless server, fresh world each run, about 30 minutes): `./gradlew runServer -PgameTests`, or
   a comma-separated list of name prefixes such as `-PgameTests=zombie,village`. Results and parity numbers are in
   the log and `run/gametest/gametest-results/parity.txt`; a failing test leaves each mob's trace in
-  `run/gametest/logs/behavioral/gametest/`. The last full run passed all 78.
+  `run/gametest/logs/behavioral/gametest/`. The last full run passed all 78 then on the branch; the survey's test was added after.
 * In the pack: put the jar in, then `/behavioral replace all on`, `/behavioral bridge <mob>` for mod mobs, and
   `/behavioral report` for costs and foreign writes. Checked through the harness pack instance: 30 brains, ported
   vanilla mobs and bridged ones from six mods, cost 1.4 ms a tick together with no foreign writes and no errors.
