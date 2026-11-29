@@ -92,7 +92,11 @@ through the mob's own task lists on its first tick: a spare mob of the class, bu
 constructor adds, and every goal past those (usually added when the mob joined the world) runs as an
 `Injected.ForeignGoal` after the port's own, at its priority and with its mutex bits as flags. What it tells the
 vanilla helpers becomes its requests, and one that claims movement keeps the vanilla navigator going. Goals a mod
-adds from the constructor itself can't be told apart and are dropped.
+adds from the constructor itself can't be told apart and are dropped. Each mob class's injected goals are logged
+once. In the Adventura Arcana pack ten vanilla classes have some: Biomes O' Plenty's armour tempting on farm
+animals, Netherlicious's golems watching piglins, Salty Mod's own grass eating on sheep, Eyes in the Shadows' and
+MobRewind's targets on wolves and villagers, and more. A mod that removes a vanilla goal to put its own in its place
+isn't noticed: the port's version of the removed goal still runs beside the replacement.
 
 Some mobs keep AI outside their AI tick. The enderman turns to its target in `onLivingUpdate`; a small mixin
 (`MixinEntityEnderman`) skips that while a brain drives it. Mod mobs that steer from `onLivingUpdate` need the same
