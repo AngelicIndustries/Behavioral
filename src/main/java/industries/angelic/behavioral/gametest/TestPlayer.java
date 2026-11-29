@@ -41,6 +41,8 @@ public final class TestPlayer {
     private long ticks;
     private float lastHealth = -1;
     private int attacks;
+    private float steerForward;
+    private float steerYaw = Float.NaN;
     private static final java.util.Map<EntityPlayerMP, TestPlayer> BY_ENTITY = new java.util.WeakHashMap<>();
 
     private TestPlayer(EntityPlayerMP entity) {
@@ -64,6 +66,19 @@ public final class TestPlayer {
         TestPlayer testPlayer = new TestPlayer(player);
         BY_ENTITY.put(player, testPlayer);
         return testPlayer;
+    }
+
+    /** Mounts an entity, the way right-clicking a saddled pig does. */
+    public TestPlayer ride(Entity mount) {
+        entity.mountEntity(mount);
+        return this;
+    }
+
+    /** While riding, holds the forward key at {@code forward} (-1 to 1) and looks along {@code yaw}. */
+    public TestPlayer steer(float forward, float yaw) {
+        steerForward = forward;
+        steerYaw = yaw;
+        return this;
     }
 
     /** How often something tried to hurt the player, whether or not it landed. */
@@ -185,6 +200,17 @@ public final class TestPlayer {
                 entity.rotationYaw = Angles.yawToward(dx, dz);
                 entity.rotationYawHead = entity.rotationYaw;
             }
+        }
+        if (entity.ridingEntity != null) {
+            // What a riding client sends as its inputs.
+            entity.moveForward = steerForward;
+            if (!Float.isNaN(steerYaw)) {
+                entity.rotationYaw = steerYaw;
+                entity.rotationYawHead = steerYaw;
+            }
+            entity.moveStrafing = 0f;
+            entity.onUpdateEntity();
+            return;
         }
         entity.moveForward = walking ? 1f : 0f;
         entity.moveStrafing = 0f;

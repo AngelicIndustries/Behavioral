@@ -97,6 +97,7 @@ public abstract class BehavioralCreature extends EntityCreature implements Behav
     @Override
     public void onDeath(DamageSource source) {
         super.onDeath(source);
+        // The event router already ran the death hooks; halting twice does nothing.
         Brain<?> b = behavioralBrain();
         if (b != null) {
             b.halt("death");

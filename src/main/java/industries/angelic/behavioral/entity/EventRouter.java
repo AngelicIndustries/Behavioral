@@ -2,6 +2,7 @@ package industries.angelic.behavioral.entity;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
@@ -24,5 +25,17 @@ public final class EventRouter {
         Entity cause = event.source.getEntity();
         brain.post(
             new Hurt(event.source, event.ammount, cause instanceof EntityLivingBase ? (EntityLivingBase) cause : null));
+    }
+
+    /** Lowest priority, so only deaths no other mod cancelled. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onDeath(LivingDeathEvent event) {
+        if (event.isCanceled() || event.entityLiving.worldObj.isRemote) {
+            return;
+        }
+        Brain<?> brain = Hosts.brainOf(event.entityLiving);
+        if (brain != null) {
+            brain.died();
+        }
     }
 }

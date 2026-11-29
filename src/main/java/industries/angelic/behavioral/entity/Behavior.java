@@ -10,6 +10,7 @@ import java.util.function.Function;
 
 import net.minecraft.entity.EntityLiving;
 
+import industries.angelic.behavioral.core.Agent;
 import industries.angelic.behavioral.core.Sensor;
 import industries.angelic.behavioral.core.channel.Channel;
 import industries.angelic.behavioral.core.channel.ChannelSink;
@@ -35,6 +36,7 @@ public final class Behavior<E extends EntityLiving> {
     private final boolean ownBookkeeping;
     private final boolean checksRotation;
     private final List<Binding<E, ?>> channels;
+    private final List<java.util.function.Consumer<Agent<E>>> deathHooks;
 
     private Behavior(Builder<E> builder) {
         this.root = builder.root;
@@ -56,6 +58,7 @@ public final class Behavior<E extends EntityLiving> {
         this.ownBookkeeping = builder.ownBookkeeping;
         this.checksRotation = builder.checksRotation;
         this.channels = Collections.unmodifiableList(new ArrayList<>(builder.channels));
+        this.deathHooks = Collections.unmodifiableList(new ArrayList<>(builder.deathHooks));
     }
 
     public static <E extends EntityLiving> Builder<E> builder(Node<E> root) {
@@ -110,6 +113,11 @@ public final class Behavior<E extends EntityLiving> {
         return checksRotation;
     }
 
+    /** What to do when the mob dies, before its brain halts: dismiss minions, drop what it carries. */
+    public List<java.util.function.Consumer<Agent<E>>> deathHooks() {
+        return deathHooks;
+    }
+
     /** Extra channels for mob-specific actuators, beyond moving and looking. */
     public List<Binding<E, ?>> channels() {
         return channels;
@@ -159,6 +167,7 @@ public final class Behavior<E extends EntityLiving> {
         private boolean ownBookkeeping;
         private boolean checksRotation = true;
         private final List<Binding<E, ?>> channels = new ArrayList<>();
+        private final List<java.util.function.Consumer<Agent<E>>> deathHooks = new ArrayList<>();
 
         private Builder(Node<E> root) {
             this.root = Objects.requireNonNull(root, "root");
@@ -215,6 +224,12 @@ public final class Behavior<E extends EntityLiving> {
         public <R> Builder<E> channel(Channel<R> channel, Function<E, ChannelSink<R>> sink) {
             channels
                 .add(new Binding<>(Objects.requireNonNull(channel, "channel"), Objects.requireNonNull(sink, "sink")));
+            return this;
+        }
+
+        /** Runs when the mob dies, before its brain halts. */
+        public Builder<E> onDeath(java.util.function.Consumer<Agent<E>> hook) {
+            deathHooks.add(Objects.requireNonNull(hook, "hook"));
             return this;
         }
 

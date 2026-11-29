@@ -57,6 +57,11 @@ public final class NavProfile {
         return mobility instanceof Ground ? with(((Ground) mobility).avoidingWater(avoid)) : this;
     }
 
+    /** The same profile, with every path kept inside a region, e.g. a boss's arena. */
+    public NavProfile within(industries.angelic.behavioral.core.nav.Region region) {
+        return with(industries.angelic.behavioral.core.nav.Restricted.to(mobility, region));
+    }
+
     public NavProfile withBudget(int maxNodes, int nodesPerTick) {
         return new NavProfile(mobility, avoidSun, range, maxNodes, nodesPerTick, weight);
     }

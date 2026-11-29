@@ -169,6 +169,20 @@ public final class Brain<E extends EntityLiving> {
         hasCommitted = false;
     }
 
+    /** The mob died: run the behaviour's death hooks, then halt. */
+    public void died() {
+        if (!failed) {
+            for (java.util.function.Consumer<Agent<E>> hook : behavior.deathHooks()) {
+                try {
+                    hook.accept(agent);
+                } catch (RuntimeException e) {
+                    Behavioral.LOG.error("A death hook of {} failed", entity, e);
+                }
+            }
+        }
+        halt("death");
+    }
+
     public void halt(String reason) {
         if (!failed) {
             agent.halt(reason);

@@ -70,6 +70,25 @@ public final class Hosts {
         return count;
     }
 
+    /**
+     * Drives one mob with a behaviour of its own, whatever its class: for testing primitives on vanilla mobs, or for
+     * a mod that wants a single mob to behave differently. Call before its first tick or any time after; a brain it
+     * had is halted.
+     */
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    public static <E extends EntityLiving> Brain<E> drive(E entity, Behavior<? super E> behavior) {
+        BrainSlot slot = (BrainSlot) entity;
+        Brain<?> old = slot.behavioral$brain();
+        if (old != null) {
+            old.halt("driven by another behaviour");
+        }
+        Brain<E> brain = new Brain(entity, behavior);
+        slot.behavioral$setBrain(brain);
+        slot.behavioral$setResolved(true);
+        slot.behavioral$setKeepVanilla(false);
+        return brain;
+    }
+
     /** Keeps one mob on vanilla AI even though its class is replaced. Call before its first tick. */
     public static void keepVanilla(EntityLiving entity) {
         BrainSlot slot = (BrainSlot) entity;
