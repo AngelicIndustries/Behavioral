@@ -79,7 +79,7 @@ public class Config {
         }
         for (Replacements.Replacement<?> replacement : Replacements.all()) {
             if (replacement.name()
-                .startsWith("bridge.")) {
+                .startsWith("bridge.") || !replacement.isSwitchable()) {
                 continue;
             }
             replacement.setEnabled(

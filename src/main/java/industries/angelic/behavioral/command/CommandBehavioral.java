@@ -164,7 +164,9 @@ public final class CommandBehavioral extends CommandBase {
     private static String[] replacementNames() {
         List<String> names = new ArrayList<>();
         for (Replacements.Replacement<?> replacement : Replacements.all()) {
-            names.add(replacement.name());
+            if (replacement.isSwitchable()) {
+                names.add(replacement.name());
+            }
         }
         return names.toArray(new String[0]);
     }
@@ -193,7 +195,9 @@ public final class CommandBehavioral extends CommandBase {
             for (Replacements.Replacement<?> replacement : Replacements.all()) {
                 send(
                     sender,
-                    (replacement.isEnabled() ? EnumChatFormatting.GREEN + "on  " : EnumChatFormatting.GRAY + "off ")
+                    (!replacement.isSwitchable() ? EnumChatFormatting.AQUA + "own "
+                        : replacement.isEnabled() ? EnumChatFormatting.GREEN + "on  "
+                            : EnumChatFormatting.GRAY + "off ")
                         + EnumChatFormatting.WHITE
                         + replacement.name()
                         + EnumChatFormatting.GRAY
@@ -206,14 +210,18 @@ public final class CommandBehavioral extends CommandBase {
         if (args.length >= 3 && args[1].equals("all") && (args[2].equals("on") || args[2].equals("off"))) {
             int mobs = 0;
             for (Replacements.Replacement<?> each : Replacements.all()) {
-                each.setEnabled(args[2].equals("on"));
-                mobs += Hosts.reresolve(each.type());
+                if (each.isSwitchable()) {
+                    each.setEnabled(args[2].equals("on"));
+                    mobs += Hosts.reresolve(each.type());
+                }
             }
             send(sender, "Every replacement " + args[2] + ", " + mobs + " loaded mobs switched over");
             return;
         }
         Replacements.Replacement<?> replacement = Replacements.named(args[1]);
-        if (replacement == null || args.length < 3 || !(args[2].equals("on") || args[2].equals("off"))) {
+        if (replacement == null || !replacement.isSwitchable()
+            || args.length < 3
+            || !(args[2].equals("on") || args[2].equals("off"))) {
             throw new WrongUsageException("/behavioral replace <name|all> <on|off>");
         }
         replacement.setEnabled(args[2].equals("on"));

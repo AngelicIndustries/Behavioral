@@ -59,7 +59,7 @@ public class CommonProxy {
         GameTests.register(TestCowGameTests.class);
         VanillaReplacements.register();
         industries.angelic.behavioral.host.Replacements
-            .register("behavioral.testgazelle", EntityTestGazelle.class, EntityTestGazelle.BEHAVIOR, true);
+            .own("behavioral.testgazelle", EntityTestGazelle.class, EntityTestGazelle.BEHAVIOR);
         GameTests.register(ZombieGameTests.class);
         GameTests.register(SpiderGameTests.class);
         GameTests.register(LegacyGameTests.class);

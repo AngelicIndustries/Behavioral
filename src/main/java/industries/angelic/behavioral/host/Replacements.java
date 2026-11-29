@@ -30,11 +30,27 @@ public final class Replacements {
      */
     public static synchronized <E extends EntityLiving> Replacement<E> register(String name, Class<? extends E> type,
         Behavior<E> behavior, boolean enabled) {
+        return add(name, type, behavior, enabled, true);
+    }
+
+    /**
+     * A mod's own mob, whose AI is this behaviour and nothing else: always on, with no config switch, since turning
+     * it off would leave the mob without AI.
+     *
+     * @param name a stable name for reports, e.g. {@code mobrewind.gazelle}
+     */
+    public static synchronized <E extends EntityLiving> Replacement<E> own(String name, Class<? extends E> type,
+        Behavior<E> behavior) {
+        return add(name, type, behavior, true, false);
+    }
+
+    private static <E extends EntityLiving> Replacement<E> add(String name, Class<? extends E> type,
+        Behavior<E> behavior, boolean enabled, boolean switchable) {
         Objects.requireNonNull(name, "name");
         if (BY_NAME.containsKey(name) || BY_CLASS.containsKey(type)) {
             throw new IllegalStateException("A replacement for " + name + " or " + type.getName() + " exists");
         }
-        Replacement<E> replacement = new Replacement<>(name, type, behavior, enabled);
+        Replacement<E> replacement = new Replacement<>(name, type, behavior, enabled, switchable);
         BY_CLASS.put(type, replacement);
         BY_NAME.put(name, replacement);
         return replacement;
@@ -74,14 +90,22 @@ public final class Replacements {
         private final Class<? extends E> type;
         private final Behavior<E> behavior;
         private final boolean enabledByDefault;
+        private final boolean switchable;
         private volatile boolean enabled;
 
-        private Replacement(String name, Class<? extends E> type, Behavior<E> behavior, boolean enabled) {
+        private Replacement(String name, Class<? extends E> type, Behavior<E> behavior, boolean enabled,
+            boolean switchable) {
             this.name = name;
             this.type = type;
             this.behavior = behavior;
             this.enabledByDefault = enabled;
+            this.switchable = switchable;
             this.enabled = enabled;
+        }
+
+        /** False for a mod's own mob ({@link Replacements#own}), which is always on. */
+        public boolean isSwitchable() {
+            return switchable;
         }
 
         public String name() {
@@ -107,7 +131,9 @@ public final class Replacements {
 
         /** Takes effect for mobs that haven't been ticked yet; running mobs keep what they have until reloaded. */
         public void setEnabled(boolean enabled) {
-            this.enabled = enabled;
+            if (switchable) {
+                this.enabled = enabled;
+            }
         }
     }
 }
