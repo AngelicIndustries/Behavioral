@@ -8,6 +8,7 @@ import industries.angelic.behavioral.core.nav.Ground;
 import industries.angelic.behavioral.core.node.Status;
 import industries.angelic.behavioral.core.node.Task;
 import industries.angelic.behavioral.core.steer.ContextMap;
+import industries.angelic.behavioral.core.steer.CorrelatedWalk;
 import industries.angelic.behavioral.entity.Walker;
 
 /**
@@ -50,8 +51,7 @@ public class RandomWalk<E extends EntityLiving> extends Task<E> {
             return Status.SUCCESS;
         }
         E body = agent.host();
-        heading += (float) agent.random()
-            .nextGaussian() * turnSigma;
+        heading = CorrelatedWalk.turn(heading, turnSigma, agent.random());
         map.clear();
         map.addInterest(heading, 1f, 90f);
         Obstacles.mark(map, body, ground.resized(body.width, body.height), 1.2);
