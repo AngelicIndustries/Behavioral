@@ -365,16 +365,16 @@ Taken on 2026-11-04:
 
 ## 9. Status
 
-As of 2026-11-29, on the `porting-framework` branch:
+As of 2026-11-30, on the `porting-framework` branch:
 
 | Phase | State |
 |---|---|
 | 1 Core runtime | Done for walkers, flyers and swimmers (`WalkMotor`, `SteerMotor`); hosts for our entities and for any `EntityLiving` class by mixin. Halt on chunk unload still relies on save and reload. |
-| 2 Decision layer | Activities, state machines, teleo-reactive lists, reflexes, and a `GoalSelector` with vanilla semantics. JSON tuning and `/behavioral reload` not started. |
+| 2 Decision layer | Activities, state machines, teleo-reactive lists, reflexes, a `GoalSelector` with vanilla semantics, boss phases, and JSON tuning with `/behavioral reload`. |
 | 3 Navigation | Time-sliced A* with clearance per body size, vanilla reachability, climbing, 3D and amphibious mobilities, a follower with shortcuts and stuck detection. JPS, HPA* and Lazy Theta* not done. |
-| 4 Primitives | Vanilla goal library; Couzin flocking, economic escape, proportional navigation, context steering, correlated random walk. No statistical tests of turn-angle and step-length distributions yet. |
-| 5 Backport adapters | The legacy bridge runs 1.7.10 goals as they are. The modern Goal/Brain adapters are not started. |
+| 4 Primitives | Vanilla goal library; Couzin flocking, economic escape, proportional navigation, context steering, correlated random walk; arenas, minions, teleports, carrying, riding, leading shots, multipart bodies. No statistical tests of turn-angle and step-length distributions yet. |
+| 5 Backport adapters | The legacy bridge runs 1.7.10 goals as they are; `compat.modern` runs modern-style goals with modern base goals. The modern Brain (memories, sensors, schedules) has no adapter yet. |
 | P Parity | Within 1.7.10: vanilla versus port in the same scenario, compared by mean and standard error. The 1.20.1 recorder is not started. |
-| 9 Foreign mobs | Replacement registry with config switches, both AI paths, the bridge, native ports of seven vanilla mobs. Goals other mods inject survive only through the bridge so far. |
+| 9 Foreign mobs | Replacement registry with config switches, both AI paths, the bridge, native ports of twelve vanilla mobs. Goals other mods inject survive only through the bridge so far. |
 
 `research/PORTING_SURVEY.md` lists what the pack's mobs still need.

@@ -61,7 +61,23 @@ Old-AI vanilla mobs port as tasks with vanilla's numbers. `CreatureOldAi` is `En
 mob's own `findPlayerToAttack` and `attackEntity`, so a mod's old-AI creature can move onto it before its policies
 are rewritten. `SpiderBehavior` is the example.
 
-Native ports so far, each with game tests against vanilla: zombie, spider, skeleton, cow, wolf, squid, ghast.
+Native ports so far, each with game tests: zombie, spider, skeleton, cow, wolf, squid, ghast, creeper, blaze,
+zombie pigman, enderman, cave spider. Most also have parity tests against vanilla.
+
+Some mobs keep AI outside their AI tick. The enderman turns to its target in `onLivingUpdate`; a small mixin
+(`MixinEntityEnderman`) skips that while a brain drives it. Mod mobs that steer from `onLivingUpdate` need the same
+treatment, which the foreign-write check finds for them.
+
+### Modern goals
+
+For mobs backported from modern versions, `compat.modern` takes goals written the modern way: `ModernGoal` has
+`canUse`, `canContinueToUse`, `start`, `stop`, `tick` and sets its flags in its constructor. Goals reach the mob's
+shared controls through `navigation()`, `moveControl()`, `lookControl()` and `jumpControl()`, which become the
+brain's requests once a tick through `ModernGoals.controls()`. The common base goals are there with modern numbers:
+float, melee attack (with modern's working attack cooldown), random stroll, look at player, random look around,
+panic, move to block, hurt by target, nearest attackable target. A modern mob's custom move control becomes its
+motor (`SteerMotor` for flyers and swimmers). Porting a goal is mostly replacing `mob.getNavigation()` with
+`navigation()`. `compat.modern.ModernGameTests` has a zombie and a foraging pig on modern goals.
 
 ### 3. Native activities: describe what the mob wants
 
@@ -84,6 +100,37 @@ Primitives taken from the literature (`core.steer`, `entity.act`):
 * `ContextMap`: Fray's context steering. Behaviours write interest and danger per heading instead of averaging
   vectors, so "go there" and "not into that wall" combine.
 * `RandomWalk`: a correlated random walk (Kareiva and Shigesada 1983).
+
+For bosses and complex mod mobs (`core.node`, `core.nav`, `core.steer`, `entity.act`, `entity.body`):
+
+* `Phases`: a state machine that moves on, never back, as health falls past thresholds, with entry actions.
+* `Region` and `NavProfile.within(region)`: keep every path inside an arena or territory.
+* `Minions`: summon with a cap, send after the master's target, dismiss when the master dies
+  (`Behavior.Builder.onDeath`).
+* `Teleport`: enderman-style teleports onto open, dry ground, through `EnderTeleportEvent`.
+* `Carry`: hold another entity in front of the carrier without the rider slot, released whenever the task stops.
+* `RiderControl`: a player steers a mount with their movement keys and view.
+* `Projectiles` and `Ballistics`: shots that lead a moving target, with gravity and drag.
+* `SegmentedBody` with `Chain`: hitbox parts that trail the head at a fixed spacing and bend limit, for serpents.
+  A mixin on `Chunk` lets entity searches find parts far from their mob's own box, which vanilla doesn't.
+
+## Tuning
+
+Structure stays in Java; numbers become `Param`s of a `Tuning`, with a default, range and unit:
+
+```java
+static final Tuning TUNING = Tuning.of("mymod", "deer");
+static final Param FLEE_SPEED = TUNING.number("flee.speed", 1.6, 0.5, 3, "x speed");
+```
+
+Code reads `FLEE_SPEED.get()` each time; activities take parameters for inertia, minimum run time, retry wait and
+cooldown. Overrides go in `config/behavioral/<mod>/<mob>.json`, a flat object of names to numbers. Each load writes
+`<mob>.defaults.json` beside it listing every parameter. Unknown names, wrong types and values out of range are
+reported and keep the default. Reload on a running server:
+
+```
+/behavioral reload
+```
 
 ## Bodies
 
@@ -155,6 +202,7 @@ is an improvement. Differences found so far:
 ## What is missing
 
 `research/PORTING_SURVEY.md` ranks what the pack's mobs need and Behavioral doesn't have yet. The largest gaps
-left: multipart bodies, grab-and-carry, player riding and flight control, boss arenas and phase scripts, summoning,
-teleporting, a projectile library beyond the mob's own ranged attack, item and block interaction helpers, and
-runtime transforms. Taming, breeding and herding now have primitives, from the vanilla goals and `Herd`.
+left: item and block interaction helpers, runtime transforms (one mob switching body and goals mid-life),
+directional damage gating, effects that own a player's motion (grabs and flings), and day and light senses beyond
+the vanilla sun goals. Taming, breeding, herding, multipart bodies, carrying, riding, arenas, phases, summons,
+teleports and leading shots have primitives now.

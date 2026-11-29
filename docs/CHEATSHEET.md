@@ -136,14 +136,35 @@ Turn the zombie port on or off:
 ```
 
 The native ports: `minecraft.zombie`, `minecraft.spider`, `minecraft.skeleton`, `minecraft.cow`, `minecraft.wolf`,
-`minecraft.squid`, `minecraft.ghast`. Bridged vanilla mobs: `minecraft.slime.legacy`, `minecraft.witch.legacy`,
-`minecraft.chicken.legacy`. The research probe: `experimental.pig`.
+`minecraft.squid`, `minecraft.ghast`, `minecraft.creeper`, `minecraft.blaze`, `minecraft.zombie_pigman`,
+`minecraft.enderman`, `minecraft.cave_spider`. Bridged vanilla mobs: `minecraft.slime.legacy`,
+`minecraft.witch.legacy`, `minecraft.chicken.legacy`, `minecraft.silverfish.legacy`. The research probe:
+`experimental.pig`.
 
 Run any mob's own AI inside a brain until the server stops, by its `/summon` name; the config's `bridge` list makes
 it stay:
 
 ```
 /behavioral bridge Creeper
+```
+
+## Tuning
+
+Behaviour numbers live in `config/behavioral/<mod>/<mob>.json`; every load writes `<mob>.defaults.json` beside it
+with each parameter's default, range and unit. Reapply the files on a running server:
+
+```
+/behavioral reload
+```
+
+List the tunings, then one tuning's values:
+
+```
+/behavioral tuning
+```
+
+```
+/behavioral tuning behavioral/testcow
 ```
 
 ## Game tests
@@ -196,5 +217,6 @@ VERSION=0.1.0 ./gradlew runServer -PgameTests=testcow
 VERSION=0.1.0 ./gradlew runServer -PgameTests=zombie,spider
 ```
 
-The groups: `testcow`, `zombie`, `spider`, `legacy`, `flyandswim`, `petandfarm`, `herd`. Parity results go to
+The groups: `testcow`, `zombie`, `spider`, `legacy`, `flyandswim`, `petandfarm`, `monster`, `herd`, `toolkit`,
+`modern`, `serpent`, `tuning`. Parity results go to
 `run/gametest/gametest-results/parity.txt`.
