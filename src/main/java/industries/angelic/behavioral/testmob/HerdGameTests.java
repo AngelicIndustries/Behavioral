@@ -10,13 +10,19 @@ import industries.angelic.behavioral.Behavioral;
 import industries.angelic.behavioral.gametest.GameTest;
 import industries.angelic.behavioral.gametest.TestContext;
 import industries.angelic.behavioral.gametest.TestPlayer;
+import industries.angelic.behavioral.host.Hosts;
 
 /** The research primitives on the experimental pig: herding and economic fleeing. */
 public final class HerdGameTests {
 
-    public static final String PIG = "experimental.pig";
-
     private HerdGameTests() {}
+
+    /** A pig driven by the experimental behaviour; vanilla pigs have a port of their own. */
+    private static EntityPig pig(TestContext t, double dx, double dz) {
+        EntityPig pig = t.spawn(EntityPig::new, dx, dz);
+        Hosts.drive(pig, HerdPigBehavior.BEHAVIOR);
+        return pig;
+    }
 
     private static double spread(List<EntityPig> pigs) {
         double cx = 0;
@@ -32,29 +38,50 @@ public final class HerdGameTests {
         return sum / pigs.size();
     }
 
+    /** The mean distance from each pig to its nearest neighbour. */
+    private static double nearestNeighbour(List<EntityPig> pigs) {
+        double sum = 0;
+        for (EntityPig pig : pigs) {
+            double nearest = Double.MAX_VALUE;
+            for (EntityPig other : pigs) {
+                if (other != pig) {
+                    nearest = Math.min(nearest, pig.getDistanceToEntity(other));
+                }
+            }
+            sum += nearest;
+        }
+        return sum / pigs.size();
+    }
+
     @GameTest(timeout = 700, description = "scattered experimental pigs gather into a herd")
     public static void pigsGatherIntoAHerd(TestContext t) {
-        t.replace(PIG);
         t.player("Watcher", 0, 22)
             .gameMode(WorldSettings.GameType.CREATIVE);
         List<EntityPig> pigs = new ArrayList<>();
         for (int i = 0; i < 10; i++) {
             double angle = Math.PI * 2 * i / 10;
-            pigs.add(t.spawn(EntityPig::new, Math.cos(angle) * 9, Math.sin(angle) * 9));
+            pigs.add(pig(t, Math.cos(angle) * 9, Math.sin(angle) * 9));
         }
-        double[] start = new double[1];
+        double[] start = new double[2];
         t.sequence()
-            .then(() -> start[0] = spread(pigs))
+            .then(() -> {
+                start[0] = spread(pigs);
+                start[1] = nearestNeighbour(pigs);
+            })
             .waitTicks(600)
             .then(() -> {
                 double end = spread(pigs);
-                Behavioral.LOG.info(
-                    "[gametest] herd spread {} to {} blocks",
-                    String.format("%.1f", start[0]),
-                    String.format("%.1f", end));
-                t.check(
-                    end < start[0] * 0.6,
-                    String.format("the herd stayed apart: %.1f to %.1f blocks", start[0], end));
+                double neighbour = nearestNeighbour(pigs);
+                String report = String.format(
+                    "herd spread %.1f to %.1f blocks, nearest neighbour %.1f to %.1f blocks",
+                    start[0],
+                    end,
+                    start[1],
+                    neighbour);
+                Behavioral.LOG.info("[gametest] {}", report);
+                // Couzin's zones keep neighbours together but may leave two herds rather than one, so the check is
+                // on neighbours, not on the spread around the centre.
+                t.check(neighbour < start[1] * 0.5, report);
             })
             .succeed();
     }
@@ -63,9 +90,8 @@ public final class HerdGameTests {
         timeout = 300,
         description = "a player heading straight at a pig spooks it from farther than one walking past")
     public static void directApproachesSpookFromFarther(TestContext t) {
-        t.replace(PIG);
-        EntityPig direct = t.spawn(EntityPig::new, -18, -14);
-        EntityPig passing = t.spawn(EntityPig::new, -18, 14);
+        EntityPig direct = pig(t, -18, -14);
+        EntityPig passing = pig(t, -18, 14);
         TestPlayer straight = t.player("Straight", 8, -14);
         TestPlayer past = t.player("Past", 8, 21);
         double[] spooked = { 0, 0 };

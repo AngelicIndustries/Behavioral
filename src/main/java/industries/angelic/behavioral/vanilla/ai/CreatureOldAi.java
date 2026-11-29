@@ -129,8 +129,13 @@ public class CreatureOldAi<E extends EntityCreature> extends Task<E> {
         return Status.RUNNING;
     }
 
+    /** Whether the mob has a path to follow, like {@code EntityCreature.hasPath}. */
+    protected boolean hasPath() {
+        return !mover.noPath();
+    }
+
     /** {@code updateWanderPath}: the best of ten spots within 6 blocks by the mob's path weight. */
-    private void stroll(Agent<E> agent) {
+    protected void stroll(Agent<E> agent) {
         E entity = agent.host();
         Random random = entity.getRNG();
         boolean found = false;

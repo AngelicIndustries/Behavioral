@@ -9,6 +9,7 @@ import net.minecraft.entity.monster.EntitySkeleton;
 import net.minecraft.entity.monster.EntitySlime;
 import net.minecraft.entity.monster.EntityWitch;
 import net.minecraft.entity.passive.EntityChicken;
+import net.minecraft.entity.passive.EntityCow;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -16,6 +17,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldSettings;
 
+import industries.angelic.behavioral.Behavioral;
 import industries.angelic.behavioral.gametest.GameTest;
 import industries.angelic.behavioral.gametest.Parity;
 import industries.angelic.behavioral.gametest.TestContext;
@@ -51,14 +53,26 @@ public final class LegacyGameTests {
         return lanes;
     }
 
-    /** Vanilla and bridged mobs in alternate lanes, each with its own undying player; compares hits. */
+    /** Vanilla and replaced mobs in alternate lanes, each with its own undying player; compares hits. */
     static <E extends EntityLiving> void laneDuel(TestContext t, Function<World, E> mob, int mobX, int playerX,
         int window, double absolute, double relative) {
+        laneDuel(t, mob, mobX, playerX, window, absolute, relative, port -> {});
+    }
+
+    /** {@link #laneDuel}, with each mob of the port lanes set up by {@code port} after it spawns. */
+    static <E extends EntityLiving> void laneDuel(TestContext t, Function<World, E> mob, int mobX, int playerX,
+        int window, double absolute, double relative, java.util.function.Consumer<E> port) {
         int[] lanes = darkLanes(t, 8, 14);
         List<TestPlayer> players = new ArrayList<>();
         List<E> mobs = new ArrayList<>();
         for (int i = 0; i < lanes.length; i++) {
-            mobs.add(i % 2 == 0 ? t.spawnVanilla(mob, mobX, lanes[i]) : t.spawn(mob, mobX, lanes[i]));
+            if (i % 2 == 0) {
+                mobs.add(t.spawnVanilla(mob, mobX, lanes[i]));
+            } else {
+                E ported = t.spawn(mob, mobX, lanes[i]);
+                port.accept(ported);
+                mobs.add(ported);
+            }
             players.add(
                 t.player("Lane" + i, playerX, lanes[i])
                     .undying());
@@ -89,7 +103,8 @@ public final class LegacyGameTests {
                         hits.port(player.hits());
                     }
                 }
-                first.check(20, 0.25);
+                // Landing the first hit sooner than vanilla is no fault; hitting more or less often changes the fight.
+                first.atMost(20, 0.25);
                 hits.check(2, 0.25);
             })
             .succeed();
@@ -97,8 +112,15 @@ public final class LegacyGameTests {
 
     @GameTest(timeout = 500, description = "bridged witches throw potions as well as vanilla ones")
     public static void witchesThrowLikeVanilla(TestContext t) {
-        t.replace(VanillaReplacements.WITCH_LEGACY);
-        laneDuel(t, EntityWitch::new, -6, 6, 400, 20, 0.25);
+        laneDuel(
+            t,
+            EntityWitch::new,
+            -6,
+            6,
+            400,
+            20,
+            0.25,
+            witch -> Hosts.drive(witch, LegacyAi.<EntityWitch>behavior()));
     }
 
     @GameTest(timeout = 300, description = "a bridged bat keeps its own flight code, which lives in its AI tick")
@@ -130,10 +152,33 @@ public final class LegacyGameTests {
             .succeed();
     }
 
+    @GameTest(timeout = 300, description = "a bridged wither's heads, which live in its AI tick, shoot at a cow")
+    public static void bridgedWithersShoot(TestContext t) {
+        net.minecraft.entity.boss.EntityWither wither = t
+            .spawnAt(net.minecraft.entity.boss.EntityWither::new, 0, 3, 0, false);
+        EntityCow cow = t.spawn(EntityCow::new, 10, 0);
+        Hosts.drive(wither, LegacyAi.<net.minecraft.entity.boss.EntityWither>behavior());
+        t.sequence()
+            .waitUntil(
+                "a skull is in the air",
+                () -> !t.world()
+                    .getEntitiesWithinAABB(
+                        net.minecraft.entity.projectile.EntityWitherSkull.class,
+                        wither.boundingBox.expand(24, 24, 24))
+                    .isEmpty(),
+                280)
+            .then(
+                () -> Behavioral.LOG.info(
+                    "[gametest] bridged wither: {} foreign writes, from its own flight code",
+                    t.brain(wither)
+                        .foreignWrites()))
+            .succeed();
+    }
+
     @GameTest(timeout = 300, description = "a bridged chicken names its running goals")
     public static void chickenRunsItsOwnGoals(TestContext t) {
-        t.replace(VanillaReplacements.CHICKEN_LEGACY);
         EntityChicken cow = t.spawn(EntityChicken::new, 0, 0);
+        Hosts.drive(cow, LegacyAi.<EntityChicken>behavior());
         t.player("Watcher", 4, 0)
             .gameMode(WorldSettings.GameType.CREATIVE);
         t.sequence()
@@ -152,17 +197,29 @@ public final class LegacyGameTests {
 
     @GameTest(timeout = 1300, description = "bridged chickens wander about as far as vanilla ones")
     public static void chickensWanderLikeVanilla(TestContext t) {
-        t.replace(VanillaReplacements.CHICKEN_LEGACY);
+        chickensWander(t, chicken -> Hosts.drive(chicken, LegacyAi.<EntityChicken>behavior()));
+    }
+
+    /** Vanilla chickens and chickens set up by {@code port}, alternating round a ring; compares how far they walk. */
+    static void chickensWander(TestContext t, java.util.function.Consumer<EntityChicken> port) {
         t.player("Watcher", 0, 0)
             .gameMode(WorldSettings.GameType.CREATIVE);
         List<EntityChicken> all = new ArrayList<>();
-        double[] walked = new double[16];
-        double[][] last = new double[16][];
-        for (int i = 0; i < 16; i++) {
-            double angle = Math.PI * 2 * i / 16;
+        // Wandering is heavy-tailed (some chickens hardly move, some walk far), so it takes many to compare.
+        int count = 32;
+        double[] walked = new double[count];
+        double[][] last = new double[count][];
+        for (int i = 0; i < count; i++) {
+            double angle = Math.PI * 2 * i / count;
             double x = Math.cos(angle) * 14;
             double z = Math.sin(angle) * 14;
-            all.add(i % 2 == 0 ? t.spawnVanilla(EntityChicken::new, x, z) : t.spawn(EntityChicken::new, x, z));
+            if (i % 2 == 0) {
+                all.add(t.spawnVanilla(EntityChicken::new, x, z));
+            } else {
+                EntityChicken ported = t.spawn(EntityChicken::new, x, z);
+                port.accept(ported);
+                all.add(ported);
+            }
         }
         t.always("tracking", () -> {
             for (int i = 0; i < all.size(); i++) {

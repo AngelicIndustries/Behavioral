@@ -372,10 +372,10 @@ As of 2026-11-29, on the `porting-framework` branch:
 | 1 Core runtime | Done for walkers, flyers and swimmers (`WalkMotor`, `SteerMotor`); hosts for our entities and for any `EntityLiving` class by mixin. Halt on chunk unload still relies on save and reload. |
 | 2 Decision layer | Activities, state machines, teleo-reactive lists, reflexes, a `GoalSelector` with vanilla semantics, boss phases, and JSON tuning with `/behavioral reload`. |
 | 3 Navigation | Time-sliced A* with clearance per body size, vanilla reachability, climbing, 3D and amphibious mobilities, a follower with shortcuts and stuck detection. JPS, HPA* and Lazy Theta* not done. |
-| 4 Primitives | Vanilla goal library; Couzin flocking, economic escape, proportional navigation, context steering, correlated random walk; arenas, minions, teleports, carrying, riding, leading shots, multipart bodies. No statistical tests of turn-angle and step-length distributions yet. |
+| 4 Primitives | Vanilla goal library; Couzin flocking, economic escape, proportional navigation, context steering, correlated random walk; arenas, minions, teleports, carrying, throwing and pulling, doors, riding, leading shots, multipart bodies. No statistical tests of turn-angle and step-length distributions yet. |
 | 5 Backport adapters | The legacy bridge runs 1.7.10 goals as they are; `compat.modern` runs modern-style goals with modern base goals. The modern Brain (memories, sensors, schedules) has no adapter yet. |
 | P Parity | Within 1.7.10: vanilla versus port in the same scenario, compared by mean and standard error. The 1.20.1 recorder is not started. |
 | 8 ECS | Studied in `research/ECS_STUDY.md`: no ECS storage. World path search budget done; level-of-detail scheduling measured as not needed (ports cost no more than vanilla AI); memory keys versioned, with upgrades and safe drops. |
-| 9 Foreign mobs | Replacement registry with config switches, both AI paths, the bridge, native ports of 21 vanilla mobs. Checked in the full pack with mobs from six mods bridged. Goals other mods inject survive only through the bridge so far. |
+| 9 Foreign mobs | Replacement registry with config switches, both AI paths, the bridge, native ports of 26 vanilla mobs; the wither and the ender dragon run bridged. Checked in the full pack with mobs from six mods bridged. Goals other mods inject survive only through the bridge so far. |
 
 `research/PORTING_SURVEY.md` lists what the pack's mobs still need.

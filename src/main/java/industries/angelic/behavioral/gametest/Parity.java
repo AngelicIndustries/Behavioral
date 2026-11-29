@@ -34,6 +34,18 @@ public final class Parity {
 
     /** Fails the test unless the means are within {@code absolute}, or {@code relative} of the vanilla mean. */
     public void check(double absolute, double relative) {
+        judge(absolute, relative, false);
+    }
+
+    /**
+     * Like {@link #check}, but only a port that comes out higher fails: for measurements where lower is better,
+     * such as ticks until a mob first lands a hit, where vanilla's misses are no part of what a port should copy.
+     */
+    public void atMost(double absolute, double relative) {
+        judge(absolute, relative, true);
+    }
+
+    private void judge(double absolute, double relative, boolean lowerIsFine) {
         if (vanilla.isEmpty() || port.isEmpty()) {
             throw new GameTestFailure(name + ": no samples");
         }
@@ -41,7 +53,7 @@ public final class Parity {
         double p = mean(port);
         double standardError = Math.sqrt(variance(vanilla) / vanilla.size() + variance(port) / port.size());
         double allowed = Math.max(Math.max(absolute, Math.abs(v) * relative), 3 * standardError);
-        boolean pass = Math.abs(p - v) <= allowed;
+        boolean pass = lowerIsFine ? p - v <= allowed : Math.abs(p - v) <= allowed;
         verdict = (pass ? "ok" : "OUT OF RANGE") + String.format(Locale.ROOT, ", allowed %.2f", allowed);
         Behavioral.LOG.info("[gametest] parity {}", summary());
         if (!pass) {

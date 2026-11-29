@@ -17,6 +17,8 @@ pre-empt it.
   mod replaced with its own classes run as they are.
 * Old-AI mobs (`updateEntityActionState`, as Mo' Creatures uses everywhere): the mob's own routine runs as one
   step, and the inputs it set are requested again so the motor keeps them.
+* Mobs that override `updateAITasks` with code of their own, such as the bat's flight or the wither's heads, run
+  that whole override instead, and the inputs it set are requested again.
 
 Turn it on for any mob by entity name, without code, in `config/behavioral.cfg`:
 
@@ -62,16 +64,21 @@ This is the route for vanilla mobs and for mods built on vanilla goals: a goal l
 vanilla library (`vanilla.ai`) has the 1.7.10 goals with vanilla's numbers: wander, look idle, watch closest,
 attack on collide, arrow attack, panic, avoid entity, tempt, mate, follow parent, follow owner, sit, beg, leap,
 flee sun, restrict sun, move towards restriction, and the target goals (hurt by, nearest attackable, owner hurt
-by, owner hurt, non-tamed). `ZombieBehavior` is the shortest full example; `SkeletonBehavior` shows a goal that
-depends on the held item, `WolfBehavior` a pet.
+by, owner hurt, non-tamed). `Village` has zombies walking through villages and golems guarding them,
+`Villagers` the villager's own goals (trading, going indoors and shutting itself in at night, mating, children
+playing and taking golems' flowers), `Doors` opening and breaking doors on the path, and `ControlledByPlayer` the
+pig's carrot-on-a-stick steering. `ZombieBehavior` is the shortest full example; `SkeletonBehavior` shows a goal
+that depends on the held item, `WolfBehavior` a pet.
 
 Old-AI vanilla mobs port as tasks with vanilla's numbers. `CreatureOldAi` is `EntityCreature`'s whole old AI
 (target, path, attack, stroll, idle spin), with targeting and attacking as policies. By default they call the
 mob's own `findPlayerToAttack` and `attackEntity`, so a mod's old-AI creature can move onto it before its policies
 are rewritten. `SpiderBehavior` is the example.
 
-Native ports so far, each with game tests: zombie, spider, skeleton, cow, wolf, squid, ghast, creeper, blaze,
-zombie pigman, enderman, cave spider. Most also have parity tests against vanilla.
+Native ports so far, each with game tests: zombie, spider, cave spider, skeleton, creeper, witch, slime, magma
+cube, blaze, ghast, zombie pigman, enderman, cow, mooshroom, sheep, chicken, pig (with carrot-on-a-stick steering),
+horse, wolf, ocelot, squid, bat, villager, silverfish, iron golem and snow golem. Most also have parity tests
+against vanilla. Zombies break doors on hard, as the ones that spawn able to do in vanilla.
 
 Some mobs keep AI outside their AI tick. The enderman turns to its target in `onLivingUpdate`; a small mixin
 (`MixinEntityEnderman`) skips that while a brain drives it. Mod mobs that steer from `onLivingUpdate` need the same
@@ -118,6 +125,8 @@ For bosses and complex mod mobs (`core.node`, `core.nav`, `core.steer`, `entity.
   (`Behavior.Builder.onDeath`).
 * `Teleport`: enderman-style teleports onto open, dry ground, through `EnderTeleportEvent`.
 * `Carry`: hold another entity in front of the carrier without the rider slot, released whenever the task stops.
+* `Fling`: throw (`launch`, `push`, `awayFrom`) or reel in (`Pull`) another entity. A player's velocity is sent to
+  its client, as vanilla's knockback is; `Pull` lets go whenever it stops.
 * `RiderControl`: a player steers a mount with their movement keys and view.
 * `Projectiles` and `Ballistics`: shots that lead a moving target, with gravity and drag.
 * `SegmentedBody` with `Chain`: hitbox parts that trail the head at a fixed spacing and bend limit, for serpents.
@@ -174,7 +183,9 @@ water, lava, step up 1, drop 3), sized to the body, and can also climb walls and
 hundred nodes per tick, within the world's search budget (`pathNodesPerTick`, 4000 by default): when a crowd
 searches at once, the allowance is split among the searches and the longest-waiting go first, so they take turns
 whatever order the world ticks them in. `Navigator.searchNow` finishes one at once where vanilla goals expect that,
-and is charged to the budget afterwards. `PathMover`
+and is charged to the budget afterwards. The navigator a mob follows a path with is in its `following` memory,
+for goals that act on the path ahead (`Doors.Open`, `Doors.Break`), and `doorsShut` keeps every navigator of the
+mob to its side of doors, as vanilla's villagers shut themselves in at night. `PathMover`
 gives goals vanilla's `PathNavigate` semantics ("no path" once the end is reached). Sun avoidance is shared through
 the `avoidSun` memory key, as `EntityAIRestrictSun` shares it through the navigator.
 
@@ -208,7 +219,8 @@ connection), and run steps. For parity:
 * `t.parity(metric)` collects samples from both; `check(absolute, relative)` passes when the means differ by no more
   than the largest of the two tolerances and three standard errors of the difference, so noisy measurements need
   more trials rather than looser tolerances (three, because a full run checks a few dozen measurements);
-  `report()` only records. Results go to the log and to
+  `atMost(absolute, relative)` only fails a port that comes out higher, for measurements where lower is better,
+  such as ticks to the first hit; `report()` only records. Results go to the log and to
   `run/gametest/gametest-results/parity.txt`.
 * `TestPlayer.undying()`, `hits()`, `firstHitTick()` and `attacks()` measure combat.
 * Every brain counts foreign writes: changes to the body's yaw, head yaw or pitch between brain ticks.
@@ -221,13 +233,12 @@ is an improvement. Differences found so far:
   seconds, against 15). The ports don't. Time out of water is reported, not checked.
 * To look into: bridged slimes may hit slightly more often than vanilla ones, about 4.9 against 3.8 hits in 20
   seconds over five runs.
-* Not ported yet: zombies walking through villages at night and breaking doors on hard, the pig's carrot
-  steering, the villager, the iron golem and the bosses.
+* Not ported natively yet: the wither and the ender dragon.
 
 ## What is missing
 
-`research/PORTING_SURVEY.md` ranks what the pack's mobs need and Behavioral doesn't have yet. The largest gaps
-left: a modern Brain adapter (memories, sensors, schedules) for mobs written that way, flinging players with a
-validated client update. Taming, breeding, herding,
-multipart bodies, carrying, riding, arenas, phases, summons, teleports, leading shots, foraging, block breaking,
-damage filters, variants, world senses and a shared path search budget have primitives now.
+`research/PORTING_SURVEY.md` ranks what the pack's mobs need and Behavioral doesn't have yet. The largest gap
+left is a modern Brain adapter (memories, sensors, schedules) for mobs written that way. Taming, breeding, herding,
+multipart bodies, carrying, throwing and pulling players, riding, arenas, phases, summons, teleports, leading
+shots, foraging, block breaking, doors, damage filters, variants, world senses and a shared path search budget have
+primitives now.

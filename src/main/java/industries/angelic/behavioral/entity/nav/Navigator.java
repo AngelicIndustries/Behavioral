@@ -10,6 +10,7 @@ import industries.angelic.behavioral.core.memory.Key;
 import industries.angelic.behavioral.core.memory.Persistence;
 import industries.angelic.behavioral.core.motion.Move;
 import industries.angelic.behavioral.core.nav.Goal;
+import industries.angelic.behavioral.core.nav.Ground;
 import industries.angelic.behavioral.core.nav.Mobility;
 import industries.angelic.behavioral.core.nav.Path;
 import industries.angelic.behavioral.core.nav.PathFollower;
@@ -40,6 +41,19 @@ public final class Navigator {
      * honours it.
      */
     public static final Key<Boolean> AVOID_SUN = Key.of("avoidSun", Boolean.class, Persistence.TRANSIENT);
+
+    /**
+     * Set while the mob should keep to its side of every door, like vanilla's {@code setEnterDoors(false)} with
+     * {@code setBreakDoors(false)}; every navigator of the mob honours it.
+     */
+    public static final Key<Boolean> DOORS_SHUT = Key.of("doorsShut", Boolean.class, Persistence.TRANSIENT);
+
+    /**
+     * The navigator whose path the mob is following, refreshed every tick it follows one, for goals that act on the
+     * path ahead, such as opening or breaking doors on it.
+     */
+    public static final Key<Navigator> FOLLOWING = Key.of("following", Navigator.class, Persistence.TRANSIENT)
+        .forgetAfter(2);
 
     private static final int MAX_ATTEMPTS = 3;
     private static final int REPATH_INTERVAL = 10;
@@ -72,6 +86,22 @@ public final class Navigator {
     /** The path being followed, or null. */
     public Path path() {
         return follower == null ? null : follower.path();
+    }
+
+    /** The index of the node being walked to on {@link #path}. */
+    public int pathIndex() {
+        return follower == null ? 0 : follower.index();
+    }
+
+    /** Whether the path being followed may go through closed wooden doors. */
+    public boolean passesClosedDoors() {
+        return searchMobility instanceof Ground && ((Ground) searchMobility).passesClosedDoors();
+    }
+
+    /** The navigator the mob is following a path with now, or null. */
+    public static Navigator following(Agent<?> agent) {
+        return agent.memory()
+            .get(FOLLOWING);
     }
 
     /** Heads for within {@code within} blocks of a point. */
@@ -185,6 +215,10 @@ public final class Navigator {
                 state = State.UNREACHABLE;
             }
         }
+        if (follower != null) {
+            agent.memory()
+                .set(FOLLOWING, this);
+        }
         return state;
     }
 
@@ -240,6 +274,10 @@ public final class Navigator {
         boolean avoidSun = agent.memory()
             .get(AVOID_SUN, false);
         searchMobility = avoidSun ? profile.forBody(body, true) : profile.forBody(body);
+        if (searchMobility instanceof Ground && agent.memory()
+            .get(DOORS_SHUT, false)) {
+            searchMobility = ((Ground) searchMobility).withDoors(false, false);
+        }
         long start = searchMobility.snap(terrain, body.posX, body.boundingBox.minY, body.posZ);
         search = new PathSearch(
             terrain,

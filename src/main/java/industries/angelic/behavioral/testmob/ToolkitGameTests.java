@@ -26,6 +26,7 @@ import industries.angelic.behavioral.core.node.Task;
 import industries.angelic.behavioral.entity.Behavior;
 import industries.angelic.behavioral.entity.Walker;
 import industries.angelic.behavioral.entity.act.Carry;
+import industries.angelic.behavioral.entity.act.Fling;
 import industries.angelic.behavioral.entity.act.Minions;
 import industries.angelic.behavioral.entity.act.Projectiles;
 import industries.angelic.behavioral.entity.act.RiderControl;
@@ -180,6 +181,72 @@ public final class ToolkitGameTests {
             })
             .waitTicks(60)
             .then(() -> t.check(victim.entity().posY - carrier.posY < 0.5, "not dropped"))
+            .succeed();
+    }
+
+    @GameTest(timeout = 100, description = "a flung player is sent the throw and goes up")
+    public static void flungPlayersFly(TestContext t) {
+        TestPlayer victim = t.player("Tossed", 0, 0);
+        double[] start = { 0 };
+        double[] highest = { 0 };
+        int[] packets = { 0 };
+        t.always("tracking", () -> {
+            highest[0] = Math.max(highest[0], victim.entity().posY - start[0]);
+            return true;
+        });
+        t.sequence()
+            .waitTicks(5)
+            .then(() -> {
+                start[0] = victim.entity().posY;
+                packets[0] = victim.velocityPackets();
+                Fling.launch(victim.entity(), 0.3, 1.0, 0);
+            })
+            .waitTicks(30)
+            .then(() -> {
+                t.check(victim.velocityPackets() > packets[0], "the client was never sent the throw");
+                t.check(highest[0] > 3, "the player only rose " + highest[0] + " blocks");
+            })
+            .succeed();
+    }
+
+    @GameTest(timeout = 200, description = "a mob reels a player in, then lets go")
+    public static void pulledPlayersAreReeledIn(TestContext t) {
+        EntityCow puller = t.spawn(EntityCow::new, 0, 0);
+        TestPlayer victim = t.player("Reeled", 10, 0);
+        double[] reached = { -1 };
+        t.sequence()
+            .then(() -> {
+                Node<EntityCow> once = Nodes.sequenceWithMemory(
+                    "once",
+                    Nodes.<EntityCow>action("pull", p -> new Fling.Pull<EntityCow>(p, HELD, 0.5, 1.5, 100)),
+                    Nodes.<EntityCow>action("rest", p -> new Task<EntityCow>(p) {
+
+                        @Override
+                        protected Status onTick(Agent<EntityCow> agent) {
+                            return Status.RUNNING;
+                        }
+                    }));
+                Hosts.drive(
+                    puller,
+                    Behavior.builder(once)
+                        .build())
+                    .agent()
+                    .memory()
+                    .set(HELD, victim.entity());
+            })
+            .waitUntil("the player is reeled in", () -> victim.distanceTo(puller) < 2.5, 80)
+            // The pull ends at 1.5 blocks; give what speed is left a moment to die down.
+            .waitTicks(20)
+            .then(() -> reached[0] = victim.entity().posX)
+            .waitTicks(40)
+            .then(() -> {
+                t.check(
+                    victim.velocityPackets() > 5,
+                    "the client was hardly sent the pull: " + victim.velocityPackets());
+                t.check(
+                    Math.abs(victim.entity().posX - reached[0]) < 0.5,
+                    "the player kept moving after the pull ended");
+            })
             .succeed();
     }
 

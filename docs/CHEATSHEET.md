@@ -139,8 +139,8 @@ The native ports: `minecraft.zombie`, `minecraft.spider`, `minecraft.skeleton`, 
 `minecraft.squid`, `minecraft.ghast`, `minecraft.creeper`, `minecraft.blaze`, `minecraft.zombie_pigman`,
 `minecraft.enderman`, `minecraft.cave_spider`, `minecraft.sheep`, `minecraft.ocelot`, `minecraft.horse`,
 `minecraft.iron_golem`, `minecraft.snow_golem`, `minecraft.mooshroom`, `minecraft.slime`, `minecraft.magma_cube`,
-`minecraft.bat`. Bridged vanilla mobs: `minecraft.witch.legacy`, `minecraft.chicken.legacy`,
-`minecraft.silverfish.legacy`, `minecraft.villager.legacy`. The research probe: `experimental.pig`.
+`minecraft.bat`, `minecraft.witch`, `minecraft.chicken`, `minecraft.pig`, `minecraft.villager`,
+`minecraft.silverfish`.
 
 Turn them all on or off at once:
 

@@ -242,6 +242,11 @@ public final class Ground implements Mobility {
         return maxDrop;
     }
 
+    /** Whether paths go through closed wooden doors, for a body that opens or breaks them. */
+    public boolean passesClosedDoors() {
+        return enterDoors && passClosedDoors;
+    }
+
     public boolean avoidsWater() {
         return avoidWater;
     }

@@ -8,6 +8,7 @@ import net.minecraft.entity.monster.EntityCaveSpider;
 import net.minecraft.entity.monster.EntityCreeper;
 import net.minecraft.entity.monster.EntityEnderman;
 import net.minecraft.entity.monster.EntityPigZombie;
+import net.minecraft.entity.monster.EntitySilverfish;
 import net.minecraft.entity.monster.EntityZombie;
 import net.minecraft.init.Blocks;
 import net.minecraft.util.MathHelper;
@@ -115,6 +116,70 @@ public final class MonsterGameTests {
     public static void slimesHitLikeVanilla(TestContext t) {
         t.replace(VanillaReplacements.SLIME);
         LegacyGameTests.laneDuel(t, LegacyGameTests::slime, -6, 6, 400, 20, 0.25);
+    }
+
+    @GameTest(timeout = 500, description = "replaced silverfish bite as well as vanilla ones")
+    public static void silverfishBiteLikeVanilla(TestContext t) {
+        t.replace(VanillaReplacements.SILVERFISH);
+        LegacyGameTests.laneDuel(t, EntitySilverfish::new, -3, 3, 400, 20, 0.25);
+    }
+
+    @GameTest(timeout = 200, description = "a replaced silverfish with nothing to hunt hides in the stone next to it")
+    public static void silverfishHideInStone(TestContext t) {
+        t.replace(VanillaReplacements.SILVERFISH);
+        // A pen of stone too high to hop out of, so every way out is a hiding place.
+        t.fill(-1, 0, -1, 1, 1, 1, Blocks.stone);
+        t.setBlock(0, 0, 0, Blocks.air);
+        t.setBlock(0, 1, 0, Blocks.air);
+        EntitySilverfish silverfish = t.spawn(EntitySilverfish::new, 0, 0);
+        int[] infested = { 0 };
+        t.sequence()
+            .then(() -> t.check(Hosts.isReplaced(silverfish), "the silverfish isn't replaced"))
+            .waitUntil("the silverfish hid", () -> silverfish.isDead, 180)
+            .then(() -> {
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dy = 0; dy <= 1; dy++) {
+                        for (int dz = -1; dz <= 1; dz++) {
+                            if (t.world()
+                                .getBlock(
+                                    MathHelper.floor_double(t.x(dx)),
+                                    (int) t.y(dy),
+                                    MathHelper.floor_double(t.z(dz)))
+                                == Blocks.monster_egg) {
+                                infested[0]++;
+                            }
+                        }
+                    }
+                }
+                t.check(infested[0] == 1, "expected one infested block, found " + infested[0]);
+            })
+            .succeed();
+    }
+
+    @GameTest(timeout = 200, description = "a hurt replaced silverfish wakes the silverfish hidden nearby")
+    public static void hurtSilverfishCallForHelp(TestContext t) {
+        t.replace(VanillaReplacements.SILVERFISH);
+        for (int i = 0; i < 4; i++) {
+            t.setBlock(-4 + i * 3, -1, 4, Blocks.monster_egg);
+        }
+        TestPlayer player = t.player("Exterminator", 0, -6)
+            .undying();
+        EntitySilverfish silverfish = t.spawn(EntitySilverfish::new, 0, 0);
+        int[] before = { 0 };
+        t.sequence()
+            .then(() -> {
+                before[0] = t.world()
+                    .getEntitiesWithinAABB(EntitySilverfish.class, silverfish.boundingBox.expand(16, 8, 16))
+                    .size();
+                silverfish.attackEntityFrom(net.minecraft.util.DamageSource.causePlayerDamage(player.entity()), 1.0F);
+            })
+            .waitUntil(
+                "another silverfish came out",
+                () -> t.world()
+                    .getEntitiesWithinAABB(EntitySilverfish.class, silverfish.boundingBox.expand(16, 8, 16))
+                    .size() > before[0],
+                60)
+            .succeed();
     }
 
     @GameTest(timeout = 40, description = "teleports only land on open, dry ground")

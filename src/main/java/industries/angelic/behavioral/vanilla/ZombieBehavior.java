@@ -11,6 +11,7 @@ import industries.angelic.behavioral.core.node.Nodes;
 import industries.angelic.behavioral.entity.Behavior;
 import industries.angelic.behavioral.entity.nav.NavProfile;
 import industries.angelic.behavioral.vanilla.ai.AttackOnCollide;
+import industries.angelic.behavioral.vanilla.ai.Doors;
 import industries.angelic.behavioral.vanilla.ai.HurtByTarget;
 import industries.angelic.behavioral.vanilla.ai.LookIdle;
 import industries.angelic.behavioral.vanilla.ai.MoveTowardsRestriction;
@@ -21,8 +22,8 @@ import industries.angelic.behavioral.vanilla.ai.Wander;
 import industries.angelic.behavioral.vanilla.ai.WatchClosest;
 
 /**
- * The vanilla zombie's goals, as {@code EntityZombie} adds them, on Behavioral. Not yet ported: breaking doors on
- * hard difficulty.
+ * The vanilla zombie's goals, as {@code EntityZombie} adds them, on Behavioral, including breaking doors on hard
+ * difficulty for the zombies that spawned able to.
  */
 public final class ZombieBehavior {
 
@@ -48,6 +49,7 @@ public final class ZombieBehavior {
                         "nearestVillager",
                         p -> new NearestAttackableTarget<>(p, NAV, EntityVillager.class, 0, false)),
                 VanillaAi.<EntityZombie>tasks()
+                    .add(1, 0, "breakDoor", p -> new Doors.Break<>(p, EntityZombie::func_146072_bX))
                     .add(
                         2,
                         Flags.MOVE | Flags.LOOK,

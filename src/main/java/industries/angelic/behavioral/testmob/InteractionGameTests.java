@@ -92,6 +92,8 @@ public final class InteractionGameTests {
     @GameTest(timeout = 100, description = "a front shield stops blows from the front but not from behind")
     public static void shieldsBlockFromTheFront(TestContext t) {
         EntityZombie zombie = t.spawn(EntityZombie::new, 0, 0);
+        // A helmet keeps it from catching fire in the sun, which would hurt it whatever the shield does.
+        zombie.setCurrentItemOrArmor(4, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_helmet));
         TestPlayer player = t.player("Swordsman", 0, 2);
         float[] health = new float[1];
         t.sequence()

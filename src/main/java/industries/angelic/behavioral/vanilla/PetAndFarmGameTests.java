@@ -3,8 +3,10 @@ package industries.angelic.behavioral.vanilla;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.minecraft.entity.monster.EntityWitch;
 import net.minecraft.entity.passive.EntityAnimal;
 import net.minecraft.entity.passive.EntityCow;
+import net.minecraft.entity.passive.EntityPig;
 import net.minecraft.entity.passive.EntityWolf;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -15,7 +17,7 @@ import industries.angelic.behavioral.gametest.TestContext;
 import industries.angelic.behavioral.gametest.TestPlayer;
 import industries.angelic.behavioral.mixins.early.minecraft.AccessorEntityTameable;
 
-/** The skeleton, cow and wolf ports: ranged combat, farm animals and pets. */
+/** The skeleton, witch, cow, chicken, pig and wolf ports: ranged combat, farm animals, mounts and pets. */
 public final class PetAndFarmGameTests {
 
     private PetAndFarmGameTests() {}
@@ -24,6 +26,100 @@ public final class PetAndFarmGameTests {
     public static void skeletonsShootLikeVanilla(TestContext t) {
         t.replace(VanillaReplacements.SKELETON);
         LegacyGameTests.laneDuel(t, LegacyGameTests::archer, -6, 6, 400, 20, 0.25);
+    }
+
+    @GameTest(timeout = 500, description = "replaced witches throw potions as well as vanilla ones")
+    public static void witchesThrowLikeVanilla(TestContext t) {
+        t.replace(VanillaReplacements.WITCH);
+        LegacyGameTests.laneDuel(t, EntityWitch::new, -6, 6, 400, 20, 0.25);
+    }
+
+    @GameTest(timeout = 1300, description = "replaced chickens wander about as far as vanilla ones")
+    public static void chickensWanderLikeVanilla(TestContext t) {
+        t.replace(VanillaReplacements.CHICKEN);
+        LegacyGameTests.chickensWander(t, chicken -> {});
+    }
+
+    @GameTest(
+        timeout = 300,
+        description = "a replaced pig ridden with a carrot on a stick goes as fast as a vanilla one, and boosts")
+    public static void pigsSteerLikeVanilla(TestContext t) {
+        t.replace(VanillaReplacements.PIG);
+        int[] lanes = t.lanes(8, 18);
+        List<EntityPig> pigs = new ArrayList<>();
+        List<TestPlayer> riders = new ArrayList<>();
+        double[] start = new double[lanes.length];
+        double[] cruised = new double[lanes.length];
+        for (int i = 0; i < lanes.length; i++) {
+            EntityPig pig = i % 2 == 0 ? t.spawnVanilla(EntityPig::new, -16, lanes[i])
+                : t.spawn(EntityPig::new, -16, lanes[i]);
+            pig.setSaddled(true);
+            pig.rotationYaw = pig.rotationYawHead = pig.renderYawOffset = -90f;
+            if (i % 2 == 0) {
+                // A vanilla pig rides at the move speed it last walked at; this is what a wander leaves.
+                pig.setAIMoveSpeed(0.25F);
+            }
+            TestPlayer rider = t.player("Rider" + i, -16, lanes[i]);
+            rider.entity()
+                .setCurrentItemOrArmor(0, new ItemStack(Items.carrot_on_a_stick));
+            rider.ride(pig)
+                .steer(0f, -90f);
+            pigs.add(pig);
+            riders.add(rider);
+        }
+        t.always("no foreign writes", () -> {
+            for (int i = 1; i < pigs.size(); i += 2) {
+                if (t.brain(pigs.get(i))
+                    .foreignWrites() > 0) {
+                    return false;
+                }
+            }
+            return true;
+        });
+        Parity cruise = t.parity("blocks ridden in the first 80 ticks");
+        Parity boosted = t.parity("blocks ridden in the 60 ticks after a boost");
+        t.sequence()
+            .then(() -> {
+                for (int i = 0; i < pigs.size(); i++) {
+                    start[i] = pigs.get(i).posX;
+                }
+            })
+            .waitTicks(80)
+            .then(() -> {
+                for (int i = 0; i < pigs.size(); i++) {
+                    EntityPig pig = pigs.get(i);
+                    cruised[i] = pig.posX - start[i];
+                    if (i % 2 == 0) {
+                        cruise.vanilla(cruised[i]);
+                    } else {
+                        cruise.port(cruised[i]);
+                    }
+                    TestPlayer rider = riders.get(i);
+                    ItemStack rod = rider.entity()
+                        .getHeldItem();
+                    // Riding at speed sometimes wears the rod by a point; a boost costs seven.
+                    int worn = rod.getItemDamage();
+                    Items.carrot_on_a_stick.onItemRightClick(rod, t.world(), rider.entity());
+                    t.check(rod.getItemDamage() == worn + 7, "pig " + i + " didn't take the boost");
+                    start[i] = pig.posX;
+                }
+                cruise.check(1.0, 0.2);
+            })
+            .waitTicks(60)
+            .then(() -> {
+                for (int i = 0; i < pigs.size(); i++) {
+                    double distance = pigs.get(i).posX - start[i];
+                    if (i % 2 == 0) {
+                        boosted.vanilla(distance);
+                    } else {
+                        boosted.port(distance);
+                        t.check(distance > cruised[i] * 60 / 80, "pig " + i + " didn't speed up: " + distance);
+                    }
+                }
+                // The boost lasts a random 7 to 49 seconds and peaks in its middle, so the spread is wide.
+                boosted.report();
+            })
+            .succeed();
     }
 
     @GameTest(timeout = 400, description = "replaced cows follow a player holding wheat as closely as vanilla ones")

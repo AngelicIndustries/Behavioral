@@ -45,8 +45,12 @@ public final class TestPlayer {
     private float steerYaw = Float.NaN;
     private static final java.util.Map<EntityPlayerMP, TestPlayer> BY_ENTITY = new java.util.WeakHashMap<>();
 
-    private TestPlayer(EntityPlayerMP entity) {
+    private final SilentConnection connection;
+
+    private TestPlayer(EntityPlayerMP entity, SilentConnection connection) {
         this.entity = entity;
+        this.connection = connection;
+        connection.owner = this;
     }
 
     static TestPlayer spawn(WorldServer world, String name, double x, double y, double z) {
@@ -56,14 +60,15 @@ public final class TestPlayer {
             name);
         ItemInWorldManager interaction = new ItemInWorldManager(world);
         EntityPlayerMP player = new EntityPlayerMP(server, world, profile, interaction);
-        new NetHandlerPlayServer(server, new SilentConnection(), player);
+        SilentConnection connection = new SilentConnection();
+        new NetHandlerPlayServer(server, connection, player);
         interaction.setGameType(WorldSettings.GameType.SURVIVAL);
         // Vanilla makes a freshly joined player invulnerable for 60 ticks; a test player should be hittable at once,
         // like someone who has been online for a while.
         ReflectionHelper.setPrivateValue(EntityPlayerMP.class, player, 0, "field_147101_bU");
         player.setLocationAndAngles(x, y, z, 0f, 0f);
         world.spawnEntityInWorld(player);
-        TestPlayer testPlayer = new TestPlayer(player);
+        TestPlayer testPlayer = new TestPlayer(player, connection);
         BY_ENTITY.put(player, testPlayer);
         return testPlayer;
     }
@@ -225,11 +230,42 @@ public final class TestPlayer {
     /** A connection that swallows everything the server sends. */
     private static final class SilentConnection extends NetworkManager {
 
+        private int velocityPackets;
+        private double lastMotionY;
+        private TestPlayer owner;
+
         SilentConnection() {
             super(false);
         }
 
         @Override
-        public void scheduleOutboundPacket(Packet packet, GenericFutureListener... listeners) {}
+        public void scheduleOutboundPacket(Packet packet, GenericFutureListener... listeners) {
+            if (packet instanceof net.minecraft.network.play.server.S12PacketEntityVelocity && owner != null) {
+                // The packet's getters are client-only; its fields are there on both sides.
+                net.minecraft.network.play.server.S12PacketEntityVelocity velocity = (net.minecraft.network.play.server.S12PacketEntityVelocity) packet;
+                int id = ReflectionHelper.getPrivateValue(
+                    net.minecraft.network.play.server.S12PacketEntityVelocity.class,
+                    velocity,
+                    "field_149417_a");
+                if (id == owner.entity.getEntityId()) {
+                    velocityPackets++;
+                    int motionY = ReflectionHelper.getPrivateValue(
+                        net.minecraft.network.play.server.S12PacketEntityVelocity.class,
+                        velocity,
+                        "field_149416_c");
+                    lastMotionY = motionY / 8000.0D;
+                }
+            }
+        }
+    }
+
+    /** How many velocity updates for this player its client would have been sent, e.g. by knockback. */
+    public int velocityPackets() {
+        return connection.velocityPackets;
+    }
+
+    /** The upward speed in the last velocity update sent to its client, in blocks per tick. */
+    public double lastSentMotionY() {
+        return connection.lastMotionY;
     }
 }

@@ -21,12 +21,12 @@ import net.minecraft.entity.passive.EntityCow;
 import net.minecraft.entity.passive.EntityHorse;
 import net.minecraft.entity.passive.EntityMooshroom;
 import net.minecraft.entity.passive.EntityOcelot;
+import net.minecraft.entity.passive.EntityPig;
 import net.minecraft.entity.passive.EntitySheep;
 import net.minecraft.entity.passive.EntitySquid;
 import net.minecraft.entity.passive.EntityVillager;
 import net.minecraft.entity.passive.EntityWolf;
 
-import industries.angelic.behavioral.host.LegacyAi;
 import industries.angelic.behavioral.host.Replacements;
 
 /** Behavioral ports of vanilla mobs. Off unless turned on in the config, or by a game test. */
@@ -44,20 +44,20 @@ public final class VanillaReplacements {
     public static final String BLAZE = "minecraft.blaze";
     public static final String PIG_ZOMBIE = "minecraft.zombie_pigman";
     public static final String ENDERMAN = "minecraft.enderman";
-    public static final String SILVERFISH_LEGACY = "minecraft.silverfish.legacy";
+    public static final String SILVERFISH = "minecraft.silverfish";
     public static final String SHEEP = "minecraft.sheep";
     public static final String OCELOT = "minecraft.ocelot";
     public static final String HORSE = "minecraft.horse";
     public static final String IRON_GOLEM = "minecraft.iron_golem";
     public static final String SNOW_GOLEM = "minecraft.snow_golem";
     public static final String MOOSHROOM = "minecraft.mooshroom";
-    public static final String VILLAGER_LEGACY = "minecraft.villager.legacy";
+    public static final String VILLAGER = "minecraft.villager";
     public static final String SLIME = "minecraft.slime";
     public static final String MAGMA_CUBE = "minecraft.magma_cube";
     public static final String BAT = "minecraft.bat";
-    /** Vanilla's own AI run inside a brain, for mobs without a native port yet. */
-    public static final String WITCH_LEGACY = "minecraft.witch.legacy";
-    public static final String CHICKEN_LEGACY = "minecraft.chicken.legacy";
+    public static final String WITCH = "minecraft.witch";
+    public static final String CHICKEN = "minecraft.chicken";
+    public static final String PIG = "minecraft.pig";
 
     private VanillaReplacements() {}
 
@@ -74,18 +74,19 @@ public final class VanillaReplacements {
         Replacements.register(BLAZE, EntityBlaze.class, OldMonsterBehaviors.BLAZE, false);
         Replacements.register(PIG_ZOMBIE, EntityPigZombie.class, OldMonsterBehaviors.PIG_ZOMBIE, false);
         Replacements.register(ENDERMAN, EntityEnderman.class, OldMonsterBehaviors.ENDERMAN, false);
-        Replacements.register(SILVERFISH_LEGACY, EntitySilverfish.class, LegacyAi.<EntitySilverfish>behavior(), false);
+        Replacements.register(SILVERFISH, EntitySilverfish.class, SilverfishBehavior.BEHAVIOR, false);
         Replacements.register(SHEEP, EntitySheep.class, FarmAndVillageBehaviors.SHEEP, false);
         Replacements.register(OCELOT, EntityOcelot.class, FarmAndVillageBehaviors.OCELOT, false);
         Replacements.register(HORSE, EntityHorse.class, FarmAndVillageBehaviors.HORSE, false);
         Replacements.register(IRON_GOLEM, EntityIronGolem.class, FarmAndVillageBehaviors.IRON_GOLEM, false);
         Replacements.register(SNOW_GOLEM, EntitySnowman.class, FarmAndVillageBehaviors.SNOW_GOLEM, false);
         Replacements.register(MOOSHROOM, EntityMooshroom.class, CowBehavior.BEHAVIOR, false);
-        Replacements.register(VILLAGER_LEGACY, EntityVillager.class, LegacyAi.<EntityVillager>behavior(), false);
+        Replacements.register(VILLAGER, EntityVillager.class, VillagerBehavior.BEHAVIOR, false);
         Replacements.register(SLIME, EntitySlime.class, SlimeAndBatBehaviors.SLIME, false);
         Replacements.register(MAGMA_CUBE, EntityMagmaCube.class, SlimeAndBatBehaviors.SLIME, false);
         Replacements.register(BAT, EntityBat.class, SlimeAndBatBehaviors.BAT, false);
-        Replacements.register(WITCH_LEGACY, EntityWitch.class, LegacyAi.<EntityWitch>behavior(), false);
-        Replacements.register(CHICKEN_LEGACY, EntityChicken.class, LegacyAi.<EntityChicken>behavior(), false);
+        Replacements.register(WITCH, EntityWitch.class, WitchBehavior.BEHAVIOR, false);
+        Replacements.register(CHICKEN, EntityChicken.class, ChickenAndPigBehaviors.CHICKEN, false);
+        Replacements.register(PIG, EntityPig.class, ChickenAndPigBehaviors.PIG, false);
     }
 }

@@ -15,7 +15,8 @@ public class WatchClosest<E extends EntityLiving> extends Goal<E> {
     private final Class<? extends Entity> watched;
     private final float maxDistance;
     private final float chance;
-    private Entity closest;
+    /** What it looks at; a subclass that picks it itself sets this in {@code canStart}. */
+    protected Entity closest;
     private int lookTime;
 
     public WatchClosest(String path, Class<? extends Entity> watched, float maxDistance) {

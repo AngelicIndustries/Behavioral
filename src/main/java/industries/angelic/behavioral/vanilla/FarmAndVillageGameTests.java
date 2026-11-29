@@ -84,8 +84,8 @@ public final class FarmAndVillageGameTests {
 
     @GameTest(timeout = 200, description = "a bridged villager runs its own goals inside a brain")
     public static void villagersRunTheirOwnGoals(TestContext t) {
-        t.replace(VanillaReplacements.VILLAGER_LEGACY);
         EntityVillager villager = t.spawn(EntityVillager::new, 0, 0);
+        Hosts.drive(villager, LegacyAi.<EntityVillager>behavior());
         // Within the 3 blocks a villager always turns to look at a player from.
         t.player("Visitor", 2, 0);
         t.always(
