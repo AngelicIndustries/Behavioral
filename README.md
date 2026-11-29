@@ -3,7 +3,8 @@
 An entity AI framework for Minecraft 1.7.10, built to make complex mob behaviour easy to define and modern
 mob mods easy to backport. Mob Rewind will be rebuilt on top of it.
 
-Status: phase 2 (decision layer) in progress; activity selection, choreography and reflexes are done.
+Status: work in progress. The decision layer, navigation, AI replacement for any mob class and a first set of
+vanilla ports exist; see [`docs/PORTING.md`](docs/PORTING.md).
 
 * The Minecraft-free core (`industries.angelic.behavioral.core`) has typed memory, sensors, channels with exactly
   one writer each, a behaviour tree runtime with guaranteed halts and decorators, walking and looking motion math,
@@ -19,8 +20,18 @@ Status: phase 2 (decision layer) in progress; activity selection, choreography a
   motor is the only writer of body yaw and movement input, and a look controller is the only writer of head yaw
   and pitch. The binding also reports any change to those fields made outside their channel, saves persisted
   memory, and supports `NoAI`.
-* `/behavioral` (op) lists behaviour-driven entities, streams one entity's decisions to your HUD, and dumps
-  traces to `logs/behavioral/`.
+* A goal selector with vanilla `EntityAITasks` semantics, whose mutex flags are channel claims, so vanilla and
+  modded goal lists port one to one. The 1.7.10 goals are ported with vanilla's numbers.
+* Navigation (`core.nav`): time-sliced A* over voxels with vanilla's reachability rules for walkers of any size,
+  wall and ladder climbing, 3D flying and swimming, and amphibious bodies, plus a path follower.
+* Motors for walkers (new-AI and old-AI physics) and for flyers and swimmers, and channels for mob-specific
+  actuators.
+* Replacing the AI of any mob class by mixin, on both of 1.7.10's AI paths, with config switches; and a bridge
+  that runs any mob's own AI inside a brain.
+* Vanilla ports with game tests against vanilla: zombie, spider, skeleton, cow, wolf, squid, ghast.
+* Herding, economic fleeing, pursuit guidance and context steering taken from the literature.
+* `/behavioral` (op) lists behaviour-driven entities, streams one entity's decisions to your HUD, dumps traces to
+  `logs/behavioral/`, and switches replacements.
 
 ## Trying it
 
@@ -53,12 +64,14 @@ nearest shore by reflex.
 In-world tests in the spirit of Mojang's GameTest. A test is a `@GameTest` method that builds on an arena, spawns
 mobs and scripted test players, and runs a sequence of steps: wait, act, wait until something holds. Test players
 are real server players behind a connection that drops every packet, so mobs see, flee from and get hit by them
-exactly as by a person. See `testmob/TestCowGameTests` for examples.
+exactly as by a person. Parity tests run vanilla mobs and their ports side by side and compare them statistically.
+See `testmob/TestCowGameTests` and `vanilla/ZombieGameTests` for examples.
 
 * In game: `/behavioral test` lists the tests as clickable chips; `/behavioral test all`, a name or a group runs
   them in an arena 40 blocks east of spawn, so you can watch with banners on. A failed test writes its mobs'
   traces to `logs/behavioral/gametest/`.
-* Headless: `./gradlew runServer -PgameTests` (or `-PgameTests=<name or group>`) runs them in a fresh flat world
+* Headless: `./gradlew runServer -PgameTests` (or `-PgameTests=<names or groups, comma separated>`) runs them in a
+  fresh flat world
   in `run/gametest` on port 25566, writes `run/gametest/gametest-results/TEST-behavioral-gametest.xml` and fails
   the build if a test fails.
 
@@ -73,6 +86,8 @@ tag, set the version explicitly: `VERSION=0.1.0 ./gradlew build`.
 * [`research/FRAMEWORK_BRIEF.md`](research/FRAMEWORK_BRIEF.md): what went wrong in Mob Rewind's AI, the design
   rules that follow from it, an architecture sketch, backport adapters, the ECS track, the roadmap and the decisions
   taken so far.
+* [`research/PORTING_SURVEY.md`](research/PORTING_SURVEY.md): what the mobs of the Adventura Arcana pack need,
+  against what Behavioral has, with a ranked list of gaps.
 * [`research/LITERATURE.md`](research/LITERATURE.md): an annotated bibliography (ethology, action selection,
   behaviour trees, command arbitration, steering, voxel pathfinding, animal movement models, ECS), each entry
   with what Behavioral takes from it.

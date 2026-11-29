@@ -101,7 +101,7 @@ List every brain-driven mob:
 /behavioral report
 ```
 
-Write the watched mob's last 200 ticks of trace to `logs/behavioral/`:
+Write the watched mob's last minute of trace to `logs/behavioral/`:
 
 ```
 /behavioral dump
@@ -111,6 +111,39 @@ Same, for a specific mob by id:
 
 ```
 /behavioral dump 14
+```
+
+## Replacements
+
+Which mobs Behavioral drives. Native ports replace vanilla AI; bridges run a mob's own AI inside a brain. All are
+off by default and have switches under `replacements` in `config/behavioral.cfg`. Loaded mobs switch over on
+their next tick.
+
+List them, green when on:
+
+```
+/behavioral replace
+```
+
+Turn the zombie port on or off:
+
+```
+/behavioral replace minecraft.zombie on
+```
+
+```
+/behavioral replace minecraft.zombie off
+```
+
+The native ports: `minecraft.zombie`, `minecraft.spider`, `minecraft.skeleton`, `minecraft.cow`, `minecraft.wolf`,
+`minecraft.squid`, `minecraft.ghast`. Bridged vanilla mobs: `minecraft.slime.legacy`, `minecraft.witch.legacy`,
+`minecraft.chicken.legacy`. The research probe: `experimental.pig`.
+
+Run any mob's own AI inside a brain until the server stops, by its `/summon` name; the config's `bridge` list makes
+it stay:
+
+```
+/behavioral bridge Creeper
 ```
 
 ## Game tests
@@ -153,8 +186,15 @@ and the report goes to `run/gametest/gametest-results/`:
 VERSION=0.1.0 ./gradlew runServer -PgameTests
 ```
 
-Only a group or a single test:
+Only some groups or tests, comma separated:
 
 ```
 VERSION=0.1.0 ./gradlew runServer -PgameTests=testcow
 ```
+
+```
+VERSION=0.1.0 ./gradlew runServer -PgameTests=zombie,spider
+```
+
+The groups: `testcow`, `zombie`, `spider`, `legacy`, `flyandswim`, `petandfarm`, `herd`. Parity results go to
+`run/gametest/gametest-results/parity.txt`.

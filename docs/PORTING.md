@@ -1,0 +1,157 @@
+# Porting mobs to Behavioral
+
+How to put a mob on Behavioral, from "runs its own AI inside a brain" to "rewritten natively", and how to check
+the result against the original. The ports under `industries.angelic.behavioral.vanilla` are worked examples.
+
+## Three routes
+
+### 1. Bridge: the mob's own AI inside a brain
+
+`LegacyAi` runs a mob's AI unchanged inside a brain. Nothing about what the mob does changes, but the trace, the
+inspector, banners, game tests and the foreign-write check now work for it, and reflexes or native activities can
+pre-empt it.
+
+* New-AI mobs (`isAIEnabled()` true): the mob's own `targetTasks` and `tasks` pick goals exactly as in vanilla,
+  including goals other mods added, and its navigator follows paths. What the goals ask of the vanilla move, look
+  and jump helpers becomes channel requests, so the brain's motor is still the only writer of the body. Helpers a
+  mod replaced with its own classes run as they are.
+* Old-AI mobs (`updateEntityActionState`, as Mo' Creatures uses everywhere): the mob's own routine runs as one
+  step, and the inputs it set are requested again so the motor keeps them.
+
+Turn it on for any mob by entity name, without code, in `config/behavioral.cfg`:
+
+```
+replacements {
+    S:bridge <
+        MoCreatures.Bear
+     >
+}
+```
+
+or in game, until the server stops:
+
+```
+/behavioral bridge MoCreatures.Bear
+```
+
+In code: `Replacements.register("mymod.bear", EntityBear.class, LegacyAi.behavior(), false)`. `LegacyAi.node()`
+wraps the mob's AI as one node to combine with native activities, and both take goal classes to leave out, so
+goals can be replaced one at a time.
+
+Parity checked against vanilla, same scenario, 4 mobs each: witches (hits in 20 s: 13.8 vanilla, 13.0 bridged),
+slimes (first hit 156 / 155 ticks), chickens (blocks walked in a minute: 20.6 / 22.6).
+
+### 2. Native goals: vanilla's goal selector, on channels
+
+`GoalSelector` (in the Minecraft-free core) runs `Goal`s with `EntityAITasks`' exact rules: priorities, mutex
+flags, evaluation every 3 ticks, interruption, restart in the same evaluation. A `Goal` has vanilla's shape
+(`canStart` = `shouldExecute`, `canContinue` = `continueExecuting`, `onStart`, `update`, `onHalt` =
+`resetTask`). The one difference: a goal never writes the body. It requests the `MOVE` and `LOOK` channels, and
+its flags are also its channel claims, so a goal that requests a channel it didn't claim fails loudly.
+
+This is the route for vanilla mobs and for mods built on vanilla goals: a goal list ports line by line. The
+vanilla library (`vanilla.ai`) has the 1.7.10 goals with vanilla's numbers: wander, look idle, watch closest,
+attack on collide, arrow attack, panic, avoid entity, tempt, mate, follow parent, follow owner, sit, beg, leap,
+flee sun, restrict sun, move towards restriction, and the target goals (hurt by, nearest attackable, owner hurt
+by, owner hurt, non-tamed). `ZombieBehavior` is the shortest full example; `SkeletonBehavior` shows a goal that
+depends on the held item, `WolfBehavior` a pet.
+
+Old-AI vanilla mobs port as tasks with vanilla's numbers. `CreatureOldAi` is `EntityCreature`'s whole old AI
+(target, path, attack, stroll, idle spin), with targeting and attacking as policies. By default they call the
+mob's own `findPlayerToAttack` and `attackEntity`, so a mod's old-AI creature can move onto it before its policies
+are rewritten. `SpiderBehavior` is the example.
+
+Native ports so far, each with game tests against vanilla: zombie, spider, skeleton, cow, wolf, squid, ghast.
+
+### 3. Native activities: describe what the mob wants
+
+For mobs being rewritten rather than copied, `ActivitySelector` picks one activity at a time by rank and score,
+with commitment (inertia, minimum run time, interrupts, fading interest, resuming after an interruption).
+Activities run trees, state machines for multi-step moves, or teleo-reactive lists; reflexes pre-empt everything
+while the body needs them (`LeaveLiquid`). `TestCowBehavior` and `testmob.HerdPigBehavior` are examples.
+
+Primitives taken from the literature (`core.steer`, `entity.act`):
+
+* `Flocking`: Couzin et al. (2002) zones of repulsion, orientation and attraction. The zone widths alone switch a
+  group between swarming and parallel travel; a unit test checks exactly that. `Herd` runs it, steering around
+  obstacles.
+* `Escape`: flight initiation distance as an economic choice (Ydenberg and Dill 1986): it grows with how fast and
+  how directly a threat approaches and shrinks while the prey is invested. Escape headings are sampled from a
+  sector on either side (Domenici et al. 2011). `Flee.sense` and `Flee.Run` use it. In game a player walking
+  straight at a pig spooks it at about 23 blocks, one walking past at about 15.
+* `Guidance`: proportional navigation and mixed pursuit laws (Brighton et al. 2017, 2019), which lead a crossing
+  target instead of chasing its tail.
+* `ContextMap`: Fray's context steering. Behaviours write interest and danger per heading instead of averaging
+  vectors, so "go there" and "not into that wall" combine.
+* `RandomWalk`: a correlated random walk (Kareiva and Shigesada 1983).
+
+## Bodies
+
+* `WalkMotor` turns `Move` requests into the vanilla inputs and keeps the body's physics: `setAIMoveSpeed` for
+  new-AI mobs, `moveForward` with the fixed 0.1 factor for old-AI mobs. It strafes, faces one way while walking
+  another, jumps on request, and takes `Move.launch` for leaps. `WalkProfile.VANILLA` copies vanilla's move and look
+  helpers (30 degree turns, no slowdown, no jump on bumping).
+* `SteerMotor` is for flyers and swimmers: velocity steering with an acceleration cap, hovering or drifting, and
+  launches for impulse-driven flight like the ghast's.
+* Mob-specific actuators get channels of their own (`Behavior.Builder.channel`). The squid's port only chooses a
+  swim direction and writes it into the squid's own swim stroke; `rotationOwnedByMob()` tells the brain the squid
+  turns itself.
+
+## Navigation
+
+`NavProfile` holds a mobility and search limits. `Ground` follows vanilla's rules (doors, fences, trapdoors,
+water, lava, step up 1, drop 3), sized to the body, and can also climb walls and ladders and keep to the shade.
+`Free` moves in 3D through air or water; `Either` is amphibious and can dive. Searches run in slices of a few
+hundred nodes per tick; `Navigator.searchNow` finishes one at once where vanilla goals expect that. `PathMover`
+gives goals vanilla's `PathNavigate` semantics ("no path" once the end is reached). Sun avoidance is shared through
+the `avoidSun` memory key, as `EntityAIRestrictSun` shares it through the navigator.
+
+## Replacing a mob's AI
+
+`Replacements.register(name, class, behavior, enabledByDefault)` replaces the AI of exactly that class, not its
+subclasses. Mixins on `EntityLivingBase.onLivingUpdate` run the brain instead of the whole AI tick on either path,
+after vanilla's bookkeeping (entity age, despawning, the sensing cache and the mob's `updateAITick`, which holds
+village and love timers). Every replacement has a config switch under `replacements`, off for the vanilla ports.
+In game:
+
+```
+/behavioral replace
+```
+
+```
+/behavioral replace minecraft.zombie on
+```
+
+Loaded mobs switch over on their next tick.
+
+## Checking a port
+
+Game tests (`gametest`) build an arena, spawn mobs and scripted test players (real server players behind a silent
+connection), and run steps. For parity:
+
+* `t.replace(name)` turns a replacement on for one test.
+* `t.spawnVanilla(...)` spawns a mob that keeps vanilla AI next to replaced ones.
+* `t.lanes(n, halfLength)` walls the arena into lanes, so vanilla and ported mobs run side by side without seeing
+  each other; roof them for mobs that need the dark.
+* `t.parity(metric)` collects samples from both; `check(absolute, relative)` passes when the means differ by no more
+  than the largest of the two tolerances and twice the standard error of the difference, so noisy measurements need
+  more trials rather than looser tolerances; `report()` only records. Results go to the log and to
+  `run/gametest/gametest-results/parity.txt`.
+* `TestPlayer.undying()`, `hits()`, `firstHitTick()` and `attacks()` measure combat.
+* Every brain counts foreign writes: changes to the body's yaw, head yaw or pitch between brain ticks.
+
+Known differences from vanilla:
+
+* Vanilla zombies sometimes stand next to a player without attacking, when the path to them comes back empty; the
+  port doesn't.
+* Vanilla squids spend several times longer out of the water than the port (about 75 ticks against 15 in 30
+  seconds). Not explained yet, so it is reported rather than checked.
+* Not ported yet: zombies walking through villages at night and breaking doors on hard, the pig's carrot
+  steering, the creeper, the villager, the iron golem and the bosses.
+
+## What is missing
+
+`research/PORTING_SURVEY.md` ranks what the pack's mobs need and Behavioral doesn't have yet. The largest gaps
+left: multipart bodies, grab-and-carry, player riding and flight control, boss arenas and phase scripts, summoning,
+teleporting, a projectile library beyond the mob's own ranged attack, item and block interaction helpers, and
+runtime transforms. Taming, breeding and herding now have primitives, from the vanilla goals and `Herd`.
