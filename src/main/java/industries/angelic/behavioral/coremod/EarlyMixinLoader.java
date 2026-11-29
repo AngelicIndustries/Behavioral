@@ -33,6 +33,7 @@ public class EarlyMixinLoader implements IEarlyMixinLoader, IFMLLoadingPlugin {
             "minecraft.AccessorEntityMoveHelper",
             "minecraft.AccessorEntitySquid",
             "minecraft.AccessorEntityTameable",
+            "minecraft.MixinChunk",
             "minecraft.MixinEntityEnderman",
             "minecraft.MixinEntityLiving",
             "minecraft.MixinEntityLivingBase");

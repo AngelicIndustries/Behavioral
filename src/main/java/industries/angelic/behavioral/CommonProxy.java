@@ -20,8 +20,10 @@ import industries.angelic.behavioral.inspect.Banners;
 import industries.angelic.behavioral.inspect.InspectService;
 import industries.angelic.behavioral.network.Network;
 import industries.angelic.behavioral.testmob.EntityTestCow;
+import industries.angelic.behavioral.testmob.EntityTestSerpent;
 import industries.angelic.behavioral.testmob.HerdGameTests;
 import industries.angelic.behavioral.testmob.HerdPigBehavior;
+import industries.angelic.behavioral.testmob.SerpentGameTests;
 import industries.angelic.behavioral.testmob.TestCowGameTests;
 import industries.angelic.behavioral.testmob.ToolkitGameTests;
 import industries.angelic.behavioral.vanilla.FlyAndSwimGameTests;
@@ -39,6 +41,7 @@ public class CommonProxy {
         Network.init();
         // Always registered so client and server agree; only spawning it is gated.
         EntityRegistry.registerModEntity(EntityTestCow.class, "TestCow", 0, Behavioral.instance, 80, 3, true);
+        EntityRegistry.registerModEntity(EntityTestSerpent.class, "TestSerpent", 1, Behavioral.instance, 80, 1, true);
         GameTests.register(TestCowGameTests.class);
         VanillaReplacements.register();
         GameTests.register(ZombieGameTests.class);
@@ -51,6 +54,7 @@ public class CommonProxy {
         GameTests.register(HerdGameTests.class);
         GameTests.register(ToolkitGameTests.class);
         GameTests.register(ModernGameTests.class);
+        GameTests.register(SerpentGameTests.class);
         Behavioral.LOG.info("Behavioral " + Tags.VERSION);
     }
 
