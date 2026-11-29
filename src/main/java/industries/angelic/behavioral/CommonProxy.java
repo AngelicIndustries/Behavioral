@@ -1,5 +1,6 @@
 package industries.angelic.behavioral;
 
+import net.minecraft.entity.passive.EntityPig;
 import net.minecraftforge.common.MinecraftForge;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -13,10 +14,13 @@ import industries.angelic.behavioral.entity.EventRouter;
 import industries.angelic.behavioral.gametest.GameTestRunner;
 import industries.angelic.behavioral.gametest.GameTests;
 import industries.angelic.behavioral.gametest.TestPlayer;
+import industries.angelic.behavioral.host.Replacements;
 import industries.angelic.behavioral.inspect.Banners;
 import industries.angelic.behavioral.inspect.InspectService;
 import industries.angelic.behavioral.network.Network;
 import industries.angelic.behavioral.testmob.EntityTestCow;
+import industries.angelic.behavioral.testmob.HerdGameTests;
+import industries.angelic.behavioral.testmob.HerdPigBehavior;
 import industries.angelic.behavioral.testmob.TestCowGameTests;
 import industries.angelic.behavioral.vanilla.FlyAndSwimGameTests;
 import industries.angelic.behavioral.vanilla.LegacyGameTests;
@@ -39,6 +43,8 @@ public class CommonProxy {
         GameTests.register(LegacyGameTests.class);
         GameTests.register(FlyAndSwimGameTests.class);
         GameTests.register(PetAndFarmGameTests.class);
+        Replacements.register(HerdGameTests.PIG, EntityPig.class, HerdPigBehavior.BEHAVIOR, false);
+        GameTests.register(HerdGameTests.class);
         Behavioral.LOG.info("Behavioral " + Tags.VERSION);
     }
 
