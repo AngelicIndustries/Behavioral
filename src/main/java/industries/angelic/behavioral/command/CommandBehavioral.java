@@ -244,17 +244,19 @@ public final class CommandBehavioral extends CommandBase {
         if (args.length < 2) {
             throw new WrongUsageException("/behavioral bridge <entity name>");
         }
-        Object type = net.minecraft.entity.EntityList.stringToClassMapping.get(args[1]);
+        // Some mods' names have spaces, such as "TwilightForest.Wild Boar".
+        String name = String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length));
+        Object type = net.minecraft.entity.EntityList.stringToClassMapping.get(name);
         if (!(type instanceof Class) || !EntityLiving.class.isAssignableFrom((Class<?>) type)) {
-            throw new WrongUsageException("No mob named " + args[1]);
+            throw new WrongUsageException("No mob named " + name);
         }
-        Replacements.Replacement<?> bridge = Replacements.bridge(args[1], (Class<? extends EntityLiving>) type);
+        Replacements.Replacement<?> bridge = Replacements.bridge(name, (Class<? extends EntityLiving>) type);
         if (bridge == null) {
-            send(sender, args[1] + " already has a replacement; see /behavioral replace");
+            send(sender, name + " already has a replacement; see /behavioral replace");
             return;
         }
         int mobs = Hosts.reresolve(bridge.type());
-        send(sender, "Bridged " + args[1] + ", " + mobs + " loaded mobs switched over");
+        send(sender, "Bridged " + name + ", " + mobs + " loaded mobs switched over");
     }
 
     private void report(ICommandSender sender) {

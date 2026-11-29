@@ -38,6 +38,11 @@ In code: `Replacements.register("mymod.bear", EntityBear.class, LegacyAi.behavio
 wraps the mob's AI as one node to combine with native activities, and both take goal classes to leave out, so
 goals can be replaced one at a time.
 
+Checked in the full Adventura Arcana pack: with every replacement on and bridges for Mo' Creatures (bear, deer, bird,
+snake, ostrich, scorpion), Mutant Creatures (mutant zombie, spider pig), Natura (imp), Special Mobs (fire zombie,
+armour creeper), Twilight Forest (minotaur, redcap, troll, yeti, wild boar, naga) and Project Zulu (armadillo),
+all ran for 30 seconds with no foreign writes, no errors and their models drawn as usual.
+
 Parity checked against vanilla, same scenario, 4 mobs each: witches (hits in 20 s: 13.8 vanilla, 13.0 bridged),
 slimes (first hit 156 / 155 ticks), chickens (blocks walked in a minute: 20.6 / 22.6).
 
