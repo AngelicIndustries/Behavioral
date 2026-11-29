@@ -237,7 +237,7 @@ What Behavioral has for each item of the ranked list, as of 2026-11-29 on `porti
 | 4 | Multipart bodies | `SegmentedBody` with `Chain`, and the chunk mixin that finds far parts |
 | 5 | Grab and carry | `Carry`, released whenever the task stops |
 | 6 | Riding and player control | `RiderControl`; the pig's carrot-on-a-stick steering and the horse's bucking |
-| 7 | Herding and calls for help | `Herd` (Couzin zones), `Flee` (economic escape); squads not done |
+| 7 | Herding, calls for help, squads | `Herd` (Couzin zones), `Flee` (economic escape), `Squad` (members, leader by order of joining, shared alarm and target, wedge formation) |
 | 8 | Arenas and phases | `Region` with `NavProfile.within`, `Phases` |
 | 9 | Summons | `Minions` |
 | 10 | Item and block interaction | `Forage`, `BlockEdits`, door goals (`Doors.Open`, `Doors.Break`) |
@@ -248,4 +248,3 @@ What Behavioral has for each item of the ranked list, as of 2026-11-29 on `porti
 | 15 | Day, night and light | `WorldSenses`, vanilla `Sun.Restrict` and `Sun.Flee` |
 
 Mods written against modern versions port through `compat.modern` (goals) and `compat.modern.brain` (brains).
-Squad formation with leader election (item 7) is the one design hint not built.

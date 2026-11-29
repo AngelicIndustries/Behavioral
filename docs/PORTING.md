@@ -143,6 +143,9 @@ For bosses and complex mod mobs (`core.node`, `core.nav`, `core.steer`, `entity.
 * `Carry`: hold another entity in front of the carrier without the rider slot, released whenever the task stops.
 * `Fling`: throw (`launch`, `push`, `awayFrom`) or reel in (`Pull`) another entity. A player's velocity is sent to
   its client, as vanilla's knockback is; `Pull` lets go whenever it stops.
+* `Squad`: a band's shared blackboard: members, a leader (the first in line still alive, so it re-elects itself),
+  and a target that any hurt member raises the alarm for. `Squad.Formation` keeps followers in a wedge behind
+  the leader.
 * `RiderControl`: a player steers a mount with their movement keys and view.
 * `Projectiles` and `Ballistics`: shots that lead a moving target, with gravity and drag.
 * `SegmentedBody` with `Chain`: hitbox parts that trail the head at a fixed spacing and bend limit, for serpents.
@@ -253,7 +256,7 @@ is an improvement. Differences found so far:
 
 ## What is missing
 
-`research/PORTING_SURVEY.md` ranks what the pack's mobs need. Taming, breeding, herding, multipart bodies,
+`research/PORTING_SURVEY.md` ranks what the pack's mobs need. Taming, breeding, herding, squads, multipart bodies,
 carrying, throwing and pulling players, riding, arenas, phases, summons, teleports, leading shots, foraging, block
 breaking, doors, damage filters, variants, world senses, a shared path search budget, modern goals and modern
 brains have primitives now. Vanilla's two bosses, the wither and the ender dragon, run bridged rather than ported;

@@ -1,5 +1,7 @@
 package industries.angelic.behavioral.testmob;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
 
 import net.minecraft.entity.Entity;
@@ -30,6 +32,7 @@ import industries.angelic.behavioral.entity.act.Fling;
 import industries.angelic.behavioral.entity.act.Minions;
 import industries.angelic.behavioral.entity.act.Projectiles;
 import industries.angelic.behavioral.entity.act.RiderControl;
+import industries.angelic.behavioral.entity.act.Squad;
 import industries.angelic.behavioral.entity.nav.NavProfile;
 import industries.angelic.behavioral.entity.nav.Navigator;
 import industries.angelic.behavioral.entity.nav.SearchBudgets;
@@ -45,6 +48,9 @@ public final class ToolkitGameTests {
 
     private static final Key<Minions> MINIONS = Minions.key("minions");
     private static final Key<Entity> HELD = Key.of("held", Entity.class, Persistence.REDERIVE);
+    private static final Key<Squad> SQUAD = Key.of("squad", Squad.class, Persistence.TRANSIENT);
+    private static final Key<net.minecraft.entity.EntityLivingBase> SQUAD_TARGET = Key
+        .of("squadTarget", net.minecraft.entity.EntityLivingBase.class, Persistence.TRANSIENT);
 
     private ToolkitGameTests() {}
 
@@ -247,6 +253,165 @@ public final class ToolkitGameTests {
                     Math.abs(victim.entity().posX - reached[0]) < 0.5,
                     "the player kept moving after the pull ended");
             })
+            .succeed();
+    }
+
+    /** A squad member: in formation behind the leader, with the squad's alarm and target. */
+    private static Behavior<EntityCow> squadMember() {
+        return Behavior
+            .<EntityCow>builder(
+                Nodes.action("formation", p -> new Squad.Formation<EntityCow>(p, SQUAD, NavProfile.WALKER, 2.5, 1.2f)))
+            .sense(Squad.alarmWhenHurt(SQUAD))
+            .sensor(Squad.sharedTarget(SQUAD, SQUAD_TARGET))
+            .build();
+    }
+
+    @GameTest(timeout = 600, description = "a squad keeps a wedge behind its leader and closes ranks when it dies")
+    public static void squadsFollowTheirLeader(TestContext t) {
+        Squad squad = Squad.of(t.world(), t.name());
+        t.onEnd(() -> {
+            for (EntityLiving member : new ArrayList<>(squad.members())) {
+                squad.leave(member);
+            }
+        });
+        t.player("Watcher", 0, 20)
+            .gameMode(WorldSettings.GameType.CREATIVE);
+        // The leader's walk stays within a cow's 16-block follow range, which bounds its path search.
+        EntityCow leader = t.spawn(EntityCow::new, -6, 0);
+        List<EntityCow> followers = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            followers.add(t.spawn(EntityCow::new, -8 - i, i % 2 == 0 ? 2 : -2));
+        }
+        t.sequence()
+            .then(() -> {
+                squad.join(leader);
+                // The leader walks east and stops; the rest keep their places behind it.
+                Hosts.drive(leader, just(p -> new Task<EntityCow>(p) {
+
+                    private final industries.angelic.behavioral.entity.nav.Navigator navigator = new industries.angelic.behavioral.entity.nav.Navigator(
+                        NavProfile.WALKER);
+
+                    @Override
+                    protected void onStart(Agent<EntityCow> agent) {
+                        navigator.goTo(t.x(8), t.y(0), t.z(0), 0.8);
+                    }
+
+                    @Override
+                    protected Status onTick(Agent<EntityCow> agent) {
+                        navigator.update(agent, path());
+                        industries.angelic.behavioral.core.motion.Move move = navigator.move(0.8f);
+                        if (move != null) {
+                            request(agent, industries.angelic.behavioral.entity.Walker.MOVE, move);
+                        }
+                        return Status.RUNNING;
+                    }
+                }))
+                    .agent()
+                    .memory()
+                    .set(SQUAD, squad);
+                for (EntityCow follower : followers) {
+                    squad.join(follower);
+                    Hosts.drive(follower, squadMember())
+                        .agent()
+                        .memory()
+                        .set(SQUAD, squad);
+                }
+            })
+            .waitUntil("the leader is there", () -> leader.posX > t.x(7), 300)
+            .waitTicks(60)
+            .then(() -> t.check(inFormation(squad, followers, 2.0), "the squad didn't keep its wedge"))
+            .then(() -> leader.setDead())
+            .waitTicks(100)
+            .then(() -> {
+                t.check(squad.leader() == followers.get(0), "the next in line doesn't lead");
+                t.check(
+                    inFormation(squad, followers.subList(1, followers.size()), 2.0),
+                    "the squad didn't close ranks behind its new leader");
+            })
+            .succeed();
+    }
+
+    /** Whether every follower stands within {@code tolerance} of its place behind the leader. */
+    private static boolean inFormation(Squad squad, List<EntityCow> followers, double tolerance) {
+        EntityLiving leader = squad.leader();
+        for (EntityCow follower : followers) {
+            int slot = squad.slot(follower);
+            int row = slot / 2 + 1;
+            double expected = Math.hypot(row * 2.5 * 0.75, row * 2.5);
+            double distance = follower.getDistanceToEntity(leader);
+            boolean behind = Math.abs(
+                net.minecraft.util.MathHelper.wrapAngleTo180_float(
+                    (float) Math.toDegrees(Math.atan2(follower.posZ - leader.posZ, follower.posX - leader.posX)) - 90
+                        - leader.renderYawOffset))
+                > 90;
+            if (Math.abs(distance - expected) > tolerance || !behind) {
+                Behavioral.LOG.info(
+                    "[gametest] slot {} is {} blocks from the leader, wanted {}, behind {}",
+                    slot,
+                    String.format("%.1f", distance),
+                    String.format("%.1f", expected),
+                    behind);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @GameTest(timeout = 100, description = "when one of a squad is hurt, the whole squad goes after the attacker")
+    public static void squadsAnswerAnAlarm(TestContext t) {
+        Squad squad = Squad.of(t.world(), t.name());
+        TestPlayer attacker = t.player("Poacher", 0, 8);
+        List<EntityCow> members = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            members.add(t.spawn(EntityCow::new, -3 + i * 2, 0));
+        }
+        t.onEnd(() -> {
+            for (EntityCow member : members) {
+                squad.leave(member);
+            }
+        });
+        // These join by name, as mobs loaded from a save would.
+        Key<String> name = Key.of("squadName", String.class, Persistence.PERSIST);
+        t.sequence()
+            .then(() -> {
+                for (EntityCow member : members) {
+                    Hosts
+                        .drive(
+                            member,
+                            Behavior
+                                .<EntityCow>builder(
+                                    Nodes.action(
+                                        "formation",
+                                        p -> new Squad.Formation<EntityCow>(p, SQUAD, NavProfile.WALKER, 2.5, 1.2f)))
+                                .sensor(Squad.membership(name, SQUAD))
+                                .sense(Squad.alarmWhenHurt(SQUAD))
+                                .sensor(Squad.sharedTarget(SQUAD, SQUAD_TARGET))
+                                .build())
+                        .agent()
+                        .memory()
+                        .set(name, t.name());
+                }
+            })
+            .waitTicks(5)
+            .then(
+                () -> t.check(
+                    squad.members()
+                        .size() == members.size(),
+                    "not every member joined by name"))
+            .then(
+                () -> members.get(2)
+                    .attackEntityFrom(DamageSource.causePlayerDamage(attacker.entity()), 1.0F))
+            .waitUntil("every member is after the attacker", () -> {
+                for (EntityCow member : members) {
+                    if (t.brain(member)
+                        .agent()
+                        .memory()
+                        .get(SQUAD_TARGET) != attacker.entity()) {
+                        return false;
+                    }
+                }
+                return true;
+            }, 10)
             .succeed();
     }
 
