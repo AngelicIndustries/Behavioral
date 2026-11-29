@@ -34,6 +34,7 @@ public final class Behavior<E extends EntityLiving> {
     private final boolean keepsMobTick;
     private final Motor.Factory<E> motor;
     private final boolean ownBookkeeping;
+    private final boolean bridge;
     private final boolean checksRotation;
     private final List<Binding<E, ?>> channels;
     private final List<java.util.function.Consumer<Agent<E>>> deathHooks;
@@ -57,6 +58,7 @@ public final class Behavior<E extends EntityLiving> {
         this.keepsMobTick = builder.keepsMobTick;
         this.motor = builder.motor;
         this.ownBookkeeping = builder.ownBookkeeping;
+        this.bridge = builder.bridge;
         this.checksRotation = builder.checksRotation;
         this.channels = Collections.unmodifiableList(new ArrayList<>(builder.channels));
         this.deathHooks = Collections.unmodifiableList(new ArrayList<>(builder.deathHooks));
@@ -105,6 +107,14 @@ public final class Behavior<E extends EntityLiving> {
      */
     public boolean ownBookkeeping() {
         return ownBookkeeping;
+    }
+
+    /**
+     * Whether the behaviour runs the mob's own AI, as {@code LegacyAi} does. Mixins that keep a mob's own code from
+     * steering it while a port drives it leave a bridged mob alone, since its own AI expects that code to run.
+     */
+    public boolean isBridge() {
+        return bridge;
     }
 
     /**
@@ -172,6 +182,7 @@ public final class Behavior<E extends EntityLiving> {
         private boolean keepsMobTick = true;
         private Motor.Factory<E> motor = (body, behavior) -> new WalkMotor(body, behavior.walk());
         private boolean ownBookkeeping;
+        private boolean bridge;
         private boolean checksRotation = true;
         private final List<Binding<E, ?>> channels = new ArrayList<>();
         private final List<java.util.function.Consumer<Agent<E>>> deathHooks = new ArrayList<>();
@@ -250,6 +261,12 @@ public final class Behavior<E extends EntityLiving> {
         /** The mob's own mechanics turn it; see {@link Behavior#checksRotation()}. */
         public Builder<E> rotationOwnedByMob() {
             checksRotation = false;
+            return this;
+        }
+
+        /** See {@link Behavior#isBridge()}. */
+        public Builder<E> bridge() {
+            bridge = true;
             return this;
         }
 

@@ -66,6 +66,7 @@ public final class LegacyAi<E extends EntityLiving> extends Task<E> {
             // Swimming is the mob's own goal, if it has one.
             .walk(WalkProfile.VANILLA.sinking())
             .ownBookkeeping()
+            .bridge()
             .build();
     }
 

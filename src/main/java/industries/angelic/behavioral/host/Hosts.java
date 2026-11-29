@@ -57,6 +57,19 @@ public final class Hosts {
         }
     }
 
+    /**
+     * Whether a native port drives the mob, rather than its own AI in a bridge: what mixins that stop a mob's own code
+     * from steering it should check.
+     */
+    public static boolean isPorted(EntityLivingBase entity) {
+        if (!isReplaced(entity)) {
+            return false;
+        }
+        Brain<?> brain = brainOf(entity);
+        return brain != null && !brain.behavior()
+            .isBridge();
+    }
+
     /** Whether a brain replaces this mob's vanilla AI. */
     public static boolean isReplaced(EntityLivingBase entity) {
         return entity instanceof EntityLiving && !(entity instanceof BehavioralHost)
