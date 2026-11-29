@@ -199,52 +199,52 @@ public final class ToolkitGameTests {
             .succeed();
     }
 
-    /** Shoots at the target every second, leading it or not. */
-    private static Behavior<EntityZombie> archer(EntityPlayer target, boolean lead) {
+    /** Shoots at the target every half second, without spread, leading it while {@code lead} says so. */
+    private static Behavior<EntityZombie> archer(EntityPlayer target, java.util.function.BooleanSupplier lead) {
         return just(p -> new Task<EntityZombie>(p) {
 
             private int ticks;
 
             @Override
             protected Status onTick(Agent<EntityZombie> agent) {
-                if (++ticks % 20 == 0) {
-                    Projectiles.arrow(agent.host(), target, 1.6f, 0.5f, 2.0, lead);
+                if (++ticks % 10 == 0) {
+                    Projectiles.arrow(agent.host(), target, 1.6f, 0f, 2.0, lead.getAsBoolean());
                 }
                 return Status.RUNNING;
             }
         });
     }
 
-    @GameTest(timeout = 500, description = "leading arrows hit a player walking sideways more often than aimed ones")
+    @GameTest(timeout = 700, description = "leading arrows hit a player walking across more often than aimed ones")
     public static void leadingArrowsHitMoreOften(TestContext t) {
-        int[] lanes = t.lanes(2, 20);
-        EntityZombie leading = t.spawn(EntityZombie::new, -14, lanes[0]);
-        EntityZombie aiming = t.spawn(EntityZombie::new, -14, lanes[1]);
-        TestPlayer leadTarget = t.player("Dodger1", 6, lanes[0])
-            .undying();
-        TestPlayer aimTarget = t.player("Dodger2", 6, lanes[1])
+        EntityZombie archer = t.spawn(EntityZombie::new, 0, -14);
+        TestPlayer target = t.player("Walker", -15, 4)
             .undying();
         boolean[] east = { true };
-        t.always("pacing", () -> {
-            if (!leadTarget.isWalking()) {
+        boolean[] leading = { true };
+        int[] leadHits = new int[1];
+        t.always("walking back and forth across the archer's view", () -> {
+            if (!target.isWalking()) {
                 east[0] = !east[0];
-                double dz = east[0] ? 2 : -2;
-                leadTarget.walkTo(t.x(6), t.z(lanes[0] + dz));
-                aimTarget.walkTo(t.x(6), t.z(lanes[1] + dz));
+                target.walkTo(t.x(east[0] ? -15 : 15), t.z(4));
             }
             return true;
         });
         t.sequence()
             .then(() -> {
-                Hosts.drive(leading, archer(leadTarget.entity(), true));
-                Hosts.drive(aiming, archer(aimTarget.entity(), false));
+                Hosts.setNoAI(archer, false);
+                Hosts.drive(archer, archer(target.entity(), () -> leading[0]));
             })
-            .waitTicks(400)
+            .waitTicks(300)
             .then(() -> {
-                Behavioral.LOG.info("[gametest] hits leading {} aiming {}", leadTarget.hits(), aimTarget.hits());
-                t.check(
-                    leadTarget.hits() > aimTarget.hits(),
-                    "leading " + leadTarget.hits() + " hits, aiming " + aimTarget.hits());
+                leadHits[0] = target.hits();
+                leading[0] = false;
+            })
+            .waitTicks(300)
+            .then(() -> {
+                int aimHits = target.hits() - leadHits[0];
+                Behavioral.LOG.info("[gametest] hits leading {} aiming {}", leadHits[0], aimHits);
+                t.check(leadHits[0] > aimHits, "leading " + leadHits[0] + " hits, aiming " + aimHits);
             })
             .succeed();
     }

@@ -377,4 +377,6 @@ As of 2026-11-30, on the `porting-framework` branch:
 | P Parity | Within 1.7.10: vanilla versus port in the same scenario, compared by mean and standard error. The 1.20.1 recorder is not started. |
 | 9 Foreign mobs | Replacement registry with config switches, both AI paths, the bridge, native ports of 21 vanilla mobs. Checked in the full pack with mobs from six mods bridged. Goals other mods inject survive only through the bridge so far. |
 
+| 8 ECS | Studied in `research/ECS_STUDY.md`: no ECS storage; a world path budget, level-of-detail scheduling and memory key versioning instead. |
+
 `research/PORTING_SURVEY.md` lists what the pack's mobs still need.

@@ -102,8 +102,10 @@ public final class InteractionGameTests {
                         .blocksDamage(DamageFilters.fromFront(120))
                         .build());
                 Hosts.setNoAI(zombie, true);
-                // Facing +z, toward the player.
+                // Facing +z, toward the player. The head too: vanilla turns an idle body toward the head, and a new
+                // mob's head points anywhere.
                 zombie.rotationYaw = zombie.renderYawOffset = zombie.prevRenderYawOffset = 0f;
+                zombie.rotationYawHead = zombie.prevRotationYawHead = 0f;
             })
             .waitTicks(2)
             .then(() -> {
