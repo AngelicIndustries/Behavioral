@@ -274,6 +274,20 @@ public final class CommandBehavioral extends CommandBase {
         if (brains.size() > MAX_REPORT_LINES) {
             send(sender, "... and " + (brains.size() - MAX_REPORT_LINES) + " more");
         }
+        long total = 0;
+        long worst = 0;
+        for (Brain<?> brain : brains) {
+            total += brain.costNanos();
+            worst = Math.max(worst, brain.peakNanos());
+        }
+        send(
+            sender,
+            String.format(
+                java.util.Locale.ROOT,
+                "%d brains, %.2f ms a tick together, slowest tick %.2f ms",
+                brains.size(),
+                total / 1e6,
+                worst / 1e6));
     }
 
     private void watch(ICommandSender sender, String[] args) {

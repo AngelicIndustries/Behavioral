@@ -58,6 +58,8 @@ public final class Brain<E extends EntityLiving> {
     private boolean failed;
     private int foreignWrites;
 
+    private long costNanos;
+    private long peakNanos;
     private boolean hasCommitted;
     private float committedYaw;
     private float committedHeadYaw;
@@ -118,12 +120,17 @@ public final class Brain<E extends EntityLiving> {
         if (failed) {
             return;
         }
+        long started = System.nanoTime();
         try {
             agent.tick();
         } catch (RuntimeException e) {
             fail(e);
             return;
         }
+        long spent = System.nanoTime() - started;
+        // A smoothed cost, so a single slow path search doesn't hide the usual one.
+        costNanos = costNanos == 0 ? spent : costNanos + (spent - costNanos) / 32;
+        peakNanos = Math.max(peakNanos, spent);
         hasCommitted = true;
         committedYaw = entity.rotationYaw;
         committedHeadYaw = entity.rotationYawHead;
@@ -335,12 +342,22 @@ public final class Brain<E extends EntityLiving> {
         return recorder == null ? Collections.emptyList() : recorder.records();
     }
 
+    /** What a tick of this brain costs, smoothed over the last few dozen ticks, in nanoseconds. */
+    public long costNanos() {
+        return costNanos;
+    }
+
+    /** The most a single tick has cost, in nanoseconds. */
+    public long peakNanos() {
+        return peakNanos;
+    }
+
     /** One-line state for reports. */
     public String describe() {
         List<String> running = agent.runningLeaves();
         return String.format(
             Locale.ROOT,
-            "#%d %s (%.1f, %.1f, %.1f) tick %d%s%s, foreign writes %d",
+            "#%d %s (%.1f, %.1f, %.1f) tick %d%s%s, foreign writes %d, %d us (peak %d)",
             entity.getEntityId(),
             entity.getClass()
                 .getSimpleName(),
@@ -350,7 +367,9 @@ public final class Brain<E extends EntityLiving> {
             agent.currentTick(),
             failed ? ", FAILED" : "",
             running.isEmpty() ? "" : ", running " + String.join(", ", running),
-            foreignWrites);
+            foreignWrites,
+            costNanos / 1000,
+            peakNanos / 1000);
     }
 
     /**
