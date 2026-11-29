@@ -37,6 +37,11 @@ public final class PathMover {
         return tryMoveTo(agent, source, target.posX, target.boundingBox.minY, target.posZ, speed);
     }
 
+    /** {@code setSpeed}: changes the speed of the path being followed. */
+    public void setSpeed(double speed) {
+        this.speed = (float) speed;
+    }
+
     public boolean noPath() {
         return !navigator.isActive();
     }

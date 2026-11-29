@@ -52,6 +52,11 @@ public final class NavProfile {
         return new NavProfile(mobility, avoidSun, blocks, maxNodes, nodesPerTick, weight);
     }
 
+    /** The same profile with a walker's water avoidance changed, e.g. while following an owner. */
+    public NavProfile avoidingWater(boolean avoid) {
+        return mobility instanceof Ground ? with(((Ground) mobility).avoidingWater(avoid)) : this;
+    }
+
     public NavProfile withBudget(int maxNodes, int nodesPerTick) {
         return new NavProfile(mobility, avoidSun, range, maxNodes, nodesPerTick, weight);
     }
@@ -82,6 +87,11 @@ public final class NavProfile {
 
     /** The mobility for this body as it is now. */
     public Mobility forBody(EntityLiving body) {
+        return forBody(body, avoidSun);
+    }
+
+    /** Like {@link #forBody(EntityLiving)}, with sun avoidance decided by the caller, e.g. by a goal. */
+    public Mobility forBody(EntityLiving body, boolean avoidSun) {
         Mobility sized = mobility.resized(body.width, body.height);
         if (avoidSun && sized instanceof Ground
             && !body.worldObj.canBlockSeeTheSky(

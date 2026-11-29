@@ -54,8 +54,11 @@ public final class GameTests {
     public static List<Definition> matching(String pattern) {
         List<Definition> matches = new ArrayList<>();
         for (Definition definition : TESTS.values()) {
-            if (pattern.equals("all") || definition.name.equals(pattern) || definition.name.startsWith(pattern)) {
-                matches.add(definition);
+            for (String part : pattern.split(",")) {
+                if (part.equals("all") || definition.name.startsWith(part)) {
+                    matches.add(definition);
+                    break;
+                }
             }
         }
         return matches;

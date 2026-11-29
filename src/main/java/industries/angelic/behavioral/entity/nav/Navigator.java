@@ -6,6 +6,8 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
 
 import industries.angelic.behavioral.core.Agent;
+import industries.angelic.behavioral.core.memory.Key;
+import industries.angelic.behavioral.core.memory.Persistence;
 import industries.angelic.behavioral.core.motion.Move;
 import industries.angelic.behavioral.core.nav.Goal;
 import industries.angelic.behavioral.core.nav.Mobility;
@@ -30,6 +32,12 @@ public final class Navigator {
         UNREACHABLE,
         FAILED
     }
+
+    /**
+     * Set while the mob should keep to the shade, like vanilla's {@code setAvoidSun}; every navigator of the mob
+     * honours it.
+     */
+    public static final Key<Boolean> AVOID_SUN = Key.of("avoidSun", Boolean.class, Persistence.TRANSIENT);
 
     private static final int MAX_ATTEMPTS = 3;
     private static final int REPATH_INTERVAL = 10;
@@ -100,7 +108,7 @@ public final class Navigator {
     public boolean searchNow(Agent<? extends EntityLiving> agent, String source) {
         EntityLiving body = agent.host();
         if (state == State.SEARCHING && search == null && follower == null) {
-            startSearch(body);
+            startSearch(agent);
         }
         if (search != null) {
             search.run();
@@ -137,7 +145,7 @@ public final class Navigator {
         if (state == State.IDLE || state == State.FAILED) {
             return state;
         }
-        if (followed != null && !retarget(body)) {
+        if (followed != null && !retarget(agent)) {
             return state;
         }
         if (goal.reached(body.posX, body.boundingBox.minY, body.posZ)) {
@@ -151,7 +159,7 @@ public final class Navigator {
             return state;
         }
         if (search == null && follower == null) {
-            startSearch(body);
+            startSearch(agent);
         }
         if (search != null && search.step(profile.nodesPerTick()) != PathSearch.State.SEARCHING) {
             finishSearch(agent, source, body);
@@ -180,7 +188,8 @@ public final class Navigator {
      *
      * @return false if the entity is gone
      */
-    private boolean retarget(EntityLiving body) {
+    private boolean retarget(Agent<? extends EntityLiving> agent) {
+        EntityLiving body = agent.host();
         if (followed.isDead || followed.worldObj != body.worldObj) {
             state = State.FAILED;
             follower = null;
@@ -198,14 +207,17 @@ public final class Navigator {
             goal = Goal.near(goalX, goalY, goalZ, within);
             attempts = 0;
             state = follower != null ? State.MOVING : State.SEARCHING;
-            startSearch(body);
+            startSearch(agent);
         }
         return true;
     }
 
-    private void startSearch(EntityLiving body) {
+    private void startSearch(Agent<? extends EntityLiving> agent) {
+        EntityLiving body = agent.host();
         WorldTerrain terrain = new WorldTerrain(body.worldObj);
-        searchMobility = profile.forBody(body);
+        boolean avoidSun = agent.memory()
+            .get(AVOID_SUN, false);
+        searchMobility = avoidSun ? profile.forBody(body, true) : profile.forBody(body);
         long start = searchMobility.snap(terrain, body.posX, body.boundingBox.minY, body.posZ);
         search = new PathSearch(
             terrain,
