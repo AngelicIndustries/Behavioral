@@ -34,6 +34,7 @@ import industries.angelic.behavioral.compat.modern.goal.AvoidEntityGoal;
 import industries.angelic.behavioral.compat.modern.goal.BreedGoal;
 import industries.angelic.behavioral.compat.modern.goal.FollowParentGoal;
 import industries.angelic.behavioral.compat.modern.goal.MeleeAttackGoal;
+import industries.angelic.behavioral.compat.modern.goal.PanicGoal;
 import industries.angelic.behavioral.compat.modern.goal.SitWhenOrderedToGoal;
 import industries.angelic.behavioral.compat.modern.goal.TargetGoals;
 import industries.angelic.behavioral.compat.modern.goal.TemptGoal;
@@ -67,7 +68,7 @@ public final class AlexsMobsGameTests {
     /** A brain of modern goal and target selectors on a walker's body. */
     static <E extends EntityLiving> Behavior<E> brain(ModernGoals.Builder<E> goals, ModernGoals.Builder<E> targets) {
         return Behavior.builder(Nodes.parallel("ai", targets.build(), goals.build(), ModernGoals.controls()))
-            .walk(WalkProfile.VANILLA)
+            .walk(WalkProfile.NATURAL)
             .build();
     }
 
@@ -753,7 +754,7 @@ public final class AlexsMobsGameTests {
                                 .add(3, "flyIdle", p -> new AIFlyIdle<>(p, NAV, 20, 200))
                                 .build(),
                             ModernGoals.controls()))
-                        .walk(WalkProfile.VANILLA)
+                        .walk(WalkProfile.NATURAL)
                         .motor(SwitchMotor.flying(EntityTestBird::isFlying, SteerMotor.Profile.FLYER))
                         .build()))
             .waitUntil("the bird has taken off and landed twice", () -> bird.landings >= 2, 1250)
@@ -863,7 +864,7 @@ public final class AlexsMobsGameTests {
                                         mob -> new FliesToOwner()))
                                 .build(),
                             ModernGoals.controls()))
-                        .walk(WalkProfile.VANILLA)
+                        .walk(WalkProfile.NATURAL)
                         .motor(SwitchMotor.flying(EntityTestBird::isFlying, SteerMotor.Profile.FLYER))
                         .build());
                 owner.walkTo(t.x(16), t.z(10));
@@ -913,6 +914,146 @@ public final class AlexsMobsGameTests {
                 open[0] = true;
             })
             .waitUntil("the gated pig comes once the gate opens", () -> player.distanceTo(gated) < 3, 70)
+            .succeed();
+    }
+
+    /**
+     * The most a mob turned one way in any 40 ticks of a run, in degrees: a full circle or more means it ran around a
+     * spot instead of to it.
+     */
+    static double maxWinding(List<Float> yaws) {
+        double worst = 0;
+        for (int start = 0; start + 1 < yaws.size(); start++) {
+            double sum = 0;
+            for (int i = start + 1; i < Math.min(yaws.size(), start + 40); i++) {
+                sum += net.minecraft.util.MathHelper.wrapAngleTo180_float(yaws.get(i) - yaws.get(i - 1));
+                worst = Math.max(worst, Math.abs(sum));
+            }
+        }
+        return worst;
+    }
+
+    @GameTest(
+        timeout = 400,
+        description = "fast mobs on PanicGoal dash to random spots without running circles around them")
+    public static void fastPanicDoesNotCircle(TestContext t) {
+        fastPanic(t, false);
+    }
+
+    @GameTest(timeout = 400, description = "fast mobs panicking toward a wall turn along it instead of running circles")
+    public static void fastPanicAtAWallDoesNotCircle(TestContext t) {
+        fastPanic(t, true);
+    }
+
+    static void fastPanic(TestContext t, boolean wall) {
+        if (wall) {
+            t.fill(-12, 0, 9, 12, 2, 9, Blocks.stone);
+        }
+        List<EntityPig> pigs = new ArrayList<>();
+        List<List<Float>> yaws = new ArrayList<>();
+        List<List<String>> samples = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            pigs.add(t.spawn(EntityPig::new, -6 + 4 * i, 3));
+            yaws.add(new ArrayList<>());
+            samples.add(new ArrayList<>());
+        }
+        TestPlayer player = t.player("Bully", 0, 0);
+        int[] targets = new int[1];
+        t.always("tracking", () -> {
+            for (int i = 0; i < pigs.size(); i++) {
+                EntityPig pig = pigs.get(i);
+                yaws.get(i)
+                    .add(pig.rotationYaw);
+                industries.angelic.behavioral.entity.nav.Navigator nav = Hosts.isReplaced(
+                    pig) ? industries.angelic.behavioral.entity.nav.Navigator.following(t.brain(pig)
+                        .agent()) : null;
+                industries.angelic.behavioral.core.nav.Path path = nav == null ? null : nav.path();
+                samples.get(i)
+                    .add(
+                        String.format(
+                            "t=%d %.1f %.1f yaw %.0f%s",
+                            t.tick(),
+                            pig.posX - t.x(0),
+                            pig.posZ - t.z(0),
+                            pig.rotationYaw,
+                            path == null ? ""
+                                : String.format(
+                                    " path end %.1f %.1f",
+                                    path.centerX(path.length() - 1) - t.x(0),
+                                    path.centerZ(path.length() - 1) - t.z(0))));
+            }
+            return true;
+        });
+        t.sequence()
+            .then(() -> {
+                for (EntityPig pig : pigs) {
+                    // A roadrunner's speed.
+                    pig.getEntityAttribute(net.minecraft.entity.SharedMonsterAttributes.movementSpeed)
+                        .setBaseValue(0.45D);
+                    Hosts.drive(
+                        pig,
+                        brain(
+                            ModernGoals.<EntityPig>goalSelector()
+                                .add(1, "panic", p -> new PanicGoal<EntityPig>(p, NAV, 1.1D) {
+
+                                    @Override
+                                    public void start() {
+                                        super.start();
+                                        targets[0]++;
+                                    }
+                                })));
+                }
+            })
+            .waitTicks(5)
+            .then(() -> {
+                for (EntityPig pig : pigs) {
+                    player.attack(pig);
+                }
+            })
+            .waitTicks(120)
+            .then(() -> {
+                for (int i = 0; i < pigs.size(); i++) {
+                    double winding = maxWinding(yaws.get(i));
+                    if (winding >= 360) {
+                        // Its path, for whoever finds out why.
+                        for (String sample : samples.get(i)) {
+                            industries.angelic.behavioral.Behavioral.LOG.info("[gametest] circling pig {}", sample);
+                        }
+                    }
+                    t.check(winding < 360, String.format("a pig turned %.0f degrees one way in 2 seconds", winding));
+                }
+                // Each dash is a few blocks, so a panic of 5 seconds takes several of them.
+                t.check(targets[0] >= 4 * 4, "only " + targets[0] + " dashes for 4 pigs");
+            })
+            .succeed();
+    }
+
+    @GameTest(timeout = 50, description = "RandomPos spreads its spots evenly over the square it searches")
+    public static void randomPosIsEven(TestContext t) {
+        EntityPig pig = t.spawn(EntityPig::new, 0, 0);
+        t.player("Watcher", 0, 16);
+        t.sequence()
+            .waitTicks(5)
+            .then(() -> {
+                int[] xs = new int[11];
+                int[] zs = new int[11];
+                int draws = 2200;
+                for (int i = 0; i < draws; i++) {
+                    net.minecraft.util.Vec3 v = industries.angelic.behavioral.compat.modern.RandomPos
+                        .find(pig, NAV, 5, 4, industries.angelic.behavioral.compat.modern.RandomPos.Where.ANY);
+                    t.check(v != null, "no spot on open ground");
+                    xs[(int) Math.floor(v.xCoord - pig.posX + 0.5) + 5]++;
+                    zs[(int) Math.floor(v.zCoord - pig.posZ + 0.5) + 5]++;
+                }
+                // 200 a column; a chi-squared test at the 0.001 level with 10 degrees of freedom allows 29.6.
+                for (int[] counts : new int[][] { xs, zs }) {
+                    double chi = 0;
+                    for (int c : counts) {
+                        chi += (c - 200.0) * (c - 200.0) / 200.0;
+                    }
+                    t.check(chi < 29.6, "uneven spots " + java.util.Arrays.toString(counts));
+                }
+            })
             .succeed();
     }
 }
