@@ -17,6 +17,19 @@ public final class NavProfile {
     /** Vanilla's walker: drops 3, swims, walks through open doors, searches as far as the follow range. */
     public static final NavProfile WALKER = new NavProfile(Ground.walker(), false, 0, 2000, 500, 1.2);
 
+    /**
+     * Modern versions' walker: a step in water costs 8 times a step on land, as modern mobs' water penalty makes it, so
+     * paths keep to land unless there is no way round. For mobs ported from modern versions.
+     */
+    public static final NavProfile MODERN_WALKER = new NavProfile(
+        Ground.walker()
+            .withCosts(8.0, -1.0),
+        false,
+        0,
+        2000,
+        500,
+        1.2);
+
     private final Mobility mobility;
     private final boolean avoidSun;
     private final double range;

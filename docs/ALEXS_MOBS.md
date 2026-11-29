@@ -38,7 +38,7 @@ port does it on Behavioral's navigation and may do it better.
 
   | original | Behavioral |
   |---|---|
-  | `MoveControl`, `GroundPathNavigation` | walk motor with `.walk(WalkProfile.NATURAL)`, `NavProfile.WALKER` |
+  | `MoveControl`, `GroundPathNavigation` | walk motor with `.walk(WalkProfile.NATURAL)`, `NavProfile.MODERN_WALKER` |
   | `AquaticMoveController`, water navigation | `SteerMotor.Profile.SWIMMER`, `NavProfile.of(Free.swimmer())` |
   | `FlightMoveController`, flying navigation | `SteerMotor.Profile.FLYER`, `NavProfile.of(Free.flyer())` |
   | semi-aquatic navigators | `SwitchMotor.amphibious(SteerMotor.Profile.SWIMMER)`, `NavProfile.of(Either.of(Ground.walker(), Free.swimmer()))` |
@@ -46,7 +46,8 @@ port does it on Behavioral's navigation and may do it better.
   `WalkProfile.NATURAL` turns a walker as fast as its size allows, a roadrunner about 37 degrees a tick and an
   elephant about 14, and slows it into turns too tight for its speed, so a fast mob doesn't run circles around a
   spot; `withTurnRate` gives a mob nimbler or clumsier than its size a rate of its own. Modern versions turn every
-  walker up to 90 degrees a tick, which a port needn't copy.
+  walker up to 90 degrees a tick, which a port needn't copy. `NavProfile.MODERN_WALKER` gives water modern's cost, so
+  walkers keep to land unless there's no way round.
 * **Glue:** spawn eggs, spawning, sounds, loot and registration, as for any mod mob.
 
 ## Goals

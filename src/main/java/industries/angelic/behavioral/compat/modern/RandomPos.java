@@ -10,6 +10,7 @@ import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
 import industries.angelic.behavioral.core.nav.Cell;
+import industries.angelic.behavioral.core.nav.Ground;
 import industries.angelic.behavioral.core.nav.Mobility;
 import industries.angelic.behavioral.core.nav.Terrain;
 import industries.angelic.behavioral.core.nav.Voxel;
@@ -60,6 +61,10 @@ public final class RandomPos {
         double dirZ, boolean directed) {
         Random random = mob.getRNG();
         Mobility mobility = nav.forBody(mob);
+        // Modern versions only pick spots a ground mob can stand on, so a walker out of the water doesn't head into it.
+        if (where == Where.ANY && mobility instanceof Ground && !mob.isInWater()) {
+            where = Where.LAND;
+        }
         Terrain terrain = new WorldTerrain(mob.worldObj);
         EntityCreature creature = mob instanceof EntityCreature ? (EntityCreature) mob : null;
         boolean nearHome = creature != null && creature.hasHome()
@@ -142,7 +147,9 @@ public final class RandomPos {
         Cell feet = terrain.cell(feetBlock(x, mobility), y, feetBlock(z, mobility));
         switch (where) {
             case LAND:
-                return !feet.isLiquid();
+                // Dry ground under the feet too: a walker can float on top of water.
+                return !feet.isLiquid() && !terrain.cell(feetBlock(x, mobility), y - 1, feetBlock(z, mobility))
+                    .isLiquid();
             case WATER:
                 return feet == Cell.WATER;
             default:

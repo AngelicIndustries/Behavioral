@@ -20,6 +20,14 @@ public interface Mobility {
     /** Reports every node reachable in one step, with its cost. Only called for valid nodes. */
     void neighbors(Terrain terrain, int x, int y, int z, Neighbors out);
 
+    /**
+     * Whether a step to this node costs more than open ground, such as water for a walker that pays for it. Path
+     * followers don't cut straight across such nodes, so they keep to the way the search chose round them.
+     */
+    default boolean costsExtra(Terrain terrain, int x, int y, int z) {
+        return false;
+    }
+
     /** True for swimmers and flyers, which move freely in three dimensions. */
     boolean threeDimensional();
 

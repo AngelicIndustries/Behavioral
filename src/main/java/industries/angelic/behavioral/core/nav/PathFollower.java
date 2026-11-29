@@ -175,7 +175,7 @@ public final class PathFollower {
         int cx = Voxel.block(x - w / 2.0 + 0.5);
         int cz = Voxel.block(z - w / 2.0 + 0.5);
         int cy = Voxel.block(y);
-        if (!mobility.valid(terrain, cx, cy, cz)) {
+        if (!mobility.valid(terrain, cx, cy, cz) || mobility.costsExtra(terrain, cx, cy, cz)) {
             return false;
         }
         return !mobility.threeDimensional() || y - cy < 0.1 || mobility.valid(terrain, cx, cy + 1, cz);

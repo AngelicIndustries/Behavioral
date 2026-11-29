@@ -35,6 +35,7 @@ import industries.angelic.behavioral.compat.modern.goal.BreedGoal;
 import industries.angelic.behavioral.compat.modern.goal.FollowParentGoal;
 import industries.angelic.behavioral.compat.modern.goal.MeleeAttackGoal;
 import industries.angelic.behavioral.compat.modern.goal.PanicGoal;
+import industries.angelic.behavioral.compat.modern.goal.RandomStrollGoal;
 import industries.angelic.behavioral.compat.modern.goal.SitWhenOrderedToGoal;
 import industries.angelic.behavioral.compat.modern.goal.TargetGoals;
 import industries.angelic.behavioral.compat.modern.goal.TemptGoal;
@@ -61,7 +62,7 @@ import industries.angelic.behavioral.testmob.EntityTestTurtle;
  */
 public final class AlexsMobsGameTests {
 
-    static final NavProfile NAV = NavProfile.WALKER;
+    static final NavProfile NAV = NavProfile.MODERN_WALKER;
 
     private AlexsMobsGameTests() {}
 
@@ -1054,6 +1055,40 @@ public final class AlexsMobsGameTests {
                     t.check(chi < 29.6, "uneven spots " + java.util.Arrays.toString(counts));
                 }
             })
+            .succeed();
+    }
+
+    @GameTest(timeout = 700, description = "walkers strolling beside a pond keep out of the water, as modern mobs do")
+    public static void walkersKeepOutOfPonds(TestContext t) {
+        t.fill(-3, -2, -3, 3, -1, 3, Blocks.water);
+        t.player("Watcher", 0, 16)
+            .gameMode(net.minecraft.world.WorldSettings.GameType.CREATIVE);
+        List<EntityPig> pigs = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            double angle = Math.PI * i / 2;
+            pigs.add(t.spawn(EntityPig::new, Math.cos(angle) * 5.5, Math.sin(angle) * 5.5));
+        }
+        int[] wet = new int[1];
+        t.always("counting", () -> {
+            for (EntityPig pig : pigs) {
+                if (pig.isInWater()) {
+                    wet[0]++;
+                }
+            }
+            return true;
+        });
+        t.sequence()
+            .then(() -> {
+                for (EntityPig pig : pigs) {
+                    Hosts.drive(
+                        pig,
+                        brain(
+                            ModernGoals.<EntityPig>goalSelector()
+                                .add(5, "stroll", p -> new RandomStrollGoal<>(p, NAV, 1.0D, 10))));
+                }
+            })
+            .waitTicks(600)
+            .then(() -> t.check(wet[0] == 0, "pigs were in the pond for " + wet[0] + " ticks"))
             .succeed();
     }
 }

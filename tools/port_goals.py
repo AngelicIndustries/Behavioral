@@ -203,9 +203,9 @@ MOTORS = {
     'AnimalSwimMoveControllerSink': '.motor(SwitchMotor.amphibious(SteerMotor.Profile.SWIMMER))',
 }
 NAVS = {
-    'GroundPathNavigation': 'NavProfile.WALKER',
-    'GroundPathNavigatorWide': 'NavProfile.WALKER',
-    'AdvancedPathNavigateNoTeleport': 'NavProfile.WALKER',
+    'GroundPathNavigation': 'NavProfile.MODERN_WALKER',
+    'GroundPathNavigatorWide': 'NavProfile.MODERN_WALKER',
+    'AdvancedPathNavigateNoTeleport': 'NavProfile.MODERN_WALKER',
     'WaterBoundPathNavigation': 'NavProfile.of(Free.swimmer())',
     'SwimmerJumpPathNavigator': 'NavProfile.of(Free.swimmer())',
     'SemiAquaticPathNavigator': 'NavProfile.of(Either.of(Ground.walker(), Free.swimmer()))',
@@ -227,7 +227,7 @@ def body_lines(entry):
                             ('knockbackResistance', 'generic.knockback_resistance')):
         if attribute in attributes:
             lines.append('//   %s %s' % (name, attributes[attribute]))
-    profile = NAVS.get(nav, 'NavProfile.WALKER /* TODO navigation %s */' % nav)
+    profile = NAVS.get(nav, 'NavProfile.MODERN_WALKER /* TODO navigation %s */' % nav)
     lines.append('static final NavProfile NAV = %s;' % profile)
     motor = MOTORS.get(move, '' if move == 'MoveControl' else '/* TODO move control %s */' % move)
     return lines, motor

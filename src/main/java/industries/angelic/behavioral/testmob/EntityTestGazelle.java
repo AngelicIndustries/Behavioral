@@ -29,7 +29,7 @@ import industries.angelic.behavioral.entity.nav.NavProfile;
  */
 public class EntityTestGazelle extends EntityAnimal implements HerdPanic {
 
-    static final NavProfile NAV = NavProfile.WALKER;
+    static final NavProfile NAV = NavProfile.MODERN_WALKER;
 
     /**
      * Alex's Mobs' {@code EntityGazelle.registerGoals}:

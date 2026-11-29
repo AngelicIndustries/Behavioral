@@ -33,6 +33,11 @@ public final class Restricted implements Mobility {
     }
 
     @Override
+    public boolean costsExtra(Terrain terrain, int x, int y, int z) {
+        return inner.costsExtra(terrain, x, y, z);
+    }
+
+    @Override
     public boolean valid(Terrain terrain, int x, int y, int z) {
         return inner.valid(terrain, x, y, z);
     }

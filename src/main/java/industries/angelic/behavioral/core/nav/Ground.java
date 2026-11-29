@@ -503,6 +503,11 @@ public final class Ground implements Mobility {
         return cost;
     }
 
+    @Override
+    public boolean costsExtra(Terrain terrain, int x, int y, int z) {
+        return waterCost > 1.0 && (support(terrain, x, y, z) == Support.LIQUID || wetBelow(terrain, x, y, z));
+    }
+
     private boolean wetBelow(Terrain terrain, int x, int y, int z) {
         for (int i = x; i < x + footprint; i++) {
             for (int k = z; k < z + footprint; k++) {
