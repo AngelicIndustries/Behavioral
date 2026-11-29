@@ -42,6 +42,29 @@ public class MemoryTest {
     }
 
     @Test
+    public void entriesSetForAWhileExpire() {
+        Key<Boolean> scared = Key.of("scared", Boolean.class, Persistence.TRANSIENT);
+        memory.advance(100);
+        memory.setFor(scared, true, 40);
+        assertEquals(40, memory.expiresIn(scared));
+        memory.advance(139);
+        assertTrue(memory.has(scared));
+        memory.advance(140);
+        assertFalse(memory.has(scared));
+    }
+
+    @Test
+    public void aPlainWriteClearsTheExpiry() {
+        Key<Boolean> scared = Key.of("scared", Boolean.class, Persistence.TRANSIENT);
+        memory.advance(0);
+        memory.setFor(scared, true, 10);
+        memory.set(scared, true);
+        memory.advance(50);
+        assertTrue(memory.has(scared));
+        assertEquals(Long.MAX_VALUE, memory.expiresIn(scared));
+    }
+
+    @Test
     public void entriesWithALifetimeAreForgottenUnlessRenewed() {
         Key<String> attacker = Key.of("attacker", String.class, Persistence.REDERIVE)
             .forgetAfter(5);

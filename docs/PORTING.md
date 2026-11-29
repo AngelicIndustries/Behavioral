@@ -95,6 +95,22 @@ panic, move to block, hurt by target, nearest attackable target. A modern mob's 
 motor (`SteerMotor` for flyers and swimmers). Porting a goal is mostly replacing `mob.getNavigation()` with
 `navigation()`. `compat.modern.ModernGameTests` has a zombie and a foraging pig on modern goals.
 
+### Modern brains
+
+Modern mobs written with a `Brain` (memory modules, sensors, behaviours with entry conditions, activities and
+schedules) port onto `compat.modern.brain.ModernBrain`, which runs as one task. A `ModernTask` is a modern
+`Behavior`: entry conditions on memories (`VALUE_PRESENT`, `VALUE_ABSENT`, `REGISTERED`), a random duration,
+`checkExtraStartConditions`, `canStillUse`, `start`, `tick` and `stop`. Each tick runs as the modern brain does:
+sensors at their scan rate, then every task of the core activity and the chosen one that isn't running tries to
+start, in priority order, then every running task ticks or stops. The activity besides core is the first valid
+one by memory requirements, or follows a `Schedule`; leaving an activity erases the memories it lists.
+`Memory.setFor` is `setWithExpiry`. As in modern versions, tasks mostly act through memories: `WALK_TARGET` and
+`LOOK_TARGET` are carried out by `MoveToTargetSink` and `LookAtTargetSink` in core. `Memories`, `Sensors` and
+`Tasks` hold the common ones under vanilla's names (nearest living entities, nearest visible player, hurt by;
+random stroll, run one, do nothing, set entity look target, animal panic, start attacking, stop attacking if
+target invalid, set walk target from attack target, melee attack). Build the brain inside the node factory, so
+each mob gets its own tasks. `ModernBrainGameTests` has a cow and a zombie on modern brains.
+
 ### 3. Native activities: describe what the mob wants
 
 For mobs being rewritten rather than copied, `ActivitySelector` picks one activity at a time by rank and score,
@@ -237,8 +253,8 @@ is an improvement. Differences found so far:
 
 ## What is missing
 
-`research/PORTING_SURVEY.md` ranks what the pack's mobs need and Behavioral doesn't have yet. The largest gap
-left is a modern Brain adapter (memories, sensors, schedules) for mobs written that way. Taming, breeding, herding,
-multipart bodies, carrying, throwing and pulling players, riding, arenas, phases, summons, teleports, leading
-shots, foraging, block breaking, doors, damage filters, variants, world senses and a shared path search budget have
-primitives now.
+`research/PORTING_SURVEY.md` ranks what the pack's mobs need. Taming, breeding, herding, multipart bodies,
+carrying, throwing and pulling players, riding, arenas, phases, summons, teleports, leading shots, foraging, block
+breaking, doors, damage filters, variants, world senses, a shared path search budget, modern goals and modern
+brains have primitives now. Vanilla's two bosses, the wither and the ender dragon, run bridged rather than ported;
+both steer from their own mob code, which a native port would need suppression mixins for, as the enderman has.

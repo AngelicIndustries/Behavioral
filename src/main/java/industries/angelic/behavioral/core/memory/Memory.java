@@ -18,7 +18,7 @@ public final class Memory {
         this.trace = trace;
     }
 
-    /** Called by the agent at the start of each tick. Forgets entries whose lifetime ran out. */
+    /** Called by the agent at the start of each tick. Forgets entries whose lifetime or expiry ran out. */
     public void advance(long tick) {
         now = tick;
         Iterator<Map.Entry<Key<?>, Entry>> it = entries.entrySet()
@@ -27,7 +27,8 @@ public final class Memory {
             Map.Entry<Key<?>, Entry> e = it.next();
             int lifetime = e.getKey()
                 .lifetime();
-            if (lifetime > 0 && now - e.getValue().writtenAt >= lifetime) {
+            long expiresAt = e.getValue().expiresAt;
+            if (lifetime > 0 && now - e.getValue().writtenAt >= lifetime || expiresAt >= 0 && now >= expiresAt) {
                 it.remove();
                 trace.memoryForgotten(e.getKey(), now - e.getValue().writtenAt);
             }
@@ -76,8 +77,26 @@ public final class Memory {
         } else {
             entry.value = value;
             entry.writtenAt = now;
+            entry.expiresAt = -1;
         }
         trace.memoryWritten(key, value);
+    }
+
+    /**
+     * Stores a value that is forgotten {@code ticks} ticks from now, like a modern brain's {@code setWithExpiry}:
+     * how long a rabbit stays scared, or an attack cools down. A later {@link #set} keeps it for good.
+     */
+    public <T> void setFor(Key<T> key, T value, long ticks) {
+        set(key, value);
+        if (value != null) {
+            entries.get(key).expiresAt = now + Math.max(1, ticks);
+        }
+    }
+
+    /** Ticks until the entry expires, or {@link Long#MAX_VALUE} if it has no expiry or there is none. */
+    public long expiresIn(Key<?> key) {
+        Entry entry = entries.get(key);
+        return entry == null || entry.expiresAt < 0 ? Long.MAX_VALUE : entry.expiresAt - now;
     }
 
     public void remove(Key<?> key) {
@@ -156,6 +175,7 @@ public final class Memory {
 
         Object value;
         long writtenAt;
+        long expiresAt = -1;
 
         Entry(Object value, long writtenAt) {
             this.value = value;

@@ -60,6 +60,7 @@ public class CommonProxy {
         GameTests.register(HerdGameTests.class);
         GameTests.register(ToolkitGameTests.class);
         GameTests.register(ModernGameTests.class);
+        GameTests.register(industries.angelic.behavioral.compat.modern.brain.ModernBrainGameTests.class);
         GameTests.register(SerpentGameTests.class);
         GameTests.register(TuningGameTests.class);
         GameTests.register(InteractionGameTests.class);

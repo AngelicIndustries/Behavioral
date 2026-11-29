@@ -224,3 +224,28 @@ goals), Hosts (mixin replace, legacy bridge), Library (vanilla goal ports).
     Ostrich hiding behaviour and TF Druid/Troll/Adherent FleeSun. Design hint: a light-level and
     time-of-day sense feeding the existing reflex system, matching vanilla `EntityAIFleeSun`
     semantics (needs-shelter sample, speed override) so it slots into the vanilla GoalSelector port.
+
+## 5. Where each gap stands
+
+What Behavioral has for each item of the ranked list, as of 2026-11-29 on `porting-framework`. Each has game tests.
+
+| # | Gap | Primitive |
+|---|---|---|
+| 1 | Taming and ownership | vanilla `FollowOwner`, `Sit`, `OwnerTargets`, `Beg` goals; the wolf and ocelot ports |
+| 2 | Breeding and growth | vanilla `Mate`, `FollowParent`, `Tempt`; villager mating with its village rules |
+| 3 | Projectiles | `Projectiles` and `Ballistics` (lead, gravity, drag), vanilla `ArrowAttack` |
+| 4 | Multipart bodies | `SegmentedBody` with `Chain`, and the chunk mixin that finds far parts |
+| 5 | Grab and carry | `Carry`, released whenever the task stops |
+| 6 | Riding and player control | `RiderControl`; the pig's carrot-on-a-stick steering and the horse's bucking |
+| 7 | Herding and calls for help | `Herd` (Couzin zones), `Flee` (economic escape); squads not done |
+| 8 | Arenas and phases | `Region` with `NavProfile.within`, `Phases` |
+| 9 | Summons | `Minions` |
+| 10 | Item and block interaction | `Forage`, `BlockEdits`, door goals (`Doors.Open`, `Doors.Break`) |
+| 11 | Runtime transforms | `Nodes.variant` |
+| 12 | Teleports | `Teleport` |
+| 13 | Damage gating | `DamageFilter` and `DamageFilters` |
+| 14 | Player-motion servo | `Fling` (`launch`, `push`, `awayFrom`, `Pull`), sent to the client as knockback is |
+| 15 | Day, night and light | `WorldSenses`, vanilla `Sun.Restrict` and `Sun.Flee` |
+
+Mods written against modern versions port through `compat.modern` (goals) and `compat.modern.brain` (brains).
+Squad formation with leader election (item 7) is the one design hint not built.
