@@ -1,11 +1,13 @@
 package industries.angelic.behavioral.compat.modern;
 
+import java.util.EnumSet;
 import java.util.function.Function;
 
 import net.minecraft.entity.EntityLiving;
 
 import industries.angelic.behavioral.core.Agent;
 import industries.angelic.behavioral.core.channel.Channel;
+import industries.angelic.behavioral.core.decide.Goal;
 import industries.angelic.behavioral.core.decide.GoalSelector;
 import industries.angelic.behavioral.core.node.Node;
 import industries.angelic.behavioral.core.node.Nodes;
@@ -53,6 +55,16 @@ public final class ModernGoals {
         /** {@code addGoal(priority, goal)}; the goal sets its flags in its constructor, as modern goals do. */
         public Builder<E> add(int priority, String name, Function<String, ? extends ModernGoal<E>> goal) {
             selector = selector.add(priority, 0, name, goal);
+            return this;
+        }
+
+        /**
+         * Another Behavioral goal, such as a vanilla port, with its flags. Its own move and look requests win over
+         * the controls'.
+         */
+        public Builder<E> add(int priority, EnumSet<Flag> flags, String name,
+            Function<String, ? extends Goal<E>> goal) {
+            selector = selector.add(priority, Flag.bits(flags), name, goal);
             return this;
         }
 

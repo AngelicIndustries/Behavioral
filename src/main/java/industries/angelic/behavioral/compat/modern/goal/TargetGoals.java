@@ -8,14 +8,20 @@ import net.minecraft.entity.EntityCreature;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.attributes.IAttributeInstance;
+import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.AxisAlignedBB;
 
 import industries.angelic.behavioral.compat.modern.Flag;
 import industries.angelic.behavioral.compat.modern.ModernGoal;
+import industries.angelic.behavioral.compat.modern.NeutralMob;
+import industries.angelic.behavioral.core.nav.Path;
 import industries.angelic.behavioral.entity.nav.NavProfile;
 
-/** {@code TargetGoal}, {@code HurtByTargetGoal} and {@code NearestAttackableTargetGoal}. */
+/**
+ * {@code TargetGoal}, {@code HurtByTargetGoal}, {@code NearestAttackableTargetGoal}, {@code OwnerHurtByTargetGoal},
+ * {@code OwnerHurtTargetGoal} and {@code ResetUniversalAngerTargetGoal}.
+ */
 public final class TargetGoals {
 
     private TargetGoals() {}
@@ -24,11 +30,20 @@ public final class TargetGoals {
     public abstract static class Target<E extends EntityCreature> extends ModernGoal<E> {
 
         protected final boolean mustSee;
+        private final boolean mustReach;
         private int unseenTicks;
+        private int reachCache;
+        private int reachCacheTime;
 
         protected Target(String path, NavProfile nav, boolean mustSee) {
+            this(path, nav, mustSee, false);
+        }
+
+        /** {@code mustReach}: only targets a path ends within 1.5 blocks of, checked every 10 to 14 ticks. */
+        protected Target(String path, NavProfile nav, boolean mustSee, boolean mustReach) {
             super(path, nav);
             this.mustSee = mustSee;
+            this.mustReach = mustReach;
             setFlags(EnumSet.of(Flag.TARGET));
         }
 
@@ -61,6 +76,8 @@ public final class TargetGoals {
         @Override
         public void start() {
             unseenTicks = 0;
+            reachCache = 0;
+            reachCacheTime = 0;
         }
 
         @Override
@@ -69,49 +86,105 @@ public final class TargetGoals {
         }
 
         protected boolean canAttack(EntityLivingBase target) {
-            return target != null && target != mob
-                && target.isEntityAlive()
-                && !(target instanceof EntityPlayer && ((EntityPlayer) target).capabilities.disableDamage)
-                && (!mustSee || mob.getEntitySenses()
-                    .canSee(target));
+            return canAttack(target, mustSee);
+        }
+
+        protected boolean canAttack(EntityLivingBase target, boolean see) {
+            if (target == null || target == mob
+                || !target.isEntityAlive()
+                || target instanceof EntityPlayer && ((EntityPlayer) target).capabilities.disableDamage
+                || mob.isOnSameTeam(target)
+                || see && !mob.getEntitySenses()
+                    .canSee(target)) {
+                return false;
+            }
+            if (mustReach) {
+                if (--reachCacheTime <= 0) {
+                    reachCache = 0;
+                }
+                if (reachCache == 0) {
+                    reachCache = canReach(target) ? 1 : 2;
+                }
+                return reachCache == 1;
+            }
+            return true;
+        }
+
+        private boolean canReach(EntityLivingBase target) {
+            reachCacheTime = 10 + random().nextInt(5);
+            Path path = navigation().createPath(target);
+            if (path == null) {
+                return false;
+            }
+            double dx = path.endX() + 0.5 - target.posX;
+            double dz = path.endZ() + 0.5 - target.posZ;
+            return dx * dx + dz * dz <= 2.25D;
         }
     }
 
-    /** {@code HurtByTargetGoal}, optionally alerting others of the same class. */
+    /**
+     * {@code HurtByTargetGoal}: targets what last hurt it, unless that is of a class in {@code ignoreDamageFrom}, and
+     * optionally alerts others of its class within the follow range (10 blocks up or down) that have no target.
+     */
     public static class HurtBy<E extends EntityCreature> extends Target<E> {
 
         private final boolean alertOthers;
+        private final Class<?>[] ignoreDamageFrom;
         private int timestamp;
 
-        public HurtBy(String path, NavProfile nav, boolean alertOthers) {
+        public HurtBy(String path, NavProfile nav, boolean alertOthers, Class<?>... ignoreDamageFrom) {
             super(path, nav, false);
             this.alertOthers = alertOthers;
+            this.ignoreDamageFrom = ignoreDamageFrom;
         }
 
         @Override
         public boolean canUse() {
-            return mob.func_142015_aE() != timestamp && canAttack(mob.getAITarget());
+            EntityLivingBase attacker = mob.getAITarget();
+            if (mob.func_142015_aE() == timestamp || attacker == null) {
+                return false;
+            }
+            if (attacker instanceof EntityPlayer && NeutralMob.rule(mob.worldObj, "universalAnger", false)) {
+                return false;
+            }
+            for (Class<?> ignored : ignoreDamageFrom) {
+                if (ignored.isInstance(attacker)) {
+                    return false;
+                }
+            }
+            return canAttack(attacker, false);
         }
 
         @Override
         public void start() {
-            EntityLivingBase attacker = mob.getAITarget();
-            mob.setAttackTarget(attacker);
+            mob.setAttackTarget(mob.getAITarget());
             timestamp = mob.func_142015_aE();
             if (alertOthers) {
-                double range = getFollowDistance();
-                List<?> others = mob.worldObj.getEntitiesWithinAABB(
-                    mob.getClass(),
-                    AxisAlignedBB.getBoundingBox(mob.posX, mob.posY, mob.posZ, mob.posX + 1, mob.posY + 1, mob.posZ + 1)
-                        .expand(range, 10.0D, range));
-                for (Object o : others) {
-                    EntityCreature other = (EntityCreature) o;
-                    if (other != mob && other.getAttackTarget() == null && !other.isOnSameTeam(attacker)) {
-                        other.setAttackTarget(attacker);
-                    }
-                }
+                alertOthers();
             }
             super.start();
+        }
+
+        protected void alertOthers() {
+            EntityLivingBase attacker = mob.getAITarget();
+            double range = getFollowDistance();
+            List<?> others = mob.worldObj.getEntitiesWithinAABB(
+                mob.getClass(),
+                AxisAlignedBB.getBoundingBox(mob.posX, mob.posY, mob.posZ, mob.posX + 1, mob.posY + 1, mob.posZ + 1)
+                    .expand(range, 10.0D, range));
+            for (Object o : others) {
+                EntityCreature other = (EntityCreature) o;
+                if (other != mob && other.getAttackTarget() == null
+                    && !(mob instanceof EntityTameable
+                        && ((EntityTameable) mob).getOwner() != ((EntityTameable) other).getOwner())
+                    && !other.isOnSameTeam(attacker)) {
+                    alertOther(other, attacker);
+                }
+            }
+        }
+
+        protected void alertOther(EntityCreature other, EntityLivingBase target) {
+            other.setAttackTarget(target);
         }
     }
 
@@ -129,7 +202,12 @@ public final class TargetGoals {
 
         public NearestAttackable(String path, NavProfile nav, Class<T> targetType, int randomInterval, boolean mustSee,
             Predicate<T> condition) {
-            super(path, nav, mustSee);
+            this(path, nav, targetType, randomInterval, mustSee, false, condition);
+        }
+
+        public NearestAttackable(String path, NavProfile nav, Class<T> targetType, int randomInterval, boolean mustSee,
+            boolean mustReach, Predicate<T> condition) {
+            super(path, nav, mustSee, mustReach);
             this.targetType = targetType;
             this.randomInterval = randomInterval;
             this.condition = condition;
@@ -142,8 +220,7 @@ public final class TargetGoals {
                 return false;
             }
             double range = getFollowDistance();
-            List<?> candidates = mob.worldObj
-                .getEntitiesWithinAABB(targetType, mob.boundingBox.expand(range, 4.0D, range));
+            List<?> candidates = mob.worldObj.getEntitiesWithinAABB(targetType, getTargetSearchArea(range));
             double best = Double.MAX_VALUE;
             found = null;
             for (Object o : candidates) {
@@ -157,10 +234,152 @@ public final class TargetGoals {
             return found != null;
         }
 
+        /** Where to look: the follow range across and 4 blocks up or down. */
+        protected AxisAlignedBB getTargetSearchArea(double range) {
+            return mob.boundingBox.expand(range, 4.0D, range);
+        }
+
         @Override
         public void start() {
             mob.setAttackTarget(found);
             super.start();
+        }
+    }
+
+    /** {@code OwnerHurtByTargetGoal}: a tamed pet not told to sit targets what last hurt its owner. */
+    public static class OwnerHurtBy<E extends EntityTameable> extends Target<E> {
+
+        private EntityLivingBase attacker;
+        private int timestamp;
+
+        public OwnerHurtBy(String path, NavProfile nav) {
+            super(path, nav, false);
+        }
+
+        @Override
+        public boolean canUse() {
+            if (!mob.isTamed() || SitWhenOrderedToGoal.isOrderedToSit(mob)) {
+                return false;
+            }
+            EntityLivingBase owner = mob.getOwner();
+            if (owner == null) {
+                return false;
+            }
+            attacker = owner.getAITarget();
+            return owner.func_142015_aE() != timestamp && canAttack(attacker, true)
+                && mob.func_142018_a(attacker, owner);
+        }
+
+        @Override
+        public void start() {
+            mob.setAttackTarget(attacker);
+            EntityLivingBase owner = mob.getOwner();
+            if (owner != null) {
+                timestamp = owner.func_142015_aE();
+            }
+            super.start();
+        }
+    }
+
+    /** {@code OwnerHurtTargetGoal}: a tamed pet not told to sit targets what its owner last hit. */
+    public static class OwnerHurt<E extends EntityTameable> extends Target<E> {
+
+        private EntityLivingBase attacked;
+        private int timestamp;
+
+        public OwnerHurt(String path, NavProfile nav) {
+            super(path, nav, false);
+        }
+
+        @Override
+        public boolean canUse() {
+            if (!mob.isTamed() || SitWhenOrderedToGoal.isOrderedToSit(mob)) {
+                return false;
+            }
+            EntityLivingBase owner = mob.getOwner();
+            if (owner == null) {
+                return false;
+            }
+            attacked = owner.getLastAttacker();
+            return owner.getLastAttackerTime() != timestamp && canAttack(attacked, true)
+                && mob.func_142018_a(attacked, owner);
+        }
+
+        @Override
+        public void start() {
+            mob.setAttackTarget(attacked);
+            EntityLivingBase owner = mob.getOwner();
+            if (owner != null) {
+                timestamp = owner.getLastAttackerTime();
+            }
+            super.start();
+        }
+    }
+
+    /**
+     * {@code ResetUniversalAngerTargetGoal}: under the {@code universalAnger} game rule, a neutral mob hit by a
+     * player is angry at every player instead, and so are others of its kind nearby if {@code alertOthers}. Without
+     * the rule it never runs.
+     */
+    public static class ResetUniversalAnger<E extends EntityCreature & NeutralMob> extends ModernGoal<E> {
+
+        private final boolean alertOthers;
+        private int lastHurtByPlayerTimestamp;
+
+        public ResetUniversalAnger(String path, NavProfile nav, boolean alertOthers) {
+            super(path, nav);
+            this.alertOthers = alertOthers;
+        }
+
+        @Override
+        public boolean canUse() {
+            return NeutralMob.rule(mob.worldObj, "universalAnger", false) && mob.getAITarget() instanceof EntityPlayer
+                && mob.func_142015_aE() > lastHurtByPlayerTimestamp;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return false;
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public void start() {
+            lastHurtByPlayerTimestamp = mob.func_142015_aE();
+            NeutralMob.forgetCurrentTargetAndRefreshUniversalAnger(mob);
+            if (alertOthers) {
+                IAttributeInstance follow = mob.getEntityAttribute(SharedMonsterAttributes.followRange);
+                double range = follow == null ? 16 : follow.getAttributeValue();
+                List<?> others = mob.worldObj.getEntitiesWithinAABB(
+                    mob.getClass(),
+                    AxisAlignedBB.getBoundingBox(mob.posX, mob.posY, mob.posZ, mob.posX + 1, mob.posY + 1, mob.posZ + 1)
+                        .expand(range, 10.0D, range));
+                for (Object o : others) {
+                    if (o != mob) {
+                        NeutralMob.forgetCurrentTargetAndRefreshUniversalAnger((E) o);
+                    }
+                }
+            }
+        }
+    }
+
+    /** {@code NonTameRandomTargetGoal}: {@code NearestAttackableTargetGoal} for a pet only while it is wild. */
+    public static class NonTameRandom<E extends EntityTameable, T extends EntityLivingBase>
+        extends NearestAttackable<E, T> {
+
+        public NonTameRandom(String path, NavProfile nav, Class<T> targetType, boolean mustSee,
+            Predicate<T> condition) {
+            super(path, nav, targetType, 10, mustSee, condition);
+        }
+
+        @Override
+        public boolean canUse() {
+            return !mob.isTamed() && super.canUse();
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return !mob.isTamed() && super.canContinueToUse();
         }
     }
 }

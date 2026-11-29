@@ -74,6 +74,16 @@ public abstract class ModernGoal<E extends EntityLiving> extends Goal<E> {
         return controls.jump();
     }
 
+    /** All of the mob's controls, for hooks that move it their own way. */
+    protected final Controls controls() {
+        return controls;
+    }
+
+    /** The navigation profile the goal was made with, e.g. for {@link RandomPos}. */
+    protected final NavProfile navProfile() {
+        return nav;
+    }
+
     protected final Random random() {
         return mob.getRNG();
     }

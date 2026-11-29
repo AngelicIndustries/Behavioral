@@ -9,6 +9,7 @@ import industries.angelic.behavioral.core.memory.Persistence;
 import industries.angelic.behavioral.core.motion.Look;
 import industries.angelic.behavioral.core.motion.Move;
 import industries.angelic.behavioral.core.nav.Path;
+import industries.angelic.behavioral.core.nav.Voxel;
 import industries.angelic.behavioral.entity.Walker;
 import industries.angelic.behavioral.entity.nav.NavProfile;
 import industries.angelic.behavioral.vanilla.ai.PathMover;
@@ -60,13 +61,20 @@ public final class Controls {
         return jump;
     }
 
-    /** {@code PathNavigation}: paths found at once and followed every tick. */
+    /**
+     * {@code PathNavigation}: paths found at once and followed every tick. As in modern versions, asking again for
+     * the block the path already heads to keeps the path, so goals can call {@code moveTo} every tick.
+     */
     public static final class Navigation {
 
+        private final NavProfile profile;
         private final PathMover mover;
+        private PathMover probe;
         private Agent<? extends EntityLiving> agent;
+        private long target = Long.MIN_VALUE;
 
         Navigation(NavProfile nav) {
+            this.profile = nav;
             this.mover = new PathMover(nav);
         }
 
@@ -75,11 +83,17 @@ public final class Controls {
         }
 
         public boolean moveTo(double x, double y, double z, double speed) {
+            long block = Voxel.pack(Voxel.block(x), Voxel.block(y), Voxel.block(z));
+            if (block == target && isInProgress()) {
+                mover.setSpeed(speed);
+                return true;
+            }
+            target = block;
             return mover.tryMoveTo(agent, "modern/navigation", x, y, z, speed);
         }
 
         public boolean moveTo(Entity target, double speed) {
-            return mover.tryMoveTo(agent, "modern/navigation", target, speed);
+            return moveTo(target.posX, target.boundingBox.minY, target.posZ, speed);
         }
 
         public void setSpeedModifier(double speed) {
@@ -97,10 +111,26 @@ public final class Controls {
 
         public void stop() {
             mover.clear();
+            target = Long.MIN_VALUE;
         }
 
         public Path getPath() {
             return mover.path();
+        }
+
+        /** {@code createPath}: the path there, or null, without following it. */
+        public Path createPath(double x, double y, double z) {
+            if (probe == null) {
+                probe = new PathMover(profile);
+            }
+            probe.tryMoveTo(agent, "modern/createPath", x, y, z, 1.0D);
+            Path path = probe.path();
+            probe.clear();
+            return path;
+        }
+
+        public Path createPath(Entity target) {
+            return createPath(target.posX, target.boundingBox.minY, target.posZ);
         }
 
         Move tick() {
@@ -108,10 +138,17 @@ public final class Controls {
         }
     }
 
-    /** {@code MoveControl}: a wanted position, or a strafe. */
+    /**
+     * {@code MoveControl}: a wanted position, or a strafe. A wanted position holds until the body gets there, a new
+     * one replaces it, {@link #stop()} or 20 ticks pass, as Alex's Mobs' flight controller keeps it; vanilla's
+     * holds for one tick, which goals that set it every tick don't notice.
+     */
     public static final class MoveControl {
 
+        private static final int HOLD = 20;
+
         private boolean wanted;
+        private int age;
         private double x;
         private double y;
         private double z;
@@ -119,6 +156,7 @@ public final class Controls {
         private float strafeForward;
         private float strafeRight;
         private boolean strafing;
+        private Move launch;
 
         public void setWantedPosition(double x, double y, double z, double speed) {
             this.x = x;
@@ -126,7 +164,13 @@ public final class Controls {
             this.z = z;
             this.speed = speed;
             this.wanted = true;
+            this.age = 0;
             this.strafing = false;
+        }
+
+        /** {@code setWait()}: drops the wanted position. */
+        public void stop() {
+            wanted = false;
         }
 
         /** {@code strafe(forward, right)}: walk relative to where the mob faces. */
@@ -135,6 +179,22 @@ public final class Controls {
             this.strafeRight = right;
             this.strafing = true;
             this.wanted = false;
+        }
+
+        /**
+         * Not in modern versions: sets the body's motion this tick, for hops and leaps that modern goals write with
+         * {@code setDeltaMovement}. The motor applies it, so it doesn't count as a foreign write.
+         */
+        public void launch(double motionX, double motionY, double motionZ) {
+            this.launch = Move.launch(motionX, motionY, motionZ);
+            this.wanted = false;
+            this.strafing = false;
+        }
+
+        /** {@link #launch(double, double, double)}, turning the body to {@code yaw}. */
+        public void launch(double motionX, double motionY, double motionZ, float yaw) {
+            launch(motionX, motionY, motionZ);
+            this.launch = Move.launch(motionX, motionY, motionZ, yaw);
         }
 
         public boolean hasWanted() {
@@ -158,6 +218,11 @@ public final class Controls {
         }
 
         Move take(EntityLiving mob) {
+            if (launch != null) {
+                Move taken = launch;
+                launch = null;
+                return taken;
+            }
             if (strafing) {
                 strafing = false;
                 float yaw = mob.rotationYaw;
@@ -168,7 +233,14 @@ public final class Controls {
             if (!wanted) {
                 return null;
             }
-            wanted = false;
+            double dx = x - mob.posX;
+            double dy = y - mob.posY;
+            double dz = z - mob.posZ;
+            double size = Math.max(0.5, (mob.width + mob.height) / 2.0);
+            if (++age > HOLD || dx * dx + dy * dy + dz * dz < size * size) {
+                wanted = false;
+                return null;
+            }
             return Move.toward(x, y, z, (float) speed);
         }
     }
@@ -220,7 +292,7 @@ public final class Controls {
         EntityLiving mob = agent.host();
         Move move = navigation.isInProgress() ? navigation.tick() : null;
         Move wanted = this.move.take(mob);
-        if (move == null) {
+        if (move == null || wanted != null && wanted.isLaunch()) {
             move = wanted;
         }
         if (jump.take()) {
