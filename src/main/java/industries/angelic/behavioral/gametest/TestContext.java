@@ -184,6 +184,11 @@ public final class TestContext {
         restores.add(() -> r.setEnabled(was));
     }
 
+    /** Runs when the test ends, pass or fail, e.g. to remove a file it wrote. */
+    public void onEnd(Runnable cleanup) {
+        restores.add(cleanup);
+    }
+
     /** Collects a measurement from vanilla and replaced mobs, to compare at the end; see {@link Parity}. */
     public Parity parity(String metric) {
         Parity parity = new Parity(name + " " + metric);

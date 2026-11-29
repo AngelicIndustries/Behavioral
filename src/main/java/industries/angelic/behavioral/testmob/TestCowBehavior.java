@@ -22,6 +22,8 @@ import industries.angelic.behavioral.core.node.Nodes;
 import industries.angelic.behavioral.core.node.StateMachine;
 import industries.angelic.behavioral.core.node.Status;
 import industries.angelic.behavioral.core.node.Task;
+import industries.angelic.behavioral.core.tune.Param;
+import industries.angelic.behavioral.core.tune.Tuning;
 import industries.angelic.behavioral.entity.Behavior;
 import industries.angelic.behavioral.entity.Senses;
 import industries.angelic.behavioral.entity.Walker;
@@ -42,9 +44,13 @@ public final class TestCowBehavior {
         .forgetAfter(200);
     static final Key<Boolean> CHARGING = Key.of("charging", Boolean.class, Persistence.TRANSIENT);
 
-    private static final double NOTICE_RANGE = 7;
-    private static final double FORGET_RANGE = 12;
-    private static final float FLEE_SPEED = 1.6f;
+    /** The numbers a designer may want to change, in {@code config/behavioral/behavioral/testcow.json}. */
+    static final Tuning TUNING = Tuning.of("behavioral", "testcow");
+    static final Param NOTICE_RANGE = TUNING.number("flee.notice", 7, 1, 32, "blocks");
+    static final Param FORGET_RANGE = TUNING.number("flee.forget", 12, 1, 48, "blocks");
+    static final Param FLEE_SPEED = TUNING.number("flee.speed", 1.6, 0.1, 4, "x speed");
+    static final Param HEADBUTT_COOLDOWN = TUNING.integer("headbutt.cooldown", 40, 0, 1200, "ticks");
+    static final Param GRAZE_INERTIA = TUNING.number("graze.inertia", 0.3, 0, 1, "score");
     private static final int HUNGER_INTERVAL = 20;
     /** Full hunger builds up over a minute. */
     private static final float HUNGER_PER_INTERVAL = HUNGER_INTERVAL / 1200f;
@@ -85,7 +91,7 @@ public final class TestCowBehavior {
                     .score(Consideration.has(ATTACKER))
                     // One headbutt per hit: a successful one answers the hit, and a short rest follows.
                     .consumes(ATTACKER)
-                    .cooldown(40)
+                    .cooldown(HEADBUTT_COOLDOWN)
                     .retryAfter(100)
                     .resumable(false)
                     .run(HEADBUTT),
@@ -98,7 +104,7 @@ public final class TestCowBehavior {
                     .score(Consideration.memory(HUNGER, Curve.linear(0.05, 0.45)))
                     .minTicks(40)
                     // A grazing cow keeps eating until sated rather than wandering off half-fed.
-                    .inertia(0.3f)
+                    .inertia(GRAZE_INERTIA)
                     .run(Nodes.action("eat", Graze::new)),
                 Activity.<EntityTestCow>named("walk")
                     .rank(1)
@@ -132,11 +138,11 @@ public final class TestCowBehavior {
         EntityPlayer current = agent.memory()
             .get(THREAT);
         if (current != null && !current.capabilities.disableDamage
-            && Hysteresis.below(true, cow.getDistanceToEntity(current), NOTICE_RANGE, FORGET_RANGE)) {
+            && Hysteresis.below(true, cow.getDistanceToEntity(current), NOTICE_RANGE.get(), FORGET_RANGE.get())) {
             return;
         }
         agent.memory()
-            .set(THREAT, cow.worldObj.getClosestVulnerablePlayerToEntity(cow, NOTICE_RANGE));
+            .set(THREAT, cow.worldObj.getClosestVulnerablePlayerToEntity(cow, NOTICE_RANGE.get()));
     }
 
     private static void getHungry(Agent<EntityTestCow> agent) {
@@ -173,7 +179,7 @@ public final class TestCowBehavior {
             }
             EntityTestCow cow = agent.host();
             float away = Angles.yawToward(cow.posX - threat.posX, cow.posZ - threat.posZ);
-            request(agent, Walker.MOVE, Move.heading(away, FLEE_SPEED));
+            request(agent, Walker.MOVE, Move.heading(away, FLEE_SPEED.getFloat()));
             return Status.RUNNING;
         }
     }

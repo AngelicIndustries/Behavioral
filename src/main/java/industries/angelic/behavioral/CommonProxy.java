@@ -4,6 +4,7 @@ import net.minecraft.entity.passive.EntityPig;
 import net.minecraftforge.common.MinecraftForge;
 
 import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
@@ -12,6 +13,7 @@ import cpw.mods.fml.common.registry.EntityRegistry;
 import industries.angelic.behavioral.command.CommandBehavioral;
 import industries.angelic.behavioral.compat.modern.ModernGameTests;
 import industries.angelic.behavioral.entity.EventRouter;
+import industries.angelic.behavioral.entity.tune.TuningFiles;
 import industries.angelic.behavioral.gametest.GameTestRunner;
 import industries.angelic.behavioral.gametest.GameTests;
 import industries.angelic.behavioral.gametest.TestPlayer;
@@ -26,6 +28,7 @@ import industries.angelic.behavioral.testmob.HerdPigBehavior;
 import industries.angelic.behavioral.testmob.SerpentGameTests;
 import industries.angelic.behavioral.testmob.TestCowGameTests;
 import industries.angelic.behavioral.testmob.ToolkitGameTests;
+import industries.angelic.behavioral.testmob.TuningGameTests;
 import industries.angelic.behavioral.vanilla.FlyAndSwimGameTests;
 import industries.angelic.behavioral.vanilla.LegacyGameTests;
 import industries.angelic.behavioral.vanilla.MonsterGameTests;
@@ -55,6 +58,7 @@ public class CommonProxy {
         GameTests.register(ToolkitGameTests.class);
         GameTests.register(ModernGameTests.class);
         GameTests.register(SerpentGameTests.class);
+        GameTests.register(TuningGameTests.class);
         Behavioral.LOG.info("Behavioral " + Tags.VERSION);
     }
 
@@ -78,5 +82,8 @@ public class CommonProxy {
 
     public void serverStarting(FMLServerStartingEvent event) {
         event.registerServerCommand(new CommandBehavioral());
+        TuningFiles.loadAll(
+            Loader.instance()
+                .getConfigDir());
     }
 }

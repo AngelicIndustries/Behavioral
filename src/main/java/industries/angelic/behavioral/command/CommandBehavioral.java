@@ -23,8 +23,12 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
+import cpw.mods.fml.common.Loader;
 import industries.angelic.behavioral.Behavioral;
+import industries.angelic.behavioral.core.tune.Param;
+import industries.angelic.behavioral.core.tune.Tuning;
 import industries.angelic.behavioral.entity.Brain;
+import industries.angelic.behavioral.entity.tune.TuningFiles;
 import industries.angelic.behavioral.gametest.GameTestRunner;
 import industries.angelic.behavioral.gametest.GameTests;
 import industries.angelic.behavioral.host.Hosts;
@@ -49,7 +53,7 @@ public final class CommandBehavioral extends CommandBase {
     @Override
     public String getCommandUsage(ICommandSender sender) {
         return "/behavioral <test [all|name|stop] | traits [id] | toggle <activity> [id] | banners [id] | watch [id] | unwatch | spawn [count] | "
-            + "set <key> <value|clear> | report | dump [id] | replace [name on|off] | bridge <entity>>";
+            + "set <key> <value|clear> | report | dump [id] | replace [name on|off] | bridge <entity> | reload | tuning [mod/mob]>";
     }
 
     @Override
@@ -94,6 +98,17 @@ public final class CommandBehavioral extends CommandBase {
             case "replace":
                 replace(sender, args);
                 break;
+            case "reload":
+                for (String line : TuningFiles.loadAll(
+                    Loader.instance()
+                        .getConfigDir())) {
+                    send(sender, line);
+                }
+                send(sender, "Tuning reloaded.");
+                break;
+            case "tuning":
+                tuning(sender, args);
+                break;
             case "bridge":
                 bridge(sender, args);
                 break;
@@ -132,7 +147,9 @@ public final class CommandBehavioral extends CommandBase {
                 "toggle",
                 "banners",
                 "replace",
-                "bridge")
+                "bridge",
+                "reload",
+                "tuning")
             : args.length == 2 && args[0].equals("replace") ? getListOfStringsMatchingLastWord(args, replacementNames())
                 : null;
     }
@@ -143,6 +160,24 @@ public final class CommandBehavioral extends CommandBase {
             names.add(replacement.name());
         }
         return names.toArray(new String[0]);
+    }
+
+    /** Lists the tunings, or one tuning's parameters and their values now. */
+    private static void tuning(ICommandSender sender, String[] args) {
+        for (Tuning tuning : Tuning.all()) {
+            if (args.length > 1 && !tuning.id()
+                .equals(args[1])) {
+                continue;
+            }
+            send(sender, EnumChatFormatting.YELLOW + tuning.id());
+            if (args.length > 1) {
+                for (Param param : tuning.params()) {
+                    send(
+                        sender,
+                        (param.isDefault() ? EnumChatFormatting.GRAY : EnumChatFormatting.WHITE) + "  " + param);
+                }
+            }
+        }
     }
 
     /** Lists the replacements, or turns one on or off for mobs loaded now and later. */

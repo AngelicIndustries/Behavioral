@@ -20,13 +20,13 @@ public final class Activity<H> {
     private final int rank;
     private final Consideration<H> score;
     private final Node<H> body;
-    private final float inertia;
-    private final int minTicks;
+    private final java.util.function.DoubleSupplier inertia;
+    private final java.util.function.IntSupplier minTicks;
     private final List<Interrupt<H>> interrupts;
     private final int interestAfter;
     private final int interestFadesOver;
-    private final int retryAfter;
-    private final int cooldown;
+    private final java.util.function.IntSupplier retryAfter;
+    private final java.util.function.IntSupplier cooldown;
     private final boolean resumable;
     private final List<Key<?>> consumes;
     private final Predicate<Agent<H>> keepWhile;
@@ -69,11 +69,11 @@ public final class Activity<H> {
     }
 
     public float inertia() {
-        return inertia;
+        return (float) inertia.getAsDouble();
     }
 
     public int minTicks() {
-        return minTicks;
+        return minTicks.getAsInt();
     }
 
     public List<Interrupt<H>> interrupts() {
@@ -89,11 +89,11 @@ public final class Activity<H> {
     }
 
     public int retryAfter() {
-        return retryAfter;
+        return retryAfter.getAsInt();
     }
 
     public int cooldown() {
-        return cooldown;
+        return cooldown.getAsInt();
     }
 
     public boolean isResumable() {
@@ -140,13 +140,13 @@ public final class Activity<H> {
         private final String name;
         private int rank;
         private Consideration<H> score = Consideration.constant(0.5f);
-        private float inertia = 0.1f;
-        private int minTicks = 20;
+        private java.util.function.DoubleSupplier inertia = () -> 0.1;
+        private java.util.function.IntSupplier minTicks = () -> 20;
         private final List<Interrupt<H>> interrupts = new ArrayList<>();
         private int interestAfter;
         private int interestFadesOver;
-        private int retryAfter = 40;
-        private int cooldown;
+        private java.util.function.IntSupplier retryAfter = () -> 40;
+        private java.util.function.IntSupplier cooldown = () -> 0;
         private boolean resumable = true;
         private final List<Key<?>> consumes = new ArrayList<>();
         private Predicate<Agent<H>> keepWhile;
@@ -175,7 +175,13 @@ public final class Activity<H> {
             if (inertia < 0f) {
                 throw new IllegalArgumentException("Inertia can't be negative");
             }
-            this.inertia = inertia;
+            this.inertia = () -> inertia;
+            return this;
+        }
+
+        /** {@link #inertia(float)} from a tunable parameter, read each time it matters. */
+        public Builder<H> inertia(industries.angelic.behavioral.core.tune.Param inertia) {
+            this.inertia = inertia::get;
             return this;
         }
 
@@ -184,7 +190,12 @@ public final class Activity<H> {
             if (ticks < 0) {
                 throw new IllegalArgumentException("minTicks can't be negative");
             }
-            this.minTicks = ticks;
+            this.minTicks = () -> ticks;
+            return this;
+        }
+
+        public Builder<H> minTicks(industries.angelic.behavioral.core.tune.Param ticks) {
+            this.minTicks = ticks::getInt;
             return this;
         }
 
@@ -211,7 +222,12 @@ public final class Activity<H> {
             if (ticks < 0) {
                 throw new IllegalArgumentException("retryAfter can't be negative");
             }
-            this.retryAfter = ticks;
+            this.retryAfter = () -> ticks;
+            return this;
+        }
+
+        public Builder<H> retryAfter(industries.angelic.behavioral.core.tune.Param ticks) {
+            this.retryAfter = ticks::getInt;
             return this;
         }
 
@@ -220,7 +236,12 @@ public final class Activity<H> {
             if (ticks < 0) {
                 throw new IllegalArgumentException("cooldown can't be negative");
             }
-            this.cooldown = ticks;
+            this.cooldown = () -> ticks;
+            return this;
+        }
+
+        public Builder<H> cooldown(industries.angelic.behavioral.core.tune.Param ticks) {
+            this.cooldown = ticks::getInt;
             return this;
         }
 
