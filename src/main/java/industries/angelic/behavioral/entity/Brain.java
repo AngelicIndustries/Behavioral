@@ -60,6 +60,7 @@ public final class Brain<E extends EntityLiving> {
 
     private long costNanos;
     private long peakNanos;
+    private long peakTick;
     private boolean hasCommitted;
     private float committedYaw;
     private float committedHeadYaw;
@@ -130,7 +131,10 @@ public final class Brain<E extends EntityLiving> {
         long spent = System.nanoTime() - started;
         // A smoothed cost, so a single slow path search doesn't hide the usual one.
         costNanos = costNanos == 0 ? spent : costNanos + (spent - costNanos) / 32;
-        peakNanos = Math.max(peakNanos, spent);
+        if (spent > peakNanos) {
+            peakNanos = spent;
+            peakTick = agent.currentTick();
+        }
         hasCommitted = true;
         committedYaw = entity.rotationYaw;
         committedHeadYaw = entity.rotationYawHead;
@@ -380,7 +384,7 @@ public final class Brain<E extends EntityLiving> {
         List<String> running = agent.runningLeaves();
         return String.format(
             Locale.ROOT,
-            "#%d %s (%.1f, %.1f, %.1f) tick %d%s%s, foreign writes %d, %d us (peak %d)",
+            "#%d %s (%.1f, %.1f, %.1f) tick %d%s%s, foreign writes %d, %d us (peak %d at tick %d)",
             entity.getEntityId(),
             entity.getClass()
                 .getSimpleName(),
@@ -392,7 +396,8 @@ public final class Brain<E extends EntityLiving> {
             running.isEmpty() ? "" : ", running " + String.join(", ", running),
             foreignWrites,
             costNanos / 1000,
-            peakNanos / 1000);
+            peakNanos / 1000,
+            peakTick);
     }
 
     /**
