@@ -290,7 +290,9 @@ is an improvement. Differences found so far:
 
 ## What is missing
 
-`research/PORTING_SURVEY.md` ranks what the pack's mobs need. Taming, breeding, herding, squads, multipart bodies,
+`/behavioral survey` writes a porting inventory of every registered mob, and `research/PACK_INVENTORY.md` is the
+pack's: 528 mobs from 23 mods, sorted by the route each takes. `research/PORTING_SURVEY.md` ranks what the pack's
+mobs need. Taming, breeding, herding, squads, multipart bodies,
 carrying, throwing and pulling players, riding, arenas, phases, summons, teleports, leading shots, foraging, block
 breaking, doors, damage filters, variants, world senses, a shared path search budget, modern goals and modern
 brains have primitives now. Of vanilla's mobs only the ender dragon is left as it is: it has no AI tick at all,

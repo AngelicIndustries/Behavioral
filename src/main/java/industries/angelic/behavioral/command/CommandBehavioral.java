@@ -53,7 +53,7 @@ public final class CommandBehavioral extends CommandBase {
     @Override
     public String getCommandUsage(ICommandSender sender) {
         return "/behavioral <test [all|name|stop] | traits [id] | toggle <activity> [id] | banners [id] | watch [id] | unwatch | spawn [count] | "
-            + "set <key> <value|clear> | report | dump [id] | replace [name|all on|off] | bridge <entity> | mobs [filter] | reload | tuning [mod/mob]>";
+            + "set <key> <value|clear> | report | dump [id] | replace [name|all on|off] | bridge <entity> | mobs [filter] | reload | tuning [mod/mob] | survey>";
     }
 
     @Override
@@ -69,6 +69,9 @@ public final class CommandBehavioral extends CommandBase {
         switch (args[0]) {
             case "report":
                 report(sender);
+                break;
+            case "survey":
+                survey(sender);
                 break;
             case "watch":
                 watch(sender, args);
@@ -257,6 +260,22 @@ public final class CommandBehavioral extends CommandBase {
         }
         int mobs = Hosts.reresolve(bridge.type());
         send(sender, "Bridged " + name + ", " + mobs + " loaded mobs switched over");
+    }
+
+    /** Writes the porting inventory of every registered mob and says how many go which way. */
+    private void survey(ICommandSender sender) {
+        java.io.File out = net.minecraft.server.MinecraftServer.getServer()
+            .getFile("behavioral-survey.csv");
+        try {
+            java.util.List<Survey.Row> rows = Survey.run(sender.getEntityWorld(), out);
+            send(sender, rows.size() + " mobs surveyed into " + out.getName() + ":");
+            for (java.util.Map.Entry<String, Integer> entry : Survey.summary(rows)
+                .entrySet()) {
+                send(sender, entry.getValue() + "  " + entry.getKey());
+            }
+        } catch (java.io.IOException e) {
+            throw new CommandException("Couldn't write " + out + ": " + e.getMessage());
+        }
     }
 
     private void report(ICommandSender sender) {

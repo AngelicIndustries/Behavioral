@@ -57,6 +57,7 @@ public class CommonProxy {
         GameTests.register(FarmAndVillageGameTests.class);
         GameTests.register(CostGameTests.class);
         GameTests.register(VillageGameTests.class);
+        GameTests.register(industries.angelic.behavioral.command.SurveyGameTests.class);
         GameTests.register(HerdGameTests.class);
         GameTests.register(ToolkitGameTests.class);
         GameTests.register(ModernGameTests.class);

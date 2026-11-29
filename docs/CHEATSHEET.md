@@ -161,6 +161,13 @@ it stay:
 /behavioral bridge Creeper
 ```
 
+Survey every registered mob for porting: its AI path, goals, helpers, overrides, whether it turns itself outside
+its AI tick, its parts and a suggested route, written to `behavioral-survey.csv` in the game directory:
+
+```
+/behavioral survey
+```
+
 ## Tuning
 
 Behaviour numbers live in `config/behavioral/<mod>/<mob>.json`; every load writes `<mob>.defaults.json` beside it
