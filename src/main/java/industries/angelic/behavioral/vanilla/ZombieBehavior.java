@@ -16,12 +16,13 @@ import industries.angelic.behavioral.vanilla.ai.LookIdle;
 import industries.angelic.behavioral.vanilla.ai.MoveTowardsRestriction;
 import industries.angelic.behavioral.vanilla.ai.NearestAttackableTarget;
 import industries.angelic.behavioral.vanilla.ai.VanillaAi;
+import industries.angelic.behavioral.vanilla.ai.Village;
 import industries.angelic.behavioral.vanilla.ai.Wander;
 import industries.angelic.behavioral.vanilla.ai.WatchClosest;
 
 /**
- * The vanilla zombie's goals, as {@code EntityZombie} adds them, on Behavioral. Not yet ported: walking through
- * villages at night and breaking doors on hard difficulty.
+ * The vanilla zombie's goals, as {@code EntityZombie} adds them, on Behavioral. Not yet ported: breaking doors on
+ * hard difficulty.
  */
 public final class ZombieBehavior {
 
@@ -58,6 +59,7 @@ public final class ZombieBehavior {
                         "attackVillager",
                         p -> new AttackOnCollide<>(p, NAV, EntityVillager.class, 1.0D, true))
                     .add(5, Flags.MOVE, "moveTowardsRestriction", p -> new MoveTowardsRestriction<>(p, NAV, 1.0D))
+                    .add(6, Flags.MOVE, "moveThroughVillage", p -> new Village.MoveThrough<>(p, NAV, 1.0D, false))
                     .add(7, Flags.MOVE, "wander", p -> new Wander<>(p, NAV, 1.0D))
                     .add(8, Flags.LOOK, "watchPlayer", p -> new WatchClosest<>(p, EntityPlayer.class, 8.0F))
                     .add(8, Flags.MOVE | Flags.LOOK, "lookIdle", LookIdle::new)))
