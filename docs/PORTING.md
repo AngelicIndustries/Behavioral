@@ -285,12 +285,13 @@ is an improvement. Differences found so far:
   vanilla's spread, which the first-hit check allows.
 * To look into: bridged slimes may hit slightly more often than vanilla ones, about 4.9 against 3.8 hits in 20
   seconds over five runs.
-* Not ported natively yet: the ender dragon, which runs bridged.
+* Not ported: the ender dragon stays vanilla. Its own `onLivingUpdate` replaces the one that runs a mob's AI, so
+  no brain, ported or bridged, ever ticks for it.
 
 ## What is missing
 
 `research/PORTING_SURVEY.md` ranks what the pack's mobs need. Taming, breeding, herding, squads, multipart bodies,
 carrying, throwing and pulling players, riding, arenas, phases, summons, teleports, leading shots, foraging, block
 breaking, doors, damage filters, variants, world senses, a shared path search budget, modern goals and modern
-brains have primitives now. Of vanilla's mobs only the ender dragon runs bridged rather than ported: it has no AI
-tick at all, everything is in its own update.
+brains have primitives now. Of vanilla's mobs only the ender dragon is left as it is: it has no AI tick at all,
+everything is in its own update, which no brain reaches.
