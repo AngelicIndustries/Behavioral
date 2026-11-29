@@ -30,14 +30,19 @@ public final class VanillaAi {
         return 0;
     }
 
-    /** A goal selector for {@code tasks}, flag-checked against the walker channels. */
+    /**
+     * A goal selector for {@code tasks}, flag-checked against the walker channels. Goals other mods put into the
+     * mob's own {@code tasks} run in it too, after the port's ({@link Injected}).
+     */
     public static <E extends EntityLiving> GoalSelector<E> tasks() {
-        return GoalSelector.of("tasks", VanillaAi::flagOf);
+        return GoalSelector.<E>of("tasks", VanillaAi::flagOf)
+            .withExtras(Injected.tasks());
     }
 
-    /** A goal selector for {@code targetTasks}; its goals request no channels. */
+    /** A goal selector for {@code targetTasks}; its goals request no channels. Injected target goals run in it too. */
     public static <E extends EntityLiving> GoalSelector<E> targetTasks() {
-        return GoalSelector.of("targetTasks", channel -> 0);
+        return GoalSelector.<E>of("targetTasks", channel -> 0)
+            .withExtras(Injected.targetTasks());
     }
 
     /** A sensor that keeps {@link #ATTACK_TARGET} in step with the mob's vanilla attack target. */

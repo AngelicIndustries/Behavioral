@@ -110,6 +110,49 @@ public class GoalSelectorTest {
     }
 
     @Test
+    public void extrasFoundAtRunTimeJoinAndTakePriority() {
+        int[] asked = { 0 };
+        Agent<TestBody> agent = agent(
+            selector().add(5, MOVE, "wander", TestGoal::new)
+                .withExtras(a -> {
+                    asked[0]++;
+                    return java.util.Collections
+                        .singletonList(new GoalSelector.Extra<TestBody>(1, MOVE, "flee", TestGoal::new));
+                }));
+        agent.tick();
+        // As in vanilla, the declared goal is checked first and starts; the extra one, more important and sharing
+        // its flag, starts after it and stops it at the next evaluation.
+        assertEquals(1, goals.get("flee").starts);
+        assertEquals(1, goals.get("wander").starts);
+        for (int i = 0; i < 3; i++) {
+            agent.tick();
+        }
+        assertEquals(1, goals.get("wander").halts);
+        assertEquals(0, goals.get("flee").halts);
+        goals.get("flee").keep = () -> false;
+        goals.get("flee").start = () -> false;
+        for (int i = 0; i < 3; i++) {
+            agent.tick();
+        }
+        assertEquals(2, goals.get("wander").starts);
+        assertEquals("extras are looked for once", 1, asked[0]);
+    }
+
+    @Test
+    public void extrasCanBeTurnedOffByName() {
+        Agent<TestBody> agent = agent(
+            selector().add(5, MOVE, "wander", TestGoal::new)
+                .withExtras(
+                    a -> java.util.Collections
+                        .singletonList(new GoalSelector.Extra<TestBody>(1, MOVE, "flee", TestGoal::new))));
+        agent.memory()
+            .set(ActivitySelector.DISABLED, "flee");
+        agent.tick();
+        assertEquals(0, goals.get("flee").starts);
+        assertEquals(1, goals.get("wander").starts);
+    }
+
+    @Test
     public void goalsWithDisjointFlagsRunTogether() {
         Agent<TestBody> agent = agent(
             selector().add(7, MOVE, "wander", TestGoal::new)

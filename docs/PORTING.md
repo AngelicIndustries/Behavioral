@@ -87,6 +87,13 @@ cube, blaze, ghast, zombie pigman, enderman, cow, mooshroom, sheep, chicken, pig
 horse, wolf, ocelot, squid, bat, villager, silverfish, iron golem and snow golem. Most also have parity tests
 against vanilla. Zombies break doors on hard, as the ones that spawn able to do in vanilla.
 
+Goals other mods add to a vanilla mob keep working under its port. `VanillaAi.tasks()` and `targetTasks()` look
+through the mob's own task lists on its first tick: a spare mob of the class, built once, tells which goals vanilla's
+constructor adds, and every goal past those (usually added when the mob joined the world) runs as an
+`Injected.ForeignGoal` after the port's own, at its priority and with its mutex bits as flags. What it tells the
+vanilla helpers becomes its requests, and one that claims movement keeps the vanilla navigator going. Goals a mod
+adds from the constructor itself can't be told apart and are dropped.
+
 Some mobs keep AI outside their AI tick. The enderman turns to its target in `onLivingUpdate`; a small mixin
 (`MixinEntityEnderman`) skips that while a brain drives it. Mod mobs that steer from `onLivingUpdate` need the same
 treatment, which the foreign-write check finds for them.

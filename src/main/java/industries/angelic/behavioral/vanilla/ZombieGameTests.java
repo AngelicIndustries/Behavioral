@@ -34,6 +34,46 @@ public final class ZombieGameTests {
             .succeed();
     }
 
+    @GameTest(timeout = 300, description = "a goal another mod gives zombies runs in the port: here, avoiding golems")
+    public static void injectedGoalsRun(TestContext t) {
+        t.replace(VanillaReplacements.ZOMBIE);
+        net.minecraft.entity.monster.EntityIronGolem golem = t
+            .spawnVanilla(net.minecraft.entity.monster.EntityIronGolem::new, 0, 0);
+        Hosts.setNoAI(golem, true);
+        EntityZombie zombie = t.spawn(EntityZombie::new, 4, 0);
+        zombie.setCurrentItemOrArmor(4, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_helmet));
+        // What a mod would add when the zombie joins the world.
+        zombie.tasks.addTask(
+            1,
+            new net.minecraft.entity.ai.EntityAIAvoidEntity(
+                zombie,
+                net.minecraft.entity.monster.EntityIronGolem.class,
+                10.0F,
+                1.0D,
+                1.2D));
+        boolean[] ran = { false };
+        t.always("watching", () -> {
+            if (Hosts.isReplaced(zombie)) {
+                for (String leaf : t.brain(zombie)
+                    .agent()
+                    .runningLeaves()) {
+                    ran[0] |= leaf.contains("injected.avoidentity");
+                }
+            }
+            return true;
+        });
+        t.sequence()
+            // Vanilla's avoid goal plans to random heights and gives up on most tries, so it gets away slowly.
+            .waitUntil("the zombie moves away from the golem", () -> zombie.getDistanceToEntity(golem) > 6, 280)
+            .then(() -> t.check(ran[0], "the injected goal never ran"))
+            .then(
+                () -> t.check(
+                    t.brain(zombie)
+                        .foreignWrites() == 0,
+                    "foreign writes"))
+            .succeed();
+    }
+
     @GameTest(timeout = 100, description = "turning the replacement on switches a running vanilla zombie over")
     public static void switchesOverWhenTurnedOn(TestContext t) {
         EntityZombie zombie = t.spawn(EntityZombie::new, 0, 0);

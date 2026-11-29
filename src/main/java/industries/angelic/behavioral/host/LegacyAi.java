@@ -11,9 +11,6 @@ import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.entity.ai.EntityAITasks;
-import net.minecraft.entity.ai.EntityJumpHelper;
-import net.minecraft.entity.ai.EntityLookHelper;
-import net.minecraft.entity.ai.EntityMoveHelper;
 import net.minecraft.entity.ai.attributes.IAttributeInstance;
 
 import industries.angelic.behavioral.core.Agent;
@@ -27,7 +24,6 @@ import industries.angelic.behavioral.core.node.Task;
 import industries.angelic.behavioral.entity.Behavior;
 import industries.angelic.behavioral.entity.Walker;
 import industries.angelic.behavioral.mixins.early.minecraft.AccessorEntityAITasks;
-import industries.angelic.behavioral.mixins.early.minecraft.AccessorEntityJumpHelper;
 import industries.angelic.behavioral.mixins.early.minecraft.AccessorEntityLiving;
 import industries.angelic.behavioral.mixins.early.minecraft.AccessorEntityLivingBase;
 import industries.angelic.behavioral.mixins.early.minecraft.AccessorEntityLookHelper;
@@ -161,47 +157,13 @@ public final class LegacyAi<E extends EntityLiving> extends Task<E> {
 
     /** Turns what the goals told the helpers into requests; foreign helper classes run themselves. */
     private void requestHelpers(Agent<E> agent, E entity) {
-        Move move = null;
-        EntityMoveHelper moveHelper = entity.getMoveHelper();
-        if (moveHelper.getClass() != EntityMoveHelper.class) {
-            moveHelper.onUpdateMoveHelper();
-        } else {
-            AccessorEntityMoveHelper wish = (AccessorEntityMoveHelper) moveHelper;
-            if (wish.behavioral$isUpdate()) {
-                wish.behavioral$setUpdate(false);
-                move = Move.toward(
-                    wish.behavioral$getX(),
-                    wish.behavioral$getY(),
-                    wish.behavioral$getZ(),
-                    (float) moveHelper.getSpeed());
-            }
-        }
-        EntityJumpHelper jumpHelper = entity.getJumpHelper();
-        if (jumpHelper.getClass() != EntityJumpHelper.class) {
-            jumpHelper.doJump();
-        } else {
-            AccessorEntityJumpHelper jump = (AccessorEntityJumpHelper) jumpHelper;
-            if (jump.behavioral$isJumping()) {
-                jump.behavioral$setJumping(false);
-                move = (move != null ? move : Move.face(entity.rotationYaw)).jumping();
-            }
-        }
+        Move move = HelperWishes.move(entity);
         if (move != null) {
             request(agent, Walker.MOVE, move);
         }
-        EntityLookHelper lookHelper = entity.getLookHelper();
-        if (lookHelper.getClass() != EntityLookHelper.class) {
-            lookHelper.onUpdateLook();
-        } else {
-            AccessorEntityLookHelper look = (AccessorEntityLookHelper) lookHelper;
-            if (look.behavioral$isLooking()) {
-                look.behavioral$setLooking(false);
-                request(
-                    agent,
-                    Walker.LOOK,
-                    Look.at(look.behavioral$getX(), look.behavioral$getY(), look.behavioral$getZ())
-                        .withRates(look.behavioral$getYawRate(), look.behavioral$getPitchRate()));
-            }
+        Look look = HelperWishes.look(entity);
+        if (look != null) {
+            request(agent, Walker.LOOK, look);
         }
     }
 

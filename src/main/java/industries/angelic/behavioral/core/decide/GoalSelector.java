@@ -34,8 +34,10 @@ public final class GoalSelector<H> extends Node<H> {
     private final List<Entry<H>> entries;
     private final int interval;
     private final ToIntFunction<Channel<?>> flagOf;
+    private final Function<Agent<H>, List<Extra<H>>> extras;
 
-    private GoalSelector(String name, List<Entry<H>> entries, int interval, ToIntFunction<Channel<?>> flagOf) {
+    private GoalSelector(String name, List<Entry<H>> entries, int interval, ToIntFunction<Channel<?>> flagOf,
+        Function<Agent<H>, List<Extra<H>>> extras) {
         super(name);
         Set<String> names = new HashSet<>();
         for (Entry<H> entry : entries) {
@@ -46,27 +48,36 @@ public final class GoalSelector<H> extends Node<H> {
         this.entries = Collections.unmodifiableList(new ArrayList<>(entries));
         this.interval = interval;
         this.flagOf = flagOf;
+        this.extras = extras;
     }
 
     /**
      * @param flagOf the flag bit that claims a channel, or 0 for channels any goal may request
      */
     public static <H> GoalSelector<H> of(String name, ToIntFunction<Channel<?>> flagOf) {
-        return new GoalSelector<>(name, Collections.emptyList(), 3, flagOf);
+        return new GoalSelector<>(name, Collections.emptyList(), 3, flagOf, null);
     }
 
     /** Adds a goal; earlier goals are checked first among equal priorities, as in vanilla. */
     public GoalSelector<H> add(int priority, int flags, String name, Function<String, ? extends Goal<H>> factory) {
         List<Entry<H>> more = new ArrayList<>(entries);
         more.add(new Entry<>(priority, flags, name, factory));
-        return new GoalSelector<>(name(), more, interval, flagOf);
+        return new GoalSelector<>(name(), more, interval, flagOf, extras);
     }
 
     public GoalSelector<H> evaluatingEvery(int ticks) {
         if (ticks < 1) {
             throw new IllegalArgumentException("The interval must be at least one tick");
         }
-        return new GoalSelector<>(name(), entries, ticks, flagOf);
+        return new GoalSelector<>(name(), entries, ticks, flagOf, extras);
+    }
+
+    /**
+     * Goals found per agent on its first tick and added after the declared ones, such as goals other mods put into
+     * a mob's own task list, which a port would otherwise drop.
+     */
+    public GoalSelector<H> withExtras(Function<Agent<H>, List<Extra<H>>> source) {
+        return new GoalSelector<>(name(), entries, interval, flagOf, Objects.requireNonNull(source, "source"));
     }
 
     @Override
@@ -89,36 +100,63 @@ public final class GoalSelector<H> extends Node<H> {
         }
     }
 
+    /** A goal one agent adds to the selector at run time. */
+    public static final class Extra<H> {
+
+        final Entry<H> entry;
+
+        public Extra(int priority, int flags, String name, Function<String, ? extends Goal<H>> factory) {
+            this.entry = new Entry<>(priority, flags, name, factory);
+        }
+    }
+
     private final class SelectorTask extends Task<H> implements ActivitySelector.Inspectable {
 
+        private final List<Entry<H>> entries = new ArrayList<>();
         private final List<Goal<H>> goals = new ArrayList<>();
-        private final int[] flags;
-        private final boolean[] running;
-        private final long[] startedAt;
-        private final boolean[] off;
+        private int[] flags = new int[0];
+        private boolean[] running = new boolean[0];
+        private long[] startedAt = new long[0];
+        private boolean[] off = new boolean[0];
         /** Running goals in the order they started, as vanilla ticks them. */
         private final List<Integer> order = new ArrayList<>();
         private String offSource;
+        private boolean extrasAdded;
+        private int offNamesFor = -1;
 
         SelectorTask(String path) {
             super(path);
+            addAll(GoalSelector.this.entries);
+        }
+
+        private void addAll(List<Entry<H>> added) {
+            Set<String> names = new HashSet<>();
             for (Entry<H> entry : entries) {
-                Goal<H> goal = entry.factory.apply(path + "/" + entry.name);
+                names.add(entry.name);
+            }
+            int from = entries.size();
+            for (Entry<H> entry : added) {
+                if (!names.add(entry.name)) {
+                    throw new IllegalArgumentException("Two goals of " + path() + " are both named " + entry.name);
+                }
+                Goal<H> goal = entry.factory.apply(path() + "/" + entry.name);
                 if (goal == null || !goal.path()
-                    .equals(path + "/" + entry.name)) {
+                    .equals(path() + "/" + entry.name)) {
                     throw new IllegalStateException("Goal " + entry.name + " must be created at its given path");
                 }
+                entries.add(entry);
                 goals.add(goal);
             }
-            flags = new int[entries.size()];
-            for (int i = 0; i < flags.length; i++) {
+            int size = entries.size();
+            flags = Arrays.copyOf(flags, size);
+            running = Arrays.copyOf(running, size);
+            startedAt = Arrays.copyOf(startedAt, size);
+            off = Arrays.copyOf(off, size);
+            for (int i = from; i < size; i++) {
                 int own = goals.get(i)
                     .flags();
                 flags[i] = own >= 0 ? own : entries.get(i).flags;
             }
-            running = new boolean[entries.size()];
-            startedAt = new long[entries.size()];
-            off = new boolean[entries.size()];
         }
 
         @Override
@@ -129,6 +167,20 @@ public final class GoalSelector<H> extends Node<H> {
         @Override
         protected Status onTick(Agent<H> agent) {
             long now = agent.currentTick();
+            if (!extrasAdded) {
+                extrasAdded = true;
+                if (extras != null) {
+                    List<Entry<H>> added = new ArrayList<>();
+                    for (Extra<H> extra : extras.apply(agent)) {
+                        added.add(extra.entry);
+                    }
+                    if (!added.isEmpty()) {
+                        addAll(added);
+                        agent.trace()
+                            .decision(path(), "added " + added.size() + " goals found at run time");
+                    }
+                }
+            }
             updateOff(agent);
             List<Integer> starting = new ArrayList<>();
             if ((now - 1) % interval == 0) {
@@ -229,7 +281,8 @@ public final class GoalSelector<H> extends Node<H> {
         private void updateOff(Agent<H> agent) {
             String disabled = agent.memory()
                 .get(ActivitySelector.DISABLED);
-            if (disabled != offSource) {
+            if (disabled != offSource || off.length != offNamesFor) {
+                offNamesFor = off.length;
                 offSource = disabled;
                 Set<String> names = ActivitySelector.disabledNames(disabled);
                 for (int i = 0; i < off.length; i++) {
