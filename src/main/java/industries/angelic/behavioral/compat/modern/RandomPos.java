@@ -61,10 +61,7 @@ public final class RandomPos {
         double dirZ, boolean directed) {
         Random random = mob.getRNG();
         Mobility mobility = nav.forBody(mob);
-        // Modern versions only pick spots a ground mob can stand on, so a walker out of the water doesn't head into it.
-        if (where == Where.ANY && mobility instanceof Ground && !mob.isInWater()) {
-            where = Where.LAND;
-        }
+        where = forBody(where, mobility, mob);
         Terrain terrain = new WorldTerrain(mob.worldObj);
         EntityCreature creature = mob instanceof EntityCreature ? (EntityCreature) mob : null;
         boolean nearHome = creature != null && creature.hasHome()
@@ -114,12 +111,18 @@ public final class RandomPos {
      */
     public static Vec3 settle(EntityLiving mob, NavProfile nav, double x, double y, double z, int reach, Where where) {
         Mobility mobility = nav.forBody(mob);
+        where = forBody(where, mobility, mob);
         long node = settle(mobility, new WorldTerrain(mob.worldObj), where, x, y, z, reach);
         if (node == Long.MIN_VALUE) {
             return null;
         }
         double half = mobility.footprint() / 2.0;
         return Vec3.createVectorHelper(Voxel.x(node) + half, Voxel.y(node), Voxel.z(node) + half);
+    }
+
+    /** Modern versions only pick spots a ground mob can stand on, so a walker out of the water doesn't head into it. */
+    private static Where forBody(Where where, Mobility mobility, EntityLiving mob) {
+        return where == Where.ANY && mobility instanceof Ground && !mob.isInWater() ? Where.LAND : where;
     }
 
     /** The node nearest in height to feet at this spot that the body can be at and that is the right kind. */

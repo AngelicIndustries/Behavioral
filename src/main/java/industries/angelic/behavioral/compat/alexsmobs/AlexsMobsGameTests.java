@@ -919,16 +919,21 @@ public final class AlexsMobsGameTests {
     }
 
     /**
-     * The most a mob turned one way in any 40 ticks of a run, in degrees: a full circle or more means it ran around a
-     * spot instead of to it.
+     * The most a mob turned one way in any 40 ticks of a run in which it ended up less than 4 blocks from where it
+     * started, in degrees: a full circle or more there means it ran around a spot instead of to it. A fast zigzag that
+     * turns as much on its way somewhere isn't a loop.
      */
-    static double maxWinding(List<Float> yaws) {
+    static double maxLoop(List<Float> yaws, List<double[]> positions) {
         double worst = 0;
         for (int start = 0; start + 1 < yaws.size(); start++) {
             double sum = 0;
             for (int i = start + 1; i < Math.min(yaws.size(), start + 40); i++) {
                 sum += net.minecraft.util.MathHelper.wrapAngleTo180_float(yaws.get(i) - yaws.get(i - 1));
-                worst = Math.max(worst, Math.abs(sum));
+                double[] a = positions.get(start);
+                double[] b = positions.get(i);
+                if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 4.0) {
+                    worst = Math.max(worst, Math.abs(sum));
+                }
             }
         }
         return worst;
@@ -938,24 +943,33 @@ public final class AlexsMobsGameTests {
         timeout = 400,
         description = "fast mobs on PanicGoal dash to random spots without running circles around them")
     public static void fastPanicDoesNotCircle(TestContext t) {
-        fastPanic(t, false);
+        fastPanic(t, false, 0.45D);
     }
 
     @GameTest(timeout = 400, description = "fast mobs panicking toward a wall turn along it instead of running circles")
     public static void fastPanicAtAWallDoesNotCircle(TestContext t) {
-        fastPanic(t, true);
+        fastPanic(t, true, 0.45D);
     }
 
-    static void fastPanic(TestContext t, boolean wall) {
+    @GameTest(
+        timeout = 400,
+        description = "very fast mobs, at a roadrunner named meep's speed, panic without running circles either")
+    public static void veryFastPanicDoesNotCircle(TestContext t) {
+        fastPanic(t, false, 1.0D);
+    }
+
+    static void fastPanic(TestContext t, boolean wall, double speed) {
         if (wall) {
             t.fill(-12, 0, 9, 12, 2, 9, Blocks.stone);
         }
         List<EntityPig> pigs = new ArrayList<>();
         List<List<Float>> yaws = new ArrayList<>();
+        List<List<double[]>> positions = new ArrayList<>();
         List<List<String>> samples = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
             pigs.add(t.spawn(EntityPig::new, -6 + 4 * i, 3));
             yaws.add(new ArrayList<>());
+            positions.add(new ArrayList<>());
             samples.add(new ArrayList<>());
         }
         TestPlayer player = t.player("Bully", 0, 0);
@@ -965,6 +979,8 @@ public final class AlexsMobsGameTests {
                 EntityPig pig = pigs.get(i);
                 yaws.get(i)
                     .add(pig.rotationYaw);
+                positions.get(i)
+                    .add(new double[] { pig.posX, pig.posZ });
                 industries.angelic.behavioral.entity.nav.Navigator nav = Hosts.isReplaced(
                     pig) ? industries.angelic.behavioral.entity.nav.Navigator.following(t.brain(pig)
                         .agent()) : null;
@@ -990,7 +1006,7 @@ public final class AlexsMobsGameTests {
                 for (EntityPig pig : pigs) {
                     // A roadrunner's speed.
                     pig.getEntityAttribute(net.minecraft.entity.SharedMonsterAttributes.movementSpeed)
-                        .setBaseValue(0.45D);
+                        .setBaseValue(speed);
                     Hosts.drive(
                         pig,
                         brain(
@@ -1014,14 +1030,18 @@ public final class AlexsMobsGameTests {
             .waitTicks(120)
             .then(() -> {
                 for (int i = 0; i < pigs.size(); i++) {
-                    double winding = maxWinding(yaws.get(i));
+                    double winding = maxLoop(yaws.get(i), positions.get(i));
                     if (winding >= 360) {
                         // Its path, for whoever finds out why.
                         for (String sample : samples.get(i)) {
                             industries.angelic.behavioral.Behavioral.LOG.info("[gametest] circling pig {}", sample);
                         }
                     }
-                    t.check(winding < 360, String.format("a pig turned %.0f degrees one way in 2 seconds", winding));
+                    t.check(
+                        winding < 360,
+                        String.format(
+                            "a pig turned %.0f degrees one way in 2 seconds without getting anywhere",
+                            winding));
                 }
                 // Each dash is a few blocks, so a panic of 5 seconds takes several of them.
                 t.check(targets[0] >= 4 * 4, "only " + targets[0] + " dashes for 4 pigs");

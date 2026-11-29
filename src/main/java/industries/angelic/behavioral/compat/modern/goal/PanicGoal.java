@@ -46,39 +46,40 @@ public class PanicGoal<E extends EntityLiving> extends ModernGoal<E> {
     }
 
     /**
-     * A spot 3 to 5 blocks off, ahead of the mob and away from its attacker if it has one. Modern versions take any
-     * spot within 5, half of them behind the mob and some a block away, which a mob turning at a believable rate can
-     * only reach by a U-turn or a loop, so its panic becomes running in circles and squares.
+     * A spot 3 to 5 blocks off along the line of flight: away from the attacker, or onward without one, turned by up to
+     * 60 degrees at random but never more than 90 degrees from the way the mob is going. The turns centre on the line
+     * of flight instead of adding up, so the mob zigzags away. Modern versions take any spot within 5, half of them
+     * behind the mob, which a mob turning at a believable rate can only reach by a U-turn or a loop, so its panic
+     * becomes running in circles, squares and triangles.
      */
     protected boolean findRandomPosition() {
-        double yaw = Math.toRadians(mob.rotationYaw);
-        double dirX = -Math.sin(yaw);
-        double dirZ = Math.cos(yaw);
+        double speed = Math.sqrt(mob.motionX * mob.motionX + mob.motionZ * mob.motionZ);
+        double going = speed > 0.05 ? Math.atan2(mob.motionZ, mob.motionX)
+            : Math.atan2(Math.cos(Math.toRadians(mob.rotationYaw)), -Math.sin(Math.toRadians(mob.rotationYaw)));
         EntityLivingBase attacker = mob.getAITarget();
-        if (attacker != null) {
-            double ax = mob.posX - attacker.posX;
-            double az = mob.posZ - attacker.posZ;
-            double length = Math.sqrt(ax * ax + az * az);
-            if (length > 1e-3) {
-                dirX += ax / length;
-                dirZ += az / length;
+        double flight = attacker == null ? going : Math.atan2(mob.posZ - attacker.posZ, mob.posX - attacker.posX);
+        for (int i = 0; i < 8; i++) {
+            double angle = flight + (random().nextDouble() * 2 - 1) * Math.toRadians(60);
+            double turn = Math.IEEEremainder(angle - going, 2 * Math.PI);
+            // While a blow's knockback carries it, its motion isn't its own choice.
+            if (mob.hurtTime == 0 && Math.abs(turn) > Math.PI / 2) {
+                angle = going + Math.copySign(Math.PI / 2, turn);
+            }
+            double distance = 3 + random().nextDouble() * 2;
+            Vec3 spot = RandomPos.settle(
+                mob,
+                navProfile(),
+                mob.posX + Math.cos(angle) * distance,
+                mob.posY,
+                mob.posZ + Math.sin(angle) * distance,
+                4,
+                RandomPos.Where.ANY);
+            if (spot != null && Math.hypot(spot.xCoord - mob.posX, spot.zCoord - mob.posZ) >= 2.5) {
+                wanted = spot;
+                return true;
             }
         }
-        Vec3 found = null;
-        for (int i = 0; i < 4; i++) {
-            Vec3 spot = RandomPos
-                .towards(mob, navProfile(), 5, 4, RandomPos.Where.ANY, mob.posX + dirX, mob.posZ + dirZ);
-            if (spot == null) {
-                continue;
-            }
-            found = spot;
-            double dx = spot.xCoord - mob.posX;
-            double dz = spot.zCoord - mob.posZ;
-            if (dx * dx + dz * dz >= 9.0D) {
-                break;
-            }
-        }
-        wanted = found != null ? found : RandomPos.find(mob, navProfile(), 5, 4, RandomPos.Where.ANY);
+        wanted = RandomPos.find(mob, navProfile(), 5, 4, RandomPos.Where.ANY);
         return wanted != null;
     }
 

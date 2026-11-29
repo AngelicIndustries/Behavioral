@@ -184,7 +184,7 @@ public final class Navigator {
         if (followed != null && !retarget(agent)) {
             return state;
         }
-        if (goal.reached(body.posX, body.boundingBox.minY, body.posZ)) {
+        if (goal.reached(body.posX, body.boundingBox.minY, body.posZ) || passedGoal(body)) {
             follower = null;
             search = null;
             state = State.ARRIVED;
@@ -220,6 +220,27 @@ public final class Navigator {
                 .set(FOLLOWING, this);
         }
         return state;
+    }
+
+    /**
+     * Whether the body, on the last node of its path to a point, has run past the point within 1.5 blocks and is moving
+     * away from it. A fast body that can't turn on the spot then counts as there, as modern versions count a waypoint
+     * passed, instead of circling back to stand on it and searching again each time it misses.
+     */
+    private boolean passedGoal(EntityLiving body) {
+        if (followed != null || within <= 0
+            || follower == null
+            || follower.index() < follower.path()
+                .length() - 1) {
+            return false;
+        }
+        double dx = goalX - body.posX;
+        double dz = goalZ - body.posZ;
+        if (dx * dx + dz * dz > 2.25 || Math.abs(goalY - body.boundingBox.minY) > 1.0) {
+            return false;
+        }
+        double speed = Math.sqrt(body.motionX * body.motionX + body.motionZ * body.motionZ);
+        return speed > 0.05 && body.motionX * dx + body.motionZ * dz < 0;
     }
 
     /**

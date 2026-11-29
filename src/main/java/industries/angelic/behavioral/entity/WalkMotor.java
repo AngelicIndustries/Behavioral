@@ -88,18 +88,26 @@ public final class WalkMotor implements Motor {
      * proportion. Never below a tenth, so the body creeps round rather than turning on the spot.
      */
     private double throttle(Move move, float turnRate, float error) {
-        double angle = Math.abs(error);
-        double sin = angle >= 90.0 ? 1.0 : Math.sin(Math.toRadians(angle));
-        if (sin < 1e-3) {
-            turnThrottle = Math.min(1.0, turnThrottle * 1.25 + 0.05);
-            return turnThrottle;
-        }
         double dx = move.x() - body.posX;
         double dz = move.z() - body.posZ;
-        double limit = Math.toRadians(turnRate) * Math.sqrt(dx * dx + dz * dz) / (2 * sin);
         double now = Math.sqrt(body.motionX * body.motionX + body.motionZ * body.motionZ);
+        // The way it moves, not the way it faces: a fast body on slippery ground faces the point long before its
+        // momentum turns, and judged by its facing it would circle the point for ever.
+        double angle = now > 0.05 ? Math.abs(
+            Angles.difference(
+                (float) Math.toDegrees(Math.atan2(body.motionZ, body.motionX)),
+                (float) Math.toDegrees(Math.atan2(dz, dx))))
+            : Math.abs(error);
+        double sin = angle >= 90.0 ? 1.0 : Math.sin(Math.toRadians(angle));
+        if (sin < 1e-3) {
+            turnThrottle = Math.min(1.0, turnThrottle * 1.15 + 0.03);
+            return turnThrottle;
+        }
+        // Its momentum turns about half as fast as it faces, so the turn it can make is judged at half its rate,
+        // which has it brake before the turn rather than in it.
+        double limit = Math.toRadians(turnRate) * 0.5 * Math.sqrt(dx * dx + dz * dz) / (2 * sin);
         turnThrottle = now > limit ? Math.max(0.1, turnThrottle * limit / now)
-            : Math.min(1.0, turnThrottle * 1.25 + 0.05);
+            : Math.min(1.0, turnThrottle * 1.15 + 0.03);
         return turnThrottle;
     }
 
