@@ -218,9 +218,10 @@ searches at once, the allowance is split among the searches and the longest-wait
 whatever order the world ticks them in. `Navigator.searchNow` finishes one at once where vanilla goals expect that,
 and is charged to the budget afterwards. Each search keeps a cache that reads every cell from the world once and
 remembers whether a body fits and stands at a position, since a search asks that of a position from each of its
-neighbours: a 2000-node search in a real world takes about 1.9 ms for a walker and 2.8 ms for a golem-sized body. The navigator a mob follows a path with is in its `following` memory,
-for goals that act on the path ahead (`Doors.Open`, `Doors.Break`), and `doorsShut` keeps every navigator of the
-mob to its side of doors, as vanilla's villagers shut themselves in at night. `PathMover`
+neighbours: a 2000-node search in a real world takes about 1.9 ms for a walker and 2.8 ms for a golem-sized body.
+The navigator a mob follows a path with is in its `following` memory, for goals that act on the path ahead
+(`Doors.Open`, `Doors.Break`), and `doorsShut` keeps every navigator of the mob to its side of doors, as vanilla's
+villagers shut themselves in at night. `PathMover`
 gives goals vanilla's `PathNavigate` semantics ("no path" once the end is reached). Sun avoidance is shared through
 the `avoidSun` memory key, as `EntityAIRestrictSun` shares it through the navigator.
 
@@ -265,7 +266,13 @@ is an improvement. Differences found so far:
 
 * Improvements: vanilla zombies sometimes stand next to a player without attacking, when the path to them comes
   back empty, and vanilla squids beach themselves several times as often (about 75 ticks out of the water in 30
-  seconds, against 15). The ports don't. Time out of water is reported, not checked.
+  seconds, against 15). The ports don't. Time out of water is reported, not checked. Mobs that avoid others
+  (villagers fleeing zombies, ocelots shy of players) move vanilla's random refuge to a height they can stand at,
+  where vanilla plans into the air and gives up on most tries; a villager gets 8 blocks from a zombie in about 50
+  ticks rather than by luck. A ported silverfish keeps a target within biting reach when its path ends: its paths
+  to a target it touches end at once, and dropping the target then, as vanilla's rule says, cost it most of its
+  bites. With the change it bites as often as vanilla's. Ported slimes land their first hit at the fast end of
+  vanilla's spread, which the first-hit check allows.
 * To look into: bridged slimes may hit slightly more often than vanilla ones, about 4.9 against 3.8 hits in 20
   seconds over five runs.
 * Not ported natively yet: the wither and the ender dragon.

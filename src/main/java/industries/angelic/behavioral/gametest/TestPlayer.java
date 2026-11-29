@@ -143,9 +143,14 @@ public final class TestPlayer {
     }
 
     public void lookAt(Entity target) {
-        double dy = target.posY + target.getEyeHeight() - (entity.posY + entity.getEyeHeight());
-        entity.rotationYaw = Angles.yawToward(target.posX - entity.posX, target.posZ - entity.posZ);
-        entity.rotationPitch = Angles.pitchToward(target.posX - entity.posX, dy, target.posZ - entity.posZ);
+        lookAt(target.posX, target.posY + target.getEyeHeight(), target.posZ);
+    }
+
+    /** Looks at a point, e.g. the middle of a mob, where an enderman checks for a stare. */
+    public void lookAt(double x, double y, double z) {
+        double dy = y - (entity.posY + entity.getEyeHeight());
+        entity.rotationYaw = Angles.yawToward(x - entity.posX, z - entity.posZ);
+        entity.rotationPitch = Angles.pitchToward(x - entity.posX, dy, z - entity.posZ);
         entity.rotationYawHead = entity.rotationYaw;
     }
 

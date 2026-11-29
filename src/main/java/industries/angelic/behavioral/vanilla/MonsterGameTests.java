@@ -92,11 +92,14 @@ public final class MonsterGameTests {
         description = "a replaced enderman goes for a player who stares at it, turning only by its brain")
     public static void endermanAnswersAStare(TestContext t) {
         t.replace(VanillaReplacements.ENDERMAN);
+        // A roof, so the enderman doesn't teleport away in the sun now and then, as vanilla ones do.
+        t.fill(-12, 3, -4, 12, 3, 4, Blocks.stonebrick);
         EntityEnderman enderman = t.spawn(EntityEnderman::new, -8, 0);
         TestPlayer player = t.player("Starer", 8, 0)
             .undying();
+        // At its middle, where vanilla checks for a stare.
         t.always("the player stares", () -> {
-            player.lookAt(enderman);
+            player.lookAt(enderman.posX, enderman.boundingBox.minY + enderman.height / 2.0D, enderman.posZ);
             return true;
         });
         t.always(

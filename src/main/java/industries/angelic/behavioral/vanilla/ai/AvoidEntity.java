@@ -7,17 +7,26 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityCreature;
 import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 
 import industries.angelic.behavioral.core.Agent;
+import industries.angelic.behavioral.core.nav.Mobility;
 import industries.angelic.behavioral.entity.nav.NavProfile;
+import industries.angelic.behavioral.entity.nav.WorldTerrain;
 
 /**
  * {@code EntityAIAvoidEntity}: runs from a visible entity of a class within a distance to a random spot farther
  * from it, faster once it is within 7 blocks. Flags: move.
+ *
+ * <p>
+ * Vanilla plans to the random block as it is, at a random height, and gives up unless the path ends exactly there,
+ * so on open ground most of its tries end in the air and fail. Here the spot is first moved to the nearest height
+ * the body can stand at.
  */
 public class AvoidEntity<E extends EntityCreature> extends MoverGoal<E> {
 
+    private final NavProfile nav;
     private final Class<?> feared;
     private final float distance;
     private final double farSpeed;
@@ -28,6 +37,7 @@ public class AvoidEntity<E extends EntityCreature> extends MoverGoal<E> {
     public AvoidEntity(String path, NavProfile nav, Class<?> feared, float distance, double farSpeed,
         double nearSpeed) {
         super(path, nav);
+        this.nav = nav;
         this.feared = feared;
         this.distance = distance;
         this.farSpeed = farSpeed;
@@ -57,6 +67,7 @@ public class AvoidEntity<E extends EntityCreature> extends MoverGoal<E> {
         }
         refuge = RandomPositions
             .awayFrom(entity, 16, 7, Vec3.createVectorHelper(closest.posX, closest.posY, closest.posZ));
+        refuge = refuge == null ? null : onGround(entity, refuge);
         if (refuge == null || closest.getDistanceSq(refuge.xCoord, refuge.yCoord, refuge.zCoord)
             < closest.getDistanceSqToEntity(entity)) {
             return false;
@@ -65,6 +76,24 @@ public class AvoidEntity<E extends EntityCreature> extends MoverGoal<E> {
             && mover.path() != null
             && mover.path()
                 .isComplete();
+    }
+
+    /** The spot moved to the nearest height within 7 blocks that the body can stand at, or null if there is none. */
+    private Vec3 onGround(E entity, Vec3 spot) {
+        Mobility mobility = nav.forBody(entity);
+        WorldTerrain terrain = new WorldTerrain(entity.worldObj);
+        int x = MathHelper.floor_double(spot.xCoord);
+        int y = MathHelper.floor_double(spot.yCoord);
+        int z = MathHelper.floor_double(spot.zCoord);
+        for (int d = 0; d <= 7; d++) {
+            if (mobility.valid(terrain, x, y - d, z)) {
+                return Vec3.createVectorHelper(x, y - d, z);
+            }
+            if (d > 0 && mobility.valid(terrain, x, y + d, z)) {
+                return Vec3.createVectorHelper(x, y + d, z);
+            }
+        }
+        return null;
     }
 
     @Override

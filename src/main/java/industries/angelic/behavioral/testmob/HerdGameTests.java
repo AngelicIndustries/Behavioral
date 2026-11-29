@@ -38,9 +38,12 @@ public final class HerdGameTests {
         return sum / pigs.size();
     }
 
-    /** The mean distance from each pig to its nearest neighbour. */
+    /**
+     * The median distance from a pig to its nearest neighbour. The median, because these pigs sometimes walk off on
+     * their own by design, and one straggler shouldn't decide whether the rest herded.
+     */
     private static double nearestNeighbour(List<EntityPig> pigs) {
-        double sum = 0;
+        List<Double> distances = new ArrayList<>();
         for (EntityPig pig : pigs) {
             double nearest = Double.MAX_VALUE;
             for (EntityPig other : pigs) {
@@ -48,9 +51,12 @@ public final class HerdGameTests {
                     nearest = Math.min(nearest, pig.getDistanceToEntity(other));
                 }
             }
-            sum += nearest;
+            distances.add(nearest);
         }
-        return sum / pigs.size();
+        java.util.Collections.sort(distances);
+        int middle = distances.size() / 2;
+        return distances.size() % 2 == 1 ? distances.get(middle)
+            : (distances.get(middle - 1) + distances.get(middle)) / 2;
     }
 
     @GameTest(timeout = 700, description = "scattered experimental pigs gather into a herd")
@@ -73,7 +79,7 @@ public final class HerdGameTests {
                 double end = spread(pigs);
                 double neighbour = nearestNeighbour(pigs);
                 String report = String.format(
-                    "herd spread %.1f to %.1f blocks, nearest neighbour %.1f to %.1f blocks",
+                    "herd spread %.1f to %.1f blocks, median nearest neighbour %.1f to %.1f blocks",
                     start[0],
                     end,
                     start[1],
