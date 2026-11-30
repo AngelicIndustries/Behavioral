@@ -69,6 +69,11 @@ public final class Navigator {
     private double goalZ;
     /** The slack a body with an even footprint gets, centred as it is on block corners. */
     private static final double EVEN_SLACK = 0.75;
+    /**
+     * The slack a swimmer or flyer gets: its point can lie anywhere in a node's block, up to half a block off the
+     * node's centre on each axis, so with less a search for a point between nodes never ends but spends its budget.
+     */
+    private static final double CELL_SLACK = 0.87;
     /** The height the search aims for, which a sinking body takes down to the floor. */
     private double searchY;
     private PathSearch search;
@@ -340,6 +345,9 @@ public final class Navigator {
         double radius = Math.min(within, 0.5);
         if (mobility.footprint() % 2 == 0) {
             radius = Math.max(radius, EVEN_SLACK);
+        }
+        if (mobility.threeDimensional()) {
+            radius = Math.max(radius, CELL_SLACK);
         }
         return Goal.near(goalX, searchY, goalZ, radius);
     }

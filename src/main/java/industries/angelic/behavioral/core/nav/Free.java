@@ -103,19 +103,26 @@ public final class Free implements Mobility {
 
     @Override
     public void neighbors(Terrain terrain, int x, int y, int z, Neighbors out) {
+        // Each neighbour is checked once: the corner checks of the diagonal steps are among them, and a big body's
+        // check reads many cells.
+        boolean[] valid = new boolean[27];
         for (int[] d : DIRECTIONS) {
-            int nx = x + d[0];
-            int ny = y + d[1];
-            int nz = z + d[2];
-            if (!valid(terrain, nx, ny, nz) || !noCornerCut(terrain, x, y, z, d)) {
+            valid[index(d[0], d[1], d[2])] = valid(terrain, x + d[0], y + d[1], z + d[2]);
+        }
+        for (int[] d : DIRECTIONS) {
+            if (!valid[index(d[0], d[1], d[2])] || !noCornerCut(valid, d)) {
                 continue;
             }
-            out.add(nx, ny, nz, Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]));
+            out.add(x + d[0], y + d[1], z + d[2], Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]));
         }
     }
 
+    private static int index(int dx, int dy, int dz) {
+        return (dx + 1) * 9 + (dy + 1) * 3 + dz + 1;
+    }
+
     /** A diagonal step also needs every axis-aligned part of it to be clear. */
-    private boolean noCornerCut(Terrain terrain, int x, int y, int z, int[] d) {
+    private static boolean noCornerCut(boolean[] valid, int[] d) {
         int axes = (d[0] != 0 ? 1 : 0) + (d[1] != 0 ? 1 : 0) + (d[2] != 0 ? 1 : 0);
         if (axes < 2) {
             return true;
@@ -125,7 +132,7 @@ public final class Free implements Mobility {
             int dy = (mask & 2) != 0 ? d[1] : 0;
             int dz = (mask & 4) != 0 ? d[2] : 0;
             boolean partial = (dx != 0 || dy != 0 || dz != 0) && !(dx == d[0] && dy == d[1] && dz == d[2]);
-            if (partial && !valid(terrain, x + dx, y + dy, z + dz)) {
+            if (partial && !valid[index(dx, dy, dz)]) {
                 return false;
             }
         }
