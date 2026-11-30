@@ -67,6 +67,8 @@ public final class Navigator {
     private double goalX;
     private double goalY;
     private double goalZ;
+    /** The slack a body with an even footprint gets, centred as it is on block corners. */
+    private static final double EVEN_SLACK = 0.75;
     /** The height the search aims for, which a sinking body takes down to the floor. */
     private double searchY;
     private PathSearch search;
@@ -305,7 +307,7 @@ public final class Navigator {
         }
         if (followed != null || within > 0) {
             searchY = searchMobility.settle(terrain, goalX, goalY, goalZ);
-            goal = Goal.near(goalX, searchY, goalZ, within);
+            goal = Goal.near(goalX, searchY, goalZ, arrival(searchMobility));
         }
         long start = searchMobility.snap(terrain, body.posX, body.boundingBox.minY, body.posZ);
         search = new PathSearch(
@@ -330,8 +332,19 @@ public final class Navigator {
         if (followed == null && within == 0) {
             return goal;
         }
-        double slack = mobility.footprint() % 2 == 0 ? 0.75 : 0.5;
-        return Goal.near(goalX, searchY, goalZ, Math.min(within, slack));
+        double radius = Math.min(within, 0.5);
+        if (mobility.footprint() % 2 == 0) {
+            radius = Math.max(radius, EVEN_SLACK);
+        }
+        return Goal.near(goalX, searchY, goalZ, radius);
+    }
+
+    /**
+     * How close counts as there. A body with an even footprint stands centred on block corners, at least 0.71 from
+     * any block's centre, so a point there is never within half a block of it.
+     */
+    private double arrival(Mobility mobility) {
+        return mobility.footprint() % 2 == 0 ? Math.max(within, EVEN_SLACK) : within;
     }
 
     private void finishSearch(Agent<? extends EntityLiving> agent, String source, EntityLiving body) {

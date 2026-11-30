@@ -6,6 +6,7 @@ import java.util.List;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.monster.EntitySpider;
 import net.minecraft.entity.monster.EntityZombie;
 import net.minecraft.entity.passive.EntityAnimal;
 import net.minecraft.entity.passive.EntityPig;
@@ -45,6 +46,7 @@ import industries.angelic.behavioral.entity.Behavior;
 import industries.angelic.behavioral.entity.SteerMotor;
 import industries.angelic.behavioral.entity.SwitchMotor;
 import industries.angelic.behavioral.entity.nav.NavProfile;
+import industries.angelic.behavioral.entity.nav.Navigator;
 import industries.angelic.behavioral.gametest.GameTest;
 import industries.angelic.behavioral.gametest.Parity;
 import industries.angelic.behavioral.gametest.TestContext;
@@ -877,6 +879,39 @@ public final class AlexsMobsGameTests {
                     .setPositionAndUpdate(t.x(-20), t.y(0), t.z(-14)))
             .waitUntil("the bird teleports to the owner", () -> owner.distanceTo(bird) < 6, 100)
             .then(() -> t.check(flying[0] > 20, "the bird flew for only " + flying[0] + " ticks"))
+            .succeed();
+    }
+
+    @GameTest(
+        timeout = 300,
+        description = "a body two cells wide, a spider on MeleeAttackGoal, finds whole paths to a player in a block's middle")
+    public static void wideBodiesReachBlockCentres(TestContext t) {
+        EntitySpider spider = t.spawn(EntitySpider::new, -8, 0);
+        TestPlayer player = t.player("Target", 8, 0)
+            .undying();
+        boolean[] partial = new boolean[1];
+        t.sequence()
+            .then(() -> {
+                Hosts.drive(
+                    spider,
+                    brain(
+                        ModernGoals.<EntitySpider>goalSelector()
+                            .add(1, "melee", p -> new MeleeAttackGoal<>(p, NAV, 1.0D, true))));
+                spider.setAttackTarget(player.entity());
+                t.always("watching its paths", () -> {
+                    Navigator following = Navigator.following(
+                        Hosts.brainOf(spider)
+                            .agent());
+                    if (following != null && following.path() != null
+                        && !following.path()
+                            .isComplete()) {
+                        partial[0] = true;
+                    }
+                    return true;
+                });
+            })
+            .waitUntil("the player is hit", player::wasHurt, 200)
+            .then(() -> t.check(!partial[0], "the spider followed a partial path on open ground"))
             .succeed();
     }
 
