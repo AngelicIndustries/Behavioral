@@ -154,9 +154,13 @@ public final class RandomPos {
         Cell feet = terrain.cell(feetBlock(x, mobility), y, feetBlock(z, mobility));
         switch (where) {
             case LAND:
-                // Dry ground under the feet too: a walker can float on top of water.
-                return !feet.isLiquid() && !terrain.cell(feetBlock(x, mobility), y - 1, feetBlock(z, mobility))
-                    .isLiquid();
+                // Dry ground under the feet too: a walker can float on top of water. To a walker that walks on
+                // lava, as a strider does, lava is ground.
+                Cell below = terrain.cell(feetBlock(x, mobility), y - 1, feetBlock(z, mobility));
+                if (mobility instanceof Ground && ((Ground) mobility).isLavaSafe()) {
+                    return feet != Cell.WATER && below != Cell.WATER;
+                }
+                return !feet.isLiquid() && !below.isLiquid();
             case WATER:
                 return feet == Cell.WATER;
             default:

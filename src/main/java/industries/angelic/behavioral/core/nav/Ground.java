@@ -145,6 +145,11 @@ public final class Ground implements Mobility {
             sinks);
     }
 
+    /** Whether it walks on and through lava as on ground, as striders do. */
+    public boolean isLavaSafe() {
+        return lavaSafe;
+    }
+
     public Ground lavaSafe(boolean safe) {
         return new Ground(
             footprint,
