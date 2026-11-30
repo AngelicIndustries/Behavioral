@@ -163,6 +163,11 @@ public class CreatureAITargetItems<E extends EntityCreature> extends ModernGoal<
         }
         TargetsDroppedItems hunter = hunter();
         if (mob.getDistanceSqToEntity(targetEntity) < hunter.getMaxDistToItem() && mob.getHeldItem() == null) {
+            if (!hunter.mayTakeItem(targetEntity)) {
+                targetEntity = null;
+                navigation().stop();
+                return;
+            }
             hunter.onGetItem(targetEntity);
             ItemStack stack = targetEntity.getEntityItem();
             stack.stackSize--;
