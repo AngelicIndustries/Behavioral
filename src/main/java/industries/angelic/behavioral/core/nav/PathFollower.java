@@ -15,6 +15,8 @@ public final class PathFollower {
     private final Mobility mobility;
     private final double halfWidth;
     private final double reach;
+    /** How near the last node a body has to get, however wide. */
+    private static final double FINAL_REACH = 0.5;
     private int stuckInterval = 60;
     private double minProgress = 1.0;
     private int index;
@@ -132,7 +134,10 @@ public final class PathFollower {
         double dz = path.centerZ(i) - z;
         double dy = path.centerY(i) - y;
         double vertical = mobility.threeDimensional() ? 0.6 : 1.0;
-        return dx * dx + dz * dz < reach * reach && Math.abs(dy) < vertical;
+        // A wide body passes nodes on the way loosely, but has to get to the last one: a block off it, it could
+        // stand out of reach of what it went for.
+        double within = i == path.length() - 1 ? Math.min(reach, FINAL_REACH) : reach;
+        return dx * dx + dz * dz < within * within && Math.abs(dy) < vertical;
     }
 
     /** Whether the body can move in a straight line from where it is to node {@code j}. */

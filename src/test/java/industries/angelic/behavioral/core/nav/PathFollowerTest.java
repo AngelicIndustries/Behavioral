@@ -70,6 +70,31 @@ public class PathFollowerTest {
     }
 
     @Test
+    public void wideBodiesGetToTheLastNode() {
+        GridTerrain terrain = new GridTerrain();
+        Ground wide = Ground.walker()
+            .sized(1.45f, 0.9f);
+        PathSearch search = new PathSearch(
+            terrain,
+            wide,
+            Voxel.pack(0, GROUND, 0),
+            Goal.near(6.5, GROUND, 0.5, 0.75),
+            5000,
+            64,
+            1.0);
+        assertEquals(PathSearch.State.FOUND, search.run());
+        PathFollower follower = new PathFollower(search.path(), wide, 1.45);
+        PointBody body = new PointBody(1.0, GROUND, 1.0);
+        int ticks = 0;
+        while (follower.update(terrain, body.x, body.y, body.z)) {
+            assertTrue("gave up", ++ticks < 400);
+            body.stepToward(follower.targetX(), follower.targetY(), follower.targetZ(), 0.2);
+        }
+        double end = Math.hypot(body.x - 6.5, body.z - 0.5);
+        assertTrue("stopped " + end + " from the point", end < 0.75 + 0.5);
+    }
+
+    @Test
     public void noticesWhenTheBodyStopsMoving() {
         GridTerrain terrain = new GridTerrain();
         Ground walker = Ground.walker();
