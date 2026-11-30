@@ -71,6 +71,18 @@ public final class SwitchMotor<E extends EntityLiving> implements Motor {
             new FlightMotor(body, fly));
     }
 
+    /**
+     * Moves by {@code steer} while {@code steering} says so and walks otherwise, e.g. with {@link DolphinMotor} for
+     * Alex's Mobs' bone serpent, which swims or leaps unless it is on land.
+     */
+    public static <E extends EntityLiving> Motor.Factory<E> steering(Predicate<E> steering, Motor.Factory<E> steer) {
+        return (body, behavior) -> new SwitchMotor<>(
+            body,
+            steering,
+            new WalkMotor(body, behavior.walk()),
+            steer.create(body, behavior));
+    }
+
     @Override
     public void commit(Move move) {
         boolean now = steering.test(body);

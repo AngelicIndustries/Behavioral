@@ -159,6 +159,54 @@ public final class AlexsMobsWaterGameTests {
             .succeed();
     }
 
+    @GameTest(
+        timeout = 500,
+        description = "a fish on DolphinMotor, as dolphins and Alex's Mobs' orcas swim, turns at most 10 degrees a tick and dives to a point")
+    public static void dolphinSwimmersTurnAndDive(TestContext t) {
+        pool(t);
+        // The probe fish is slow and sinks under vanilla's water, so it is sent fast.
+        EntityTestFish fish = t.spawnAt(EntityTestFish::new, -8, 6, -8, false);
+        double x = t.x(8), y = t.y(1), z = t.z(8);
+        float[] lastYaw = { Float.NaN };
+        float[] fastest = new float[1];
+        t.always("tracking", () -> {
+            if (!Float.isNaN(lastYaw[0])) fastest[0] = Math.max(
+                fastest[0],
+                Math.abs(net.minecraft.util.MathHelper.wrapAngleTo180_float(fish.rotationYaw - lastYaw[0])));
+            lastYaw[0] = fish.rotationYaw;
+            return true;
+        });
+        t.sequence()
+            .then(
+                () -> Hosts.drive(
+                    fish,
+                    Behavior.builder(
+                        Nodes.parallel(
+                            "ai",
+                            ModernGoals.<EntityTestFish>goalSelector()
+                                .add(1, "goTo", p -> new ModernGoal<EntityTestFish>(p, SWIM) {
+
+                                    @Override
+                                    public boolean canUse() {
+                                        return true;
+                                    }
+
+                                    @Override
+                                    public void tick() {
+                                        navigation().moveTo(x, y, z, 10.0D);
+                                    }
+                                })
+                                .build(),
+                            ModernGoals.controls()))
+                        .motor(
+                            industries.angelic.behavioral.entity.DolphinMotor
+                                .of(industries.angelic.behavioral.entity.DolphinMotor.Profile.dolphin()))
+                        .build()))
+            .waitUntil("the fish gets there", () -> fish.getDistanceSq(x, y, z) < 4, 480)
+            .then(() -> t.check(fastest[0] <= 10.01F, "the fish turned " + fastest[0] + " degrees in a tick"))
+            .succeed();
+    }
+
     @GameTest(timeout = 700, description = "fish on RandomSwimmingGoal swim about the pool and stay in the water")
     public static void randomSwimmingSwims(TestContext t) {
         pool(t);

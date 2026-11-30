@@ -43,6 +43,8 @@ port does it on Behavioral's navigation and may do it better.
   | `FlightMoveController(mob, speed)`, `FlyingPathNavigation` | `FlightMotor.of(FlightMotor.Profile.thrust(speed))`, `NavProfile.of(Free.flyer())` |
   | `FlightMoveController`, `DirectPathNavigator` | `FlightMotor.of(FlightMotor.Profile.thrust(speed))`, `NavProfile.of(Free.flyer()).direct()` |
   | vanilla's `FlyingMoveControl(mob, turn, hovers)` (the fly's) | `FlightMotor.of(FlightMotor.Profile.hovering(flyingSpeed, turn))`, `NavProfile.of(Free.flyer())` |
+  | vanilla's `DolphinMoveControl` and copies (the orca's, the bone serpent's) | `DolphinMotor.of(DolphinMotor.Profile.dolphin())`, `NavProfile.of(Free.swimmer())`; `.throughLava()` and `Free.swimmer().alsoThrough(Cell.LAVA)` for lava |
+  | a swim controller swapped for walking on land | `SwitchMotor.steering(mob -> !onLand, swim)`, `NAV.whenever(onLand, walker)` |
   | navigators swapped on take-off and landing | `NAV.whenever(Flier::isFlying, flight)`: the path is dropped when it switches |
   | semi-aquatic navigators | `SwitchMotor.amphibious(SteerMotor.Profile.SWIMMER)`, `NavProfile.of(Either.of(Ground.walker(), Free.swimmer()))` |
   | semi-aquatic navigators on bodies that sink (lobsters, snapping turtles) | `.walk(WalkProfile.NATURAL.sinking())`, `NavProfile.of(Ground.walker().sinking(true))` |
@@ -64,6 +66,11 @@ port does it on Behavioral's navigation and may do it better.
   distance of its own (the spectre's 0.3 blocks) goes in `ModernGoals.controls(still, arrival)`;
   `Profile.facingCourse()` faces where the flyer is sent rather than where it drifts, and `brakingVertically()` slows
   it before a height, for flyers that tow others.
+  `DolphinMotor` swims along a pitch it keeps itself, so a look up at a player doesn't lift the swimmer, and floats
+  up a little each tick; the body calls `DolphinMotor.travel(this, sinks)` from `moveEntityWithHeading` in its
+  liquid, for these mobs' drag of 0.9 without gravity. The float and the sink don't cancel, since motion under a
+  threshold is zeroed each tick, so these mobs rise to the surface while idle; `Profile.holdingDepth()` and no sink
+  keep a swimmer where it stops.
 * **Holding still:** where the original stops its navigation and zeroes its input in `travel` while it sits, basks or
   dances, end the brain with `ModernGoals.controls(mob -> mob.isSitting())` instead of `controls()`: its path is
   dropped while that holds, so the goals walking it end, and it neither walks nor jumps.
