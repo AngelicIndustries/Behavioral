@@ -15,6 +15,9 @@ public interface EggLayer {
     /** Whether an egg may go on top of this block, e.g. sand by water. */
     boolean isEggHabitat(World world, int x, int y, int z);
 
-    /** Places the egg on top of this block, with its sound. */
-    void layEgg(World world, int x, int y, int z);
+    /**
+     * Places the egg on top of this block, with its sound, and says whether it did: a mob whose laying can be refused,
+     * by an event say, keeps its egg when it didn't.
+     */
+    boolean layEgg(World world, int x, int y, int z);
 }

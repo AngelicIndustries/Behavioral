@@ -54,8 +54,8 @@ public class EntityTestTurtle extends EntityAnimal implements EggLayer {
     }
 
     @Override
-    public void layEgg(World world, int x, int y, int z) {
-        world.setBlock(x, y + 1, z, Blocks.cake);
+    public boolean layEgg(World world, int x, int y, int z) {
+        return world.setBlock(x, y + 1, z, Blocks.cake);
     }
 
     @Override

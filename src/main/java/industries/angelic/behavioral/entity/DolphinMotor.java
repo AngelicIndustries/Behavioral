@@ -94,7 +94,7 @@ public final class DolphinMotor implements Motor {
             // Out of the liquid it only turns: the push modern gives it there is too small to matter.
             return;
         }
-        double inputs = move.speed() * speedAttribute();
+        double inputs = move.speed() * speedAttribute() * profile.speedMulti;
         double speed = inputs * 0.02D;
         float wanted = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
         pitch = Angles.approach(pitch, Math.max(-85f, Math.min(85f, wanted)), profile.pitchTurn);
@@ -105,7 +105,10 @@ public final class DolphinMotor implements Motor {
         double forward = Math.cos(pitchRadians) * scale;
         double yaw = Math.toRadians(body.rotationYaw);
         body.motionX += -Math.sin(yaw) * forward;
-        body.motionY += -Math.sin(pitchRadians) * scale + speed * dy * profile.verticalPush;
+        body.motionY += -Math.sin(pitchRadians) * scale;
+        // A sinking swimmer climbs out over a wall it swims up against, as Alex's Mobs' sinking control does.
+        body.motionY += profile.climbs && dy > 0 && body.isCollidedHorizontally ? 0.08D
+            : speed * dy * profile.verticalPush;
         body.motionZ += Math.cos(yaw) * forward;
     }
 
@@ -143,13 +146,18 @@ public final class DolphinMotor implements Motor {
         private final boolean lava;
         private final double verticalPush;
         private final boolean floats;
+        private final float speedMulti;
+        private final boolean climbs;
 
-        private Profile(float yawTurn, float pitchTurn, boolean lava, double verticalPush, boolean floats) {
+        private Profile(float yawTurn, float pitchTurn, boolean lava, double verticalPush, boolean floats,
+            float speedMulti, boolean climbs) {
             this.yawTurn = yawTurn;
             this.pitchTurn = pitchTurn;
             this.lava = lava;
             this.verticalPush = verticalPush;
             this.floats = floats;
+            this.speedMulti = speedMulti;
+            this.climbs = climbs;
         }
 
         /**
@@ -157,16 +165,31 @@ public final class DolphinMotor implements Motor {
          * water. Its yaw turn is also kept to what a body of its width turns naturally.
          */
         public static Profile dolphin() {
-            return new Profile(10f, 5f, false, 0, true);
+            return new Profile(10f, 5f, false, 0, true, 1f, false);
+        }
+
+        /** Alex's Mobs' {@code AnimalSwimMoveControllerSink(mob, speedMulti, ySpeedMod)}: see the next. */
+        public static Profile sinking(float speedMulti, float ySpeedMod) {
+            return sinking(speedMulti, ySpeedMod, 10f);
+        }
+
+        /**
+         * Alex's Mobs' {@code AnimalSwimMoveControllerSink(mob, speedMulti, ySpeedMod, yawLimit)}, for its platypus,
+         * terrapin, mudskipper and the like: the dolphin's control three times as fast and times {@code speedMulti},
+         * pushing up or down by its speed times the height left times 0.6 and {@code ySpeedMod}, and over a wall it
+         * swims up against; it neither floats nor sinks of itself.
+         */
+        public static Profile sinking(float speedMulti, float ySpeedMod, float yawLimit) {
+            return new Profile(yawLimit, 5f, false, 0.6D * ySpeedMod, false, 3f * speedMulti, true);
         }
 
         /** Swims in lava as well as water, as Alex's Mobs' bone serpent does. */
         public Profile throughLava() {
-            return new Profile(yawTurn, pitchTurn, true, verticalPush, floats);
+            return new Profile(yawTurn, pitchTurn, true, verticalPush, floats, speedMulti, climbs);
         }
 
         public Profile withPitchTurn(float degrees) {
-            return new Profile(yawTurn, degrees, lava, verticalPush, floats);
+            return new Profile(yawTurn, degrees, lava, verticalPush, floats, speedMulti, climbs);
         }
 
         /**
@@ -174,7 +197,7 @@ public final class DolphinMotor implements Motor {
          * Mobs' bone serpent does with 0.6.
          */
         public Profile pushingVertically(double factor) {
-            return new Profile(yawTurn, pitchTurn, lava, factor, floats);
+            return new Profile(yawTurn, pitchTurn, lava, factor, floats, speedMulti, climbs);
         }
 
         /**
@@ -184,7 +207,7 @@ public final class DolphinMotor implements Motor {
          * swimmer that keeps its depth.
          */
         public Profile holdingDepth() {
-            return new Profile(yawTurn, pitchTurn, lava, verticalPush, false);
+            return new Profile(yawTurn, pitchTurn, lava, verticalPush, false, speedMulti, climbs);
         }
     }
 }

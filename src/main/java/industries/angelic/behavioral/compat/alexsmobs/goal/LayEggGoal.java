@@ -34,8 +34,7 @@ public class LayEggGoal<E extends net.minecraft.entity.EntityCreature & EggLayer
     @Override
     public void tick() {
         super.tick();
-        if (!mob.isInWater() && isReachedTarget()) {
-            mob.layEgg(mob.worldObj, blockX, blockY, blockZ);
+        if (!mob.isInWater() && isReachedTarget() && mob.layEgg(mob.worldObj, blockX, blockY, blockZ)) {
             mob.setHasEgg(false);
         }
     }

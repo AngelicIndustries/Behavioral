@@ -44,6 +44,7 @@ port does it on Behavioral's navigation and may do it better.
   | `FlightMoveController`, `DirectPathNavigator` | `FlightMotor.of(FlightMotor.Profile.thrust(speed))`, `NavProfile.of(Free.flyer()).direct()` |
   | vanilla's `FlyingMoveControl(mob, turn, hovers)` (the fly's) | `FlightMotor.of(FlightMotor.Profile.hovering(flyingSpeed, turn))`, `NavProfile.of(Free.flyer())` |
   | vanilla's `DolphinMoveControl` and copies (the orca's, the bone serpent's) | `DolphinMotor.of(DolphinMotor.Profile.dolphin())`, `NavProfile.of(Free.swimmer())`; `.throughLava()` and `Free.swimmer().alsoThrough(Cell.LAVA)` for lava |
+  | `AnimalSwimMoveControllerSink(mob, speed, ySpeed[, yawLimit])` (the platypus's, terrapin's) | `DolphinMotor.of(DolphinMotor.Profile.sinking(speed, ySpeed[, yawLimit]))` |
   | a swim controller swapped for walking on land | `SwitchMotor.steering(mob -> !onLand, swim)`, `NAV.whenever(onLand, walker)` |
   | navigators swapped on take-off and landing | `NAV.whenever(Flier::isFlying, flight)`: the path is dropped when it switches |
   | semi-aquatic navigators | `SwitchMotor.amphibious(SteerMotor.Profile.SWIMMER)`, `NavProfile.of(Either.of(Ground.walker(), Free.swimmer()))` |
