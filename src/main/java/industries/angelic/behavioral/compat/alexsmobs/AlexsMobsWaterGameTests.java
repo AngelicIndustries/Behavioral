@@ -320,6 +320,62 @@ public final class AlexsMobsWaterGameTests {
     }
 
     @GameTest(
+        timeout = 700,
+        description = "a sinking pig on AnimalAIFindWater and BottomFeederAIWander walks down into a deep pool and along its floor")
+    public static void sinkersWalkThePoolFloor(TestContext t) {
+        pool(t);
+        // On the pool's rim.
+        EntityPig pig = t.spawnAt(EntityPig::new, -12, DEPTH + 1, 0, false);
+        NavProfile sinking = NavProfile.of(
+            Ground.walker()
+                .sinking(true));
+        Wishes wishes = new Wishes();
+        wishes.enter = true;
+        // Where it reached the floor, its greatest and summed height over the floor, and the ticks summed.
+        double[] floor = { 0, 0, -1, 0, 0 };
+        t.sequence()
+            .then(
+                () -> Hosts.drive(
+                    pig,
+                    Behavior.builder(
+                        Nodes.parallel(
+                            "ai",
+                            ModernGoals.<EntityPig>goalSelector()
+                                .add(1, "findWater", p -> new AnimalAIFindWater<>(p, sinking, mob -> wishes))
+                                .add(
+                                    3,
+                                    "wander",
+                                    p -> new BottomFeederAIWander<>(p, sinking, 1.0D, 1, 50, 5, mob -> wishes))
+                                .build(),
+                            ModernGoals.controls()))
+                        .walk(WalkProfile.NATURAL.sinking())
+                        .build()))
+            .waitUntil("the pig is on the pool floor", () -> pig.isInWater() && pig.posY < t.y(1), 400)
+            .then(() -> {
+                floor[0] = pig.posX;
+                floor[1] = pig.posZ;
+                t.always("keeping to the floor", () -> {
+                    floor[2] = Math.max(floor[2], pig.posY - t.y(0));
+                    floor[3] += pig.posY - t.y(0);
+                    floor[4]++;
+                    return true;
+                });
+            })
+            .waitTicks(160)
+            .then(() -> {
+                // A bump against the wall makes it hop, which water turns into a short swim up; it keeps low.
+                double mean = floor[3] / Math.max(1, floor[4]);
+                t.check(
+                    mean < 0.4 && floor[2] < 2.0,
+                    String.format("the pig kept %.2f blocks off the floor, rising to %.2f", mean, floor[2]));
+                t.check(
+                    AlexsMobsGameTests.horizontal(pig, floor[0], floor[1]) > 1.5,
+                    "the pig stood still on the floor");
+            })
+            .succeed();
+    }
+
+    @GameTest(
         timeout = 500,
         description = "a semi-aquatic pig on an amphibious motor swims about under water on SemiAquaticAIRandomSwimming")
     public static void semiAquaticDives(TestContext t) {

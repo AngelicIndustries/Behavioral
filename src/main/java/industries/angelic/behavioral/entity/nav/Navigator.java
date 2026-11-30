@@ -67,6 +67,8 @@ public final class Navigator {
     private double goalX;
     private double goalY;
     private double goalZ;
+    /** The height the search aims for, which a sinking body takes down to the floor. */
+    private double searchY;
     private PathSearch search;
     private Mobility searchMobility;
     private PathFollower follower;
@@ -161,6 +163,7 @@ public final class Navigator {
     private void start(double x, double y, double z, double within) {
         this.goalX = x;
         this.goalY = y;
+        this.searchY = y;
         this.goalZ = z;
         this.within = within;
         this.goal = Goal.near(x, y, z, within);
@@ -236,7 +239,7 @@ public final class Navigator {
         }
         double dx = goalX - body.posX;
         double dz = goalZ - body.posZ;
-        if (dx * dx + dz * dz > 2.25 || Math.abs(goalY - body.boundingBox.minY) > 1.0) {
+        if (dx * dx + dz * dz > 2.25 || Math.abs(searchY - body.boundingBox.minY) > 1.0) {
             return false;
         }
         double speed = Math.sqrt(body.motionX * body.motionX + body.motionZ * body.motionZ);
@@ -264,6 +267,7 @@ public final class Navigator {
         if (moved && search == null && ticks - searchedAt >= REPATH_INTERVAL) {
             goalX = followed.posX;
             goalY = followed.boundingBox.minY;
+            searchY = goalY;
             goalZ = followed.posZ;
             goal = Goal.near(goalX, goalY, goalZ, within);
             attempts = 0;
@@ -299,6 +303,10 @@ public final class Navigator {
             .get(DOORS_SHUT, false)) {
             searchMobility = ((Ground) searchMobility).withDoors(false, false);
         }
+        if (followed != null || within > 0) {
+            searchY = searchMobility.settle(terrain, goalX, goalY, goalZ);
+            goal = Goal.near(goalX, searchY, goalZ, within);
+        }
         long start = searchMobility.snap(terrain, body.posX, body.boundingBox.minY, body.posZ);
         search = new PathSearch(
             terrain,
@@ -323,7 +331,7 @@ public final class Navigator {
             return goal;
         }
         double slack = mobility.footprint() % 2 == 0 ? 0.75 : 0.5;
-        return Goal.near(goalX, goalY, goalZ, Math.min(within, slack));
+        return Goal.near(goalX, searchY, goalZ, Math.min(within, slack));
     }
 
     private void finishSearch(Agent<? extends EntityLiving> agent, String source, EntityLiving body) {

@@ -38,6 +38,11 @@ public final class Restricted implements Mobility {
     }
 
     @Override
+    public double settle(Terrain terrain, double x, double y, double z) {
+        return inner.settle(terrain, x, y, z);
+    }
+
+    @Override
     public boolean valid(Terrain terrain, int x, int y, int z) {
         return inner.valid(terrain, x, y, z);
     }

@@ -147,6 +147,50 @@ public class PathSearchTest {
     }
 
     @Test
+    public void sinkersWalkDownToTheBottom() {
+        GridTerrain pond = new GridTerrain().fill(4, GROUND - 5, -3, 9, GROUND - 1, 3, Cell.WATER);
+        Goal bottom = Goal.near(6.5, GROUND - 5, 0.5, 0.5);
+        Ground sinker = WALKER.sinking(true);
+        PathSearch sinks = search(pond, sinker, 0, GROUND, 0, bottom);
+        assertEquals(PathSearch.State.FOUND, sinks.state());
+        Path path = sinks.path();
+        for (int i = 0; i < path.length(); i++) {
+            if (path.x(i) >= 4 && path.x(i) <= 9) {
+                assertEquals("walks the floor, not the water", GROUND - 5, path.y(i));
+            }
+        }
+        assertNotEquals(PathSearch.State.FOUND, search(pond, WALKER, 0, GROUND, 0, bottom).state());
+        assertEquals("aims for the floor under the surface", GROUND - 5, sinker.settle(pond, 6.5, GROUND - 1, 0.5), 0);
+        assertEquals(GROUND - 1, WALKER.settle(pond, 6.5, GROUND - 1, 0.5), 0);
+        assertEquals("dry ground stays", GROUND, sinker.settle(pond, 0.5, GROUND, 0.5), 0);
+    }
+
+    @Test
+    public void floatersKeepToTheSurface() {
+        GridTerrain pond = new GridTerrain().fill(4, GROUND - 5, -3, 9, GROUND - 1, 3, Cell.WATER);
+        assertFalse("not under water", WALKER.valid(pond, 6, GROUND - 3, 0));
+        assertTrue("in the top of the water", WALKER.valid(pond, 6, GROUND - 1, 0));
+        Path path = search(pond, WALKER, 6, GROUND - 1, 0, Goal.near(12.5, GROUND, 0.5, 0.5)).path();
+        assertNotNull(path);
+        for (int i = 0; i < path.length(); i++) {
+            assertTrue("at the surface", path.y(i) >= GROUND - 1);
+        }
+    }
+
+    @Test
+    public void sinkersNeverSwimUp() {
+        GridTerrain pond = new GridTerrain().fill(4, GROUND - 5, -3, 9, GROUND - 1, 3, Cell.WATER);
+        Goal shore = Goal.near(0.5, GROUND, 0.5, 0.5);
+        assertEquals(PathSearch.State.FOUND, search(pond, WALKER, 6, GROUND - 1, 0, shore).state());
+        assertNotEquals(PathSearch.State.FOUND, search(pond, WALKER.sinking(true), 6, GROUND - 5, 0, shore).state());
+        GridTerrain shallow = new GridTerrain().fill(4, GROUND - 1, -3, 9, GROUND - 1, 3, Cell.WATER);
+        assertEquals(
+            "steps out of a pond a block deep",
+            PathSearch.State.FOUND,
+            search(shallow, WALKER.sinking(true), 6, GROUND - 1, 0, shore).state());
+    }
+
+    @Test
     public void waterCostsMakeWalkersPreferABridge() {
         GridTerrain river = new GridTerrain().fill(4, GROUND - 3, -40, 7, GROUND - 1, 40, Cell.WATER)
             .fill(4, GROUND - 1, 6, 7, GROUND - 1, 6, Cell.SOLID);

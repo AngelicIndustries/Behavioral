@@ -28,6 +28,14 @@ public interface Mobility {
         return false;
     }
 
+    /**
+     * The height to aim for to be at a point: the point's own for most bodies, the floor below it for one that sinks
+     * and can't stay in midwater.
+     */
+    default double settle(Terrain terrain, double x, double y, double z) {
+        return y;
+    }
+
     /** True for swimmers and flyers, which move freely in three dimensions. */
     boolean threeDimensional();
 

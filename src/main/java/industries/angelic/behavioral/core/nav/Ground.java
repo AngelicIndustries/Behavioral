@@ -3,7 +3,8 @@ package industries.angelic.behavioral.core.nav;
 /**
  * Walking, with vanilla 1.7.10's reachability rules: a node is valid where the body fits and stands on something.
  * The body steps up one block where it has headroom, but never onto a fence or trapdoor; it drops at most
- * {@link #maxDrop()} blocks; it floats in water unless it avoids water. Unlike vanilla it also moves diagonally
+ * {@link #maxDrop()} blocks; it floats at the surface of water unless it avoids water or sinks. Unlike vanilla it also
+ * moves diagonally
  * (without cutting corners) and charges for water and danger. Optionally it climbs ladders and walls, the way
  * vanilla spiders climb whatever they bump into. Immutable; the {@code with} methods return copies.
  */
@@ -28,10 +29,11 @@ public final class Ground implements Mobility {
     private final boolean avoidSky;
     private final double waterCost;
     private final double dangerCost;
+    private final boolean sinks;
 
     private Ground(int footprint, int height, int maxDrop, boolean avoidWater, boolean enterDoors,
         boolean passClosedDoors, boolean lavaSafe, boolean climbsLadders, boolean climbsWalls, boolean railsAllowed,
-        boolean avoidSky, double waterCost, double dangerCost) {
+        boolean avoidSky, double waterCost, double dangerCost, boolean sinks) {
         if (footprint < 1 || height < 1 || maxDrop < 0) {
             throw new IllegalArgumentException("Footprint and height must be positive, drops non-negative");
         }
@@ -48,11 +50,12 @@ public final class Ground implements Mobility {
         this.avoidSky = avoidSky;
         this.waterCost = waterCost;
         this.dangerCost = dangerCost;
+        this.sinks = sinks;
     }
 
     /** A 1x2 walker with vanilla's defaults: drops 3, swims, walks through open doors, avoids fire. */
     public static Ground walker() {
-        return new Ground(1, 2, 3, false, true, false, false, false, false, false, false, 1.0, -1.0);
+        return new Ground(1, 2, 3, false, true, false, false, false, false, false, false, 1.0, -1.0, false);
     }
 
     /** Footprint and height in cells, from the body's size in blocks, the way vanilla sizes path points. */
@@ -83,7 +86,8 @@ public final class Ground implements Mobility {
             railsAllowed,
             avoidSky,
             waterCost,
-            dangerCost);
+            dangerCost,
+            sinks);
     }
 
     public Ground withMaxDrop(int blocks) {
@@ -100,7 +104,8 @@ public final class Ground implements Mobility {
             railsAllowed,
             avoidSky,
             waterCost,
-            dangerCost);
+            dangerCost,
+            sinks);
     }
 
     public Ground avoidingWater(boolean avoid) {
@@ -117,7 +122,8 @@ public final class Ground implements Mobility {
             railsAllowed,
             avoidSky,
             waterCost,
-            dangerCost);
+            dangerCost,
+            sinks);
     }
 
     /** Vanilla's {@code setEnterDoors} (open wooden doors) and {@code setBreakDoors} (closed ones too). */
@@ -135,7 +141,8 @@ public final class Ground implements Mobility {
             railsAllowed,
             avoidSky,
             waterCost,
-            dangerCost);
+            dangerCost,
+            sinks);
     }
 
     public Ground lavaSafe(boolean safe) {
@@ -152,7 +159,8 @@ public final class Ground implements Mobility {
             railsAllowed,
             avoidSky,
             waterCost,
-            dangerCost);
+            dangerCost,
+            sinks);
     }
 
     public Ground climbing(boolean ladders, boolean walls) {
@@ -169,7 +177,8 @@ public final class Ground implements Mobility {
             railsAllowed,
             avoidSky,
             waterCost,
-            dangerCost);
+            dangerCost,
+            sinks);
     }
 
     public Ground withRails(boolean allowed) {
@@ -186,7 +195,8 @@ public final class Ground implements Mobility {
             allowed,
             avoidSky,
             waterCost,
-            dangerCost);
+            dangerCost,
+            sinks);
     }
 
     /** Treats every node that sees the sky as blocked. Vanilla only does this for bodies starting in shade. */
@@ -204,7 +214,30 @@ public final class Ground implements Mobility {
             railsAllowed,
             avoid,
             waterCost,
-            dangerCost);
+            dangerCost,
+            sinks);
+    }
+
+    /**
+     * For a body that sinks and walks along the bottom, as crabs and lobsters do: water is room to walk through, never
+     * something to stand on or swim up, and drops through water have no limit.
+     */
+    public Ground sinking(boolean sink) {
+        return new Ground(
+            footprint,
+            height,
+            maxDrop,
+            avoidWater,
+            enterDoors,
+            passClosedDoors,
+            lavaSafe,
+            climbsLadders,
+            climbsWalls,
+            railsAllowed,
+            avoidSky,
+            waterCost,
+            dangerCost,
+            sink);
     }
 
     /**
@@ -225,7 +258,8 @@ public final class Ground implements Mobility {
             railsAllowed,
             avoidSky,
             water,
-            danger);
+            danger,
+            sinks);
     }
 
     @Override
@@ -249,6 +283,10 @@ public final class Ground implements Mobility {
 
     public boolean avoidsWater() {
         return avoidWater;
+    }
+
+    public boolean sinks() {
+        return sinks;
     }
 
     public boolean avoidsSky() {
@@ -334,7 +372,12 @@ public final class Ground implements Mobility {
         for (int i = x; i < x + footprint; i++) {
             for (int k = z; k < z + footprint; k++) {
                 Cell feet = terrain.cell(i, y, k);
-                if (feet.isLiquid()) {
+                if (feet.isLiquid() && !(sinks && feet == Cell.WATER)) {
+                    // A floating body rides at the surface: with water over its feet it would rise, so it is never
+                    // deeper, and a path along the bottom would have it circle points straight below it.
+                    if (feet == Cell.WATER && terrain.cell(i, y + 1, k) == Cell.WATER) {
+                        return Support.NONE;
+                    }
                     return Support.LIQUID;
                 }
                 Cell below = terrain.cell(i, y - 1, k);
@@ -344,7 +387,7 @@ public final class Ground implements Mobility {
                         floor = true;
                         break;
                     case WATER:
-                        if (!avoidWater) {
+                        if (!avoidWater && !sinks) {
                             floor = true;
                         }
                         break;
@@ -442,8 +485,13 @@ public final class Ground implements Mobility {
         int nx = x + dx;
         int nz = z + dz;
         if (fits(terrain, nx, y, nz)) {
-            for (int drop = 0; drop <= maxDrop; drop++) {
+            int limit = maxDrop;
+            for (int drop = 0; drop <= limit; drop++) {
                 int ny = y - drop;
+                if (sinks && feetWet(terrain, nx, ny, nz)) {
+                    // Sinking through water hurts nothing.
+                    limit = Math.max(limit, drop + 1);
+                }
                 if (drop > 0 && !fits(terrain, nx, ny, nz)) {
                     return;
                 }
@@ -486,7 +534,7 @@ public final class Ground implements Mobility {
 
     private double cost(Terrain terrain, int x, int y, int z, double base, Support support) {
         double cost = base;
-        if (support == Support.LIQUID || wetBelow(terrain, x, y, z)) {
+        if (wet(terrain, x, y, z, support)) {
             cost *= waterCost;
         }
         if (dangerCost > 0) {
@@ -505,7 +553,40 @@ public final class Ground implements Mobility {
 
     @Override
     public boolean costsExtra(Terrain terrain, int x, int y, int z) {
-        return waterCost > 1.0 && (support(terrain, x, y, z) == Support.LIQUID || wetBelow(terrain, x, y, z));
+        return waterCost > 1.0 && wet(terrain, x, y, z, support(terrain, x, y, z));
+    }
+
+    /** A sinking body aims for the floor under water it is sent into. */
+    @Override
+    public double settle(Terrain terrain, double x, double y, double z) {
+        if (!sinks) {
+            return y;
+        }
+        int bx = Voxel.block(x);
+        int by = Voxel.block(y);
+        int bz = Voxel.block(z);
+        int floor = by;
+        while (floor > terrain.minY() && terrain.cell(bx, floor, bz) == Cell.WATER
+            && terrain.cell(bx, floor - 1, bz) == Cell.WATER) {
+            floor--;
+        }
+        return floor == by ? y : floor;
+    }
+
+    /** Whether a step to the node is a step in or on water. */
+    private boolean wet(Terrain terrain, int x, int y, int z, Support support) {
+        return support == Support.LIQUID || wetBelow(terrain, x, y, z) || sinks && feetWet(terrain, x, y, z);
+    }
+
+    private boolean feetWet(Terrain terrain, int x, int y, int z) {
+        for (int i = x; i < x + footprint; i++) {
+            for (int k = z; k < z + footprint; k++) {
+                if (terrain.cell(i, y, k) == Cell.WATER) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private boolean wetBelow(Terrain terrain, int x, int y, int z) {

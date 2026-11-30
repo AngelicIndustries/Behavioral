@@ -171,7 +171,9 @@ public final class WalkProfile {
             headPitchRate,
             maxHeadOffset,
             false,
-            jumpsWhenBlocked);
+            jumpsWhenBlocked,
+            scalesWithBody,
+            slowsIntoTurns);
     }
 
     /**
