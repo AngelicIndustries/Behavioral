@@ -2,6 +2,7 @@ package industries.angelic.behavioral.compat.modern;
 
 import java.util.EnumSet;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import net.minecraft.entity.EntityLiving;
 
@@ -91,13 +92,24 @@ public final class ModernGoals {
 
     /** The node that turns the controls' wishes into move and look requests each tick. */
     public static <E extends EntityLiving> Node<E> controls() {
-        return Nodes.action("controls", ControlsTask::new);
+        return controls(mob -> false);
+    }
+
+    /**
+     * The controls, holding the mob still while {@code still} holds, as originals do in {@code travel} while the mob
+     * sits or rests: its path is dropped, so goals walking it end, and it neither moves nor jumps. It still looks.
+     */
+    public static <E extends EntityLiving> Node<E> controls(Predicate<? super E> still) {
+        return Nodes.action("controls", path -> new ControlsTask<>(path, still));
     }
 
     static final class ControlsTask<E extends EntityLiving> extends Task<E> {
 
-        ControlsTask(String path) {
+        private final Predicate<? super E> still;
+
+        ControlsTask(String path, Predicate<? super E> still) {
             super(path);
+            this.still = still;
         }
 
         @Override
@@ -105,7 +117,7 @@ public final class ModernGoals {
             Controls controls = agent.memory()
                 .get(Controls.KEY);
             if (controls != null) {
-                controls.flush(this, agent);
+                controls.flush(this, agent, still.test(agent.host()));
             }
             return Status.RUNNING;
         }

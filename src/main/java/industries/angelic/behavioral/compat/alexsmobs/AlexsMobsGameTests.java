@@ -880,6 +880,42 @@ public final class AlexsMobsGameTests {
             .succeed();
     }
 
+    @GameTest(timeout = 260, description = "ModernGoals.controls(still) holds a tempted mob still until it lets go")
+    public static void stillControlsHoldTheMob(TestContext t) {
+        EntityPig pig = t.spawn(EntityPig::new, -4, 0);
+        TestPlayer player = t.player("Farmer", 4, 0);
+        boolean[] held = { true };
+        double[] start = new double[2];
+        t.sequence()
+            .then(() -> {
+                Hosts.drive(
+                    pig,
+                    Behavior.builder(
+                        Nodes.parallel(
+                            "ai",
+                            ModernGoals.<EntityPig>goalSelector()
+                                .add(
+                                    4,
+                                    "tempt",
+                                    p -> new TemptGoal<>(p, NAV, 1.2D, TemptGoal.anyOf(Items.carrot), false))
+                                .build(),
+                            ModernGoals.controls(mob -> held[0])))
+                        .walk(WalkProfile.NATURAL)
+                        .build());
+                player.entity().inventory.setInventorySlotContents(0, new ItemStack(Items.carrot));
+                player.entity().inventory.currentItem = 0;
+                start[0] = pig.posX;
+                start[1] = pig.posZ;
+            })
+            .waitTicks(80)
+            .then(() -> {
+                t.check(horizontal(pig, start[0], start[1]) < 0.5, "the held pig moved toward the carrot");
+                held[0] = false;
+            })
+            .waitUntil("the pig comes once let go", () -> player.distanceTo(pig) < 3, 120)
+            .succeed();
+    }
+
     @GameTest(timeout = 200, description = "ModernGoals.onlyWhen keeps a goal from starting while its condition fails")
     public static void onlyWhenGatesAGoal(TestContext t) {
         EntityPig gated = t.spawn(EntityPig::new, -3, 0);

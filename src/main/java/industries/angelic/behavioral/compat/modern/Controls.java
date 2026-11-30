@@ -156,6 +156,7 @@ public final class Controls {
         private float strafeForward;
         private float strafeRight;
         private boolean strafing;
+        private Entity strafeFacing;
         private Move launch;
 
         public void setWantedPosition(double x, double y, double z, double speed) {
@@ -173,10 +174,19 @@ public final class Controls {
             wanted = false;
         }
 
-        /** {@code strafe(forward, right)}: walk relative to where the mob faces. */
+        /** {@code strafe(forward, right)}: walk relative to where the mob faces, backwards for a negative forward. */
         public void strafe(float forward, float right) {
+            strafe(forward, right, null);
+        }
+
+        /**
+         * A strafe turning the body to face {@code facing} as it goes, for goals that strafe and call
+         * {@code mob.lookAt(target)}, which turns the body itself.
+         */
+        public void strafe(float forward, float right, Entity facing) {
             this.strafeForward = forward;
             this.strafeRight = right;
+            this.strafeFacing = facing;
             this.strafing = true;
             this.wanted = false;
         }
@@ -225,9 +235,13 @@ public final class Controls {
             }
             if (strafing) {
                 strafing = false;
-                float yaw = mob.rotationYaw;
-                return Move.heading(yaw, Math.max(0f, strafeForward))
-                    .strafing(-strafeRight)
+                float yaw = strafeFacing == null ? mob.rotationYaw
+                    : (float) Math.toDegrees(Math.atan2(strafeFacing.posZ - mob.posZ, strafeFacing.posX - mob.posX))
+                        - 90f;
+                strafeFacing = null;
+                Move move = strafeForward >= 0f ? Move.heading(yaw, strafeForward)
+                    : Move.heading(yaw + 180f, -strafeForward);
+                return move.strafing(-strafeRight)
                     .facing(yaw);
             }
             if (!wanted) {
@@ -286,10 +300,16 @@ public final class Controls {
         }
     }
 
-    /** Turns this tick's wishes into requests; the navigation's path wins over a wanted position. */
-    void flush(ModernGoals.ControlsTask<?> task, Agent<? extends EntityLiving> agent) {
+    /**
+     * Turns this tick's wishes into requests; the navigation's path wins over a wanted position. A mob held
+     * {@code still} drops its path and its move and jump wishes.
+     */
+    void flush(ModernGoals.ControlsTask<?> task, Agent<? extends EntityLiving> agent, boolean still) {
         navigation.bind(agent);
         EntityLiving mob = agent.host();
+        if (still) {
+            navigation.stop();
+        }
         Move move = navigation.isInProgress() ? navigation.tick() : null;
         Move wanted = this.move.take(mob);
         if (move == null || wanted != null && wanted.isLaunch()) {
@@ -298,7 +318,7 @@ public final class Controls {
         if (jump.take()) {
             move = (move != null ? move : Move.face(mob.rotationYaw)).jumping();
         }
-        if (move != null) {
+        if (move != null && !still) {
             task.submit(agent, Walker.MOVE, move);
         }
         Look wish = look.take();
