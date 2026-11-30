@@ -55,7 +55,8 @@ port does it on Behavioral's navigation and may do it better.
 * **Holding still:** where the original stops its navigation and zeroes its input in `travel` while it sits, basks or
   dances, end the brain with `ModernGoals.controls(mob -> mob.isSitting())` instead of `controls()`: its path is
   dropped while that holds, so the goals walking it end, and it neither walks nor jumps.
-* **Strafing:** `moveControl().strafe(forward, right)` walks backwards for a negative forward, as modern's does;
+* **Strafing:** `moveControl().strafe(forward, right)` walks at the speed last wanted with the inputs as modern
+  takes them: a negative forward backs away and a positive right goes to the left, as modern's does.
   `strafe(forward, right, target)` also turns the body to face the target, for goals that call `mob.lookAt` while
   they strafe.
 * **Items:** a mob whose taking of an item can be refused, by its own event say, answers

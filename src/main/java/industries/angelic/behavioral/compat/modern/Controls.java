@@ -174,7 +174,10 @@ public final class Controls {
             wanted = false;
         }
 
-        /** {@code strafe(forward, right)}: walk relative to where the mob faces, backwards for a negative forward. */
+        /**
+         * {@code strafe(forward, right)}: walk relative to where the mob faces, at the speed last wanted, with these
+         * inputs as modern takes them: a negative forward backs away, a positive right goes left, as modern's does.
+         */
         public void strafe(float forward, float right) {
             strafe(forward, right, null);
         }
@@ -239,10 +242,8 @@ public final class Controls {
                     : (float) Math.toDegrees(Math.atan2(strafeFacing.posZ - mob.posZ, strafeFacing.posX - mob.posX))
                         - 90f;
                 strafeFacing = null;
-                Move move = strafeForward >= 0f ? Move.heading(yaw, strafeForward)
-                    : Move.heading(yaw + 180f, -strafeForward);
-                return move.strafing(-strafeRight)
-                    .facing(yaw);
+                // Modern's strafe walks at the last wanted speed; "right" is its xxa, which is to the left.
+                return Move.inputs(strafeForward, strafeRight, (float) (speed > 0 ? speed : 1.0D), yaw);
             }
             if (!wanted) {
                 return null;

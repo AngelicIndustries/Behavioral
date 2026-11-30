@@ -30,6 +30,7 @@ import industries.angelic.behavioral.compat.alexsmobs.goal.LayEggGoal;
 import industries.angelic.behavioral.compat.alexsmobs.goal.MateGoal;
 import industries.angelic.behavioral.compat.alexsmobs.goal.TameableAIFollowOwner;
 import industries.angelic.behavioral.compat.alexsmobs.goal.TameableAITempt;
+import industries.angelic.behavioral.compat.modern.ModernGoal;
 import industries.angelic.behavioral.compat.modern.ModernGoals;
 import industries.angelic.behavioral.compat.modern.goal.AvoidEntityGoal;
 import industries.angelic.behavioral.compat.modern.goal.BreedGoal;
@@ -912,6 +913,44 @@ public final class AlexsMobsGameTests {
             })
             .waitUntil("the player is hit", player::wasHurt, 200)
             .then(() -> t.check(!partial[0], "the spider followed a partial path on open ground"))
+            .succeed();
+    }
+
+    @GameTest(timeout = 200, description = "a strafe straight sideways moves the mob sideways, as modern's does")
+    public static void sidewaysStrafesMove(TestContext t) {
+        EntityPig pig = t.spawn(EntityPig::new, 0, 0);
+        double[] start = new double[3];
+        t.sequence()
+            .then(() -> {
+                start[0] = pig.posX;
+                start[1] = pig.posZ;
+                start[2] = pig.rotationYaw;
+                Hosts.drive(
+                    pig,
+                    brain(
+                        ModernGoals.<EntityPig>goalSelector()
+                            .add(1, "strafe", p -> new ModernGoal<EntityPig>(p, NAV) {
+
+                                @Override
+                                public boolean canUse() {
+                                    return true;
+                                }
+
+                                @Override
+                                public void tick() {
+                                    moveControl().strafe(0.0F, 0.5F);
+                                }
+                            })));
+            })
+            .waitTicks(60)
+            .then(() -> {
+                double moved = horizontal(pig, start[0], start[1]);
+                t.check(moved > 1.5, String.format("the pig strafed only %.2f blocks", moved));
+                // Facing south at yaw 0, its left is east: modern's positive xxa
+                double yaw = Math.toRadians(start[2]);
+                double left = (pig.posX - start[0]) * Math.cos(yaw) + (pig.posZ - start[1]) * Math.sin(yaw);
+                t.check(left > 1.0, String.format("the pig went %.2f blocks to its left", left));
+            })
             .succeed();
     }
 

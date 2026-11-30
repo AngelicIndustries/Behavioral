@@ -23,14 +23,15 @@ public final class Move {
     private final double launchX;
     private final double launchY;
     private final double launchZ;
+    private final float forwardInput;
 
     private Move(boolean towardPoint, float yaw, float pitch, double x, double y, double z, float speed, float strafe,
         boolean jump) {
-        this(towardPoint, yaw, pitch, x, y, z, speed, strafe, jump, Float.NaN, Double.NaN, 0, 0);
+        this(towardPoint, yaw, pitch, x, y, z, speed, strafe, jump, Float.NaN, Double.NaN, 0, 0, Float.NaN);
     }
 
     private Move(boolean towardPoint, float yaw, float pitch, double x, double y, double z, float speed, float strafe,
-        boolean jump, float facing, double launchX, double launchY, double launchZ) {
+        boolean jump, float facing, double launchX, double launchY, double launchZ, float forwardInput) {
         if (speed < 0f || Float.isNaN(speed) || Float.isNaN(strafe)) {
             throw new IllegalArgumentException("Speed must be zero or positive: " + speed);
         }
@@ -47,6 +48,7 @@ public final class Move {
         this.launchX = launchX;
         this.launchY = launchY;
         this.launchZ = launchZ;
+        this.forwardInput = forwardInput;
     }
 
     public static Move heading(float yaw, float speed) {
@@ -73,7 +75,16 @@ public final class Move {
 
     /** A launch that also turns the body toward {@code facing}; see {@link #facing}. */
     public static Move launch(double motionX, double motionY, double motionZ, float facing) {
-        return new Move(false, 0f, 0f, 0, 0, 0, 0f, 0f, false, facing, motionX, motionY, motionZ);
+        return new Move(false, 0f, 0f, 0, 0, 0, 0f, 0f, false, facing, motionX, motionY, motionZ, Float.NaN);
+    }
+
+    /**
+     * Modern's strafe ({@code MoveControl.strafe}): the body walks at {@code speed} times its movement speed with these
+     * inputs, forward (backward if negative) and to the left (right if negative), as raw as modern sets them, while
+     * it turns to face {@code facing}.
+     */
+    public static Move inputs(float forward, float left, float speed, float facing) {
+        return new Move(false, facing, 0f, 0, 0, 0, speed, left, false, facing, Double.NaN, 0, 0, forward);
     }
 
     public static Move face(float yaw) {
@@ -86,12 +97,50 @@ public final class Move {
 
     /** The same request, also strafing at this multiple of the movement speed; positive is to the left. */
     public Move strafing(float strafe) {
-        return new Move(towardPoint, yaw, pitch, x, y, z, speed, strafe, jump, facing, launchX, launchY, launchZ);
+        return new Move(
+            towardPoint,
+            yaw,
+            pitch,
+            x,
+            y,
+            z,
+            speed,
+            strafe,
+            jump,
+            facing,
+            launchX,
+            launchY,
+            launchZ,
+            forwardInput);
     }
 
     /** The same request, also jumping this tick, e.g. a slime's hop or a leap. */
     public Move jumping() {
-        return new Move(towardPoint, yaw, pitch, x, y, z, speed, strafe, true, facing, launchX, launchY, launchZ);
+        return new Move(
+            towardPoint,
+            yaw,
+            pitch,
+            x,
+            y,
+            z,
+            speed,
+            strafe,
+            true,
+            facing,
+            launchX,
+            launchY,
+            launchZ,
+            forwardInput);
+    }
+
+    /** Whether this request gives the inputs themselves; see {@link #inputs}. */
+    public boolean isInputs() {
+        return !Float.isNaN(forwardInput);
+    }
+
+    /** The forward input of an {@link #inputs} request. */
+    public float forwardInput() {
+        return forwardInput;
     }
 
     /** Whether this request sets the velocity; see {@link #launch}. */
@@ -116,7 +165,21 @@ public final class Move {
      * drifting while it watches its prey. Motors that can't move sideways ignore it.
      */
     public Move facing(float yaw) {
-        return new Move(towardPoint, this.yaw, pitch, x, y, z, speed, strafe, jump, yaw, launchX, launchY, launchZ);
+        return new Move(
+            towardPoint,
+            this.yaw,
+            pitch,
+            x,
+            y,
+            z,
+            speed,
+            strafe,
+            jump,
+            yaw,
+            launchX,
+            launchY,
+            launchZ,
+            forwardInput);
     }
 
     /** Whether {@link #facing} was set. */

@@ -47,6 +47,13 @@ public final class WalkMotor implements Motor {
         }
         double attribute = body.getEntityAttribute(SharedMonsterAttributes.movementSpeed)
             .getAttributeValue();
+        if (move.isInputs()) {
+            body.rotationYaw = Angles.approach(body.rotationYaw, move.facingYaw(), profile.turnRate(body.width));
+            setInputs((float) (move.speed() * attribute), move.jump());
+            body.moveForward = move.forwardInput();
+            body.moveStrafing = move.strafe();
+            return;
+        }
         float target = move.yawFrom(body.posX, body.posZ);
         if (move.hasFacing()) {
             // Face one way and walk another: split the speed into forward and sideways inputs.
