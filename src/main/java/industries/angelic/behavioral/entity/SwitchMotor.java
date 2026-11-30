@@ -37,6 +37,18 @@ public final class SwitchMotor<E extends EntityLiving> implements Motor {
             new SteerMotor(body, swim));
     }
 
+    /**
+     * Swims as {@code swim} does while in water and off the bottom, walks otherwise, e.g. with
+     * {@link AquaticMotor} for Alex's Mobs' semi-aquatic mobs that swap to its aquatic move controller in water.
+     */
+    public static <E extends EntityLiving> Motor.Factory<E> amphibious(Motor.Factory<E> swim) {
+        return (body, behavior) -> new SwitchMotor<>(
+            body,
+            mob -> mob.isInWater() && !mob.onGround,
+            new WalkMotor(body, behavior.walk()),
+            swim.create(body, behavior));
+    }
+
     /** Flies while {@code flying} says so, walks otherwise. The body should drop its gravity while it flies. */
     public static <E extends EntityLiving> Motor.Factory<E> flying(Predicate<E> flying, SteerMotor.Profile fly) {
         return (body, behavior) -> new SwitchMotor<>(
