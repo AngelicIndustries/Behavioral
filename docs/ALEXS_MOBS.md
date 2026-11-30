@@ -39,7 +39,7 @@ port does it on Behavioral's navigation and may do it better.
   | original | Behavioral |
   |---|---|
   | `MoveControl`, `GroundPathNavigation` | walk motor with `.walk(WalkProfile.NATURAL)`, `NavProfile.MODERN_WALKER` |
-  | `AquaticMoveController`, water navigation | `SteerMotor.Profile.SWIMMER`, `NavProfile.of(Free.swimmer())` |
+  | `AquaticMoveController(mob, speed[, yawLimit])`, water navigation | `AquaticMotor.of(speed[, yawLimit])`, `NavProfile.of(Free.swimmer())` |
   | `FlightMoveController(mob, speed)`, `FlyingPathNavigation` | `FlightMotor.of(FlightMotor.Profile.thrust(speed))`, `NavProfile.of(Free.flyer())` |
   | `FlightMoveController`, `DirectPathNavigator` | `FlightMotor.of(FlightMotor.Profile.thrust(speed))`, `NavProfile.of(Free.flyer()).direct()` |
   | vanilla's `FlyingMoveControl(mob, turn, hovers)` (the fly's) | `FlightMotor.of(FlightMotor.Profile.hovering(flyingSpeed, turn))`, `NavProfile.of(Free.flyer())` |
