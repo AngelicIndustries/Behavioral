@@ -283,7 +283,11 @@ public final class Navigator {
     private PathSearch.State step(EntityLiving body) {
         SearchBudget budget = SearchBudgets.of(body.worldObj);
         long now = body.worldObj.getTotalWorldTime();
-        int granted = budget.grant(now, profile.nodesPerTick(), waited);
+        int granted = budget.grant(
+            now,
+            profile.active(body)
+                .nodesPerTick(),
+            waited);
         if (granted == 0) {
             waited++;
             return search.state();
@@ -298,6 +302,7 @@ public final class Navigator {
     private void startSearch(Agent<? extends EntityLiving> agent) {
         EntityLiving body = agent.host();
         WorldTerrain terrain = new WorldTerrain(body.worldObj);
+        NavProfile active = profile.active(body);
         boolean avoidSun = agent.memory()
             .get(AVOID_SUN, false);
         searchMobility = avoidSun ? profile.forBody(body, true) : profile.forBody(body);
@@ -315,9 +320,9 @@ public final class Navigator {
             searchMobility,
             start,
             evenFootprintGoal(searchMobility),
-            profile.maxNodes(),
-            profile.range(body),
-            profile.weight());
+            active.maxNodes(),
+            active.range(body),
+            active.weight());
         searchedAt = ticks;
         waited = 0;
     }

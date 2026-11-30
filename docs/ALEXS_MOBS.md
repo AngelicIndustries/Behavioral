@@ -40,7 +40,10 @@ port does it on Behavioral's navigation and may do it better.
   |---|---|
   | `MoveControl`, `GroundPathNavigation` | walk motor with `.walk(WalkProfile.NATURAL)`, `NavProfile.MODERN_WALKER` |
   | `AquaticMoveController`, water navigation | `SteerMotor.Profile.SWIMMER`, `NavProfile.of(Free.swimmer())` |
-  | `FlightMoveController`, flying navigation | `SteerMotor.Profile.FLYER`, `NavProfile.of(Free.flyer())` |
+  | `FlightMoveController(mob, speed)`, `FlyingPathNavigation` | `FlightMotor.of(FlightMotor.Profile.thrust(speed))`, `NavProfile.of(Free.flyer())` |
+  | `FlightMoveController`, `DirectPathNavigator` | `FlightMotor.of(FlightMotor.Profile.thrust(speed))`, `NavProfile.of(Free.flyer()).direct()` |
+  | vanilla's `FlyingMoveControl(mob, turn, hovers)` (the fly's) | `FlightMotor.of(FlightMotor.Profile.hovering(flyingSpeed, turn))`, `NavProfile.of(Free.flyer())` |
+  | navigators swapped on take-off and landing | `NAV.whenever(Flier::isFlying, flight)`: the path is dropped when it switches |
   | semi-aquatic navigators | `SwitchMotor.amphibious(SteerMotor.Profile.SWIMMER)`, `NavProfile.of(Either.of(Ground.walker(), Free.swimmer()))` |
   | semi-aquatic navigators on bodies that sink (lobsters, snapping turtles) | `.walk(WalkProfile.NATURAL.sinking())`, `NavProfile.of(Ground.walker().sinking(true))` |
   | slime-like move controls that hop while moving (the mimicube's) | `.motor(HopMotor.of(delay, onHop))` |
@@ -53,6 +56,14 @@ port does it on Behavioral's navigation and may do it better.
   walkers keep to land unless there's no way round.
   A sinking walker's paths keep to the floor under water, and a point it is sent to in midwater is taken down to the
   floor below it.
+  `FlightMotor` flies as the originals do, pushing the body each tick and leaving its drag to slow it, so flyers swing
+  wide and drift; the body calls `FlightMotor.travel(this)` from `moveEntityWithHeading` while it flies, for flight
+  without gravity and modern's air drag. Its turns are limited by size, as walkers' are; Alex's Mobs' controller
+  faces where the bird flies at once. A wanted position holds in the air until the bird gets there, as the
+  controller holds it, and the bird brakes there; a path's end brakes it too. A move control that arrives at a
+  distance of its own (the spectre's 0.3 blocks) goes in `ModernGoals.controls(still, arrival)`;
+  `Profile.facingCourse()` faces where the flyer is sent rather than where it drifts, and `brakingVertically()` slows
+  it before a height, for flyers that tow others.
 * **Holding still:** where the original stops its navigation and zeroes its input in `travel` while it sits, basks or
   dances, end the brain with `ModernGoals.controls(mob -> mob.isSitting())` instead of `controls()`: its path is
   dropped while that holds, so the goals walking it end, and it neither walks nor jumps.
@@ -122,7 +133,8 @@ Several goals the mobs write for themselves follow one pattern, and `compat.alex
 
 `RandomPos` is modern's `DefaultRandomPos`, `LandRandomPos` and swimmable random positions: each spot is moved to
 the nearest height the body's navigation profile allows, so walkers' spots are on the ground and swimmers' in the
-water. `Controls.MoveControl.launch` takes the impulses modern goals write with `setDeltaMovement`.
+water. `RandomPos.hover` and `airAndWater` are modern's `HoverRandomPos` and `AirAndWaterRandomPos`, for bees and
+flies. `Controls.MoveControl.launch` takes the impulses modern goals write with `setDeltaMovement`.
 
 ## Drafting a port
 
@@ -157,10 +169,10 @@ reports it.
 
 ## Checking
 
-`compat.alexsmobs.AlexsMobsGameTests` and `AlexsMobsWaterGameTests` check the shared goals on vanilla bodies and
-on probes in `testmob`: a fish and a bird that don't steer themselves, a biter with timed attack animations, an egg
-laying turtle and the sample gazelle. Not checked yet:
-`FollowBoatGoal`, `ResetUniversalAngerTargetGoal`, `TameableAIFollowOwnerWater`, `FlyingAIFollowOwner`,
+`compat.alexsmobs.AlexsMobsGameTests`, `AlexsMobsWaterGameTests` and `AlexsMobsFlightGameTests` check the shared
+goals and flight on vanilla bodies and on probes in `testmob`: a fish and a bird that don't steer themselves, a biter
+with timed attack animations, an egg laying turtle and the sample gazelle. Not checked yet:
+`FollowBoatGoal`, `ResetUniversalAngerTargetGoal`, `TameableAIFollowOwnerWater`,
 `AnimalAIFleeLight`, `AnimalAILeapRandomly` and `TargetGoals.NonTameRandom`.
 
 ```
@@ -170,4 +182,3 @@ VERSION=0.1.0 ./gradlew runServer -PgameTests=alexsmobs
 ## Still to do
 
 * Each mob's own goals: about 290 TODO lines over 90 mobs, many of them small anonymous subclasses of shared goals.
-* Flyers following paths with `FlightMoveController`'s feel.

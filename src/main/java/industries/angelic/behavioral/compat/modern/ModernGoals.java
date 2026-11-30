@@ -101,16 +101,26 @@ public final class ModernGoals {
      * sits or rests: its path is dropped, so goals walking it end, and it neither moves nor jumps. It still looks.
      */
     public static <E extends EntityLiving> Node<E> controls(Predicate<? super E> still) {
-        return Nodes.action("controls", path -> new ControlsTask<>(path, still));
+        return controls(still, Double.NaN);
+    }
+
+    /**
+     * The controls, with the distance a wanted position counts as reached within, for an original whose move control
+     * arrives at its own distance, such as the spectre's 0.3 blocks, rather than within its body's size.
+     */
+    public static <E extends EntityLiving> Node<E> controls(Predicate<? super E> still, double arrival) {
+        return Nodes.action("controls", path -> new ControlsTask<>(path, still, arrival));
     }
 
     static final class ControlsTask<E extends EntityLiving> extends Task<E> {
 
         private final Predicate<? super E> still;
+        private final double arrival;
 
-        ControlsTask(String path, Predicate<? super E> still) {
+        ControlsTask(String path, Predicate<? super E> still, double arrival) {
             super(path);
             this.still = still;
+            this.arrival = arrival;
         }
 
         @Override
@@ -118,7 +128,7 @@ public final class ModernGoals {
             Controls controls = agent.memory()
                 .get(Controls.KEY);
             if (controls != null) {
-                controls.flush(this, agent, still.test(agent.host()));
+                controls.flush(this, agent, still.test(agent.host()), arrival);
             }
             return Status.RUNNING;
         }

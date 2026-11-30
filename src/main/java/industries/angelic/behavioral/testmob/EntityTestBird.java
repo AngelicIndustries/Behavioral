@@ -70,12 +70,7 @@ public class EntityTestBird extends EntityTameable implements Flier {
             super.moveEntityWithHeading(strafe, forward);
             return;
         }
-        moveEntity(motionX, motionY, motionZ);
-        motionX *= 0.91D;
-        motionY *= 0.91D;
-        motionZ *= 0.91D;
-        prevLimbSwingAmount = limbSwingAmount;
-        limbSwingAmount *= 0.6F;
+        industries.angelic.behavioral.entity.FlightMotor.travel(this);
     }
 
     @Override

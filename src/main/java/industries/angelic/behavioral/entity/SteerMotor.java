@@ -46,7 +46,7 @@ public final class SteerMotor implements Motor {
         double tx = 0;
         double ty = 0;
         double tz = 0;
-        if (move != null && move.speed() > 0f) {
+        if (move != null && move.speed() > 0f && !move.isArriving()) {
             double dx;
             double dy;
             double dz;

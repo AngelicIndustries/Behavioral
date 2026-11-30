@@ -72,7 +72,7 @@ public final class HopMotor<E extends EntityLiving> implements Motor {
 
     @Override
     public void commit(Move move) {
-        if (move == null || move.isLaunch() || !moves(move) || bounds() && body.isInWater()) {
+        if (move == null || move.isLaunch() || move.isArriving() || !moves(move) || bounds() && body.isInWater()) {
             walk.commit(move);
             return;
         }

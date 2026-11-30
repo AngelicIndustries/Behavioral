@@ -34,7 +34,7 @@ public final class WalkMotor implements Motor {
 
     @Override
     public void commit(Move move) {
-        if (move == null) {
+        if (move == null || move.isArriving()) {
             setInputs(0f, false);
             return;
         }

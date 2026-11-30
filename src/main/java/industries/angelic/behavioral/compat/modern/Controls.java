@@ -30,7 +30,7 @@ public final class Controls {
     private final JumpControl jump = new JumpControl();
 
     private Controls(NavProfile nav) {
-        this.navigation = new Navigation(nav);
+        this.navigation = new Navigation(nav, move);
     }
 
     /** The mob's controls, made on first use with its navigation profile. */
@@ -63,26 +63,45 @@ public final class Controls {
 
     /**
      * {@code PathNavigation}: paths found at once and followed every tick. As in modern versions, asking again for
-     * the block the path already heads to keeps the path, so goals can call {@code moveTo} every tick.
+     * the block the path already heads to keeps the path, so goals can call {@code moveTo} every tick. While its
+     * profile is {@link NavProfile#direct() direct} it sets the wanted position instead and is always done, as
+     * {@code DirectPathNavigator}; when the profile switches, the path is dropped, as swapping navigators drops it.
      */
     public static final class Navigation {
 
         private final NavProfile profile;
         private final PathMover mover;
+        private final MoveControl move;
         private PathMover probe;
         private Agent<? extends EntityLiving> agent;
+        private NavProfile active;
         private long target = Long.MIN_VALUE;
+        private Move last;
 
-        Navigation(NavProfile nav) {
+        Navigation(NavProfile nav, MoveControl move) {
             this.profile = nav;
             this.mover = new PathMover(nav);
+            this.move = move;
         }
 
         void bind(Agent<? extends EntityLiving> agent) {
             this.agent = agent;
+            NavProfile now = profile.active(agent.host());
+            if (active != null && now != active) {
+                stop();
+            }
+            active = now;
+        }
+
+        private boolean direct() {
+            return active != null && active.isDirect();
         }
 
         public boolean moveTo(double x, double y, double z, double speed) {
+            if (direct()) {
+                move.setWantedPosition(x, y, z, speed);
+                return true;
+            }
             long block = Voxel.pack(Voxel.block(x), Voxel.block(y), Voxel.block(z));
             if (block == target && isInProgress()) {
                 mover.setSpeed(speed);
@@ -102,16 +121,17 @@ public final class Controls {
 
         /** {@code isDone()}: no path, or at its end. */
         public boolean isDone() {
-            return mover.noPath();
+            return direct() || mover.noPath();
         }
 
         public boolean isInProgress() {
-            return !mover.noPath();
+            return !isDone();
         }
 
         public void stop() {
             mover.clear();
             target = Long.MIN_VALUE;
+            last = null;
         }
 
         public Path getPath() {
@@ -133,15 +153,33 @@ public final class Controls {
             return createPath(target.posX, target.boundingBox.minY, target.posZ);
         }
 
+        /**
+         * This tick's move along the path. On the tick the path ends the last move is {@link Move#arriving()
+         * arriving}, so a flight controller brakes there as modern's does at the last node.
+         */
         Move tick() {
-            return mover.update(agent, "modern/navigation");
+            if (!isInProgress()) {
+                Move arrived = last == null ? null : last.arriving();
+                last = null;
+                return arrived;
+            }
+            Move move = mover.update(agent, "modern/navigation");
+            if (move == null && mover.noPath()) {
+                move = last == null ? null : last.arriving();
+                last = null;
+                return move;
+            }
+            last = move != null && move.isTowardPoint() ? move : null;
+            return move;
         }
     }
 
     /**
      * {@code MoveControl}: a wanted position, or a strafe. A wanted position holds until the body gets there, a new
-     * one replaces it, {@link #stop()} or 20 ticks pass, as Alex's Mobs' flight controller keeps it; vanilla's
-     * holds for one tick, which goals that set it every tick don't notice.
+     * one replaces it or {@link #stop()}, as Alex's Mobs' flight controller keeps it, though a body on the ground or
+     * in water gives up after 20 ticks there, as one that can't get there would push on for good. Vanilla's holds for
+     * one tick, which goals that set it every tick don't notice. On the tick the body gets there the request is
+     * {@link Move#arriving() arriving}, so a flight controller can brake.
      */
     public static final class MoveControl {
 
@@ -230,7 +268,7 @@ public final class Controls {
             return speed;
         }
 
-        Move take(EntityLiving mob) {
+        Move take(EntityLiving mob, double arrival) {
             if (launch != null) {
                 Move taken = launch;
                 launch = null;
@@ -251,10 +289,16 @@ public final class Controls {
             double dx = x - mob.posX;
             double dy = y - mob.posY;
             double dz = z - mob.posZ;
-            double size = Math.max(0.5, (mob.width + mob.height) / 2.0);
-            if (++age > HOLD || dx * dx + dy * dy + dz * dz < size * size) {
+            // Alex's Mobs' flight controller arrives within the body's box size, the mean of its sides.
+            double size = Double.isNaN(arrival) ? Math.max(0.5, (2 * mob.width + mob.height) / 3.0) : arrival;
+            if ((mob.onGround || mob.isInWater()) && ++age > HOLD) {
                 wanted = false;
                 return null;
+            }
+            if (dx * dx + dy * dy + dz * dz < size * size) {
+                wanted = false;
+                return Move.toward(x, y, z, (float) speed)
+                    .arriving();
             }
             return Move.toward(x, y, z, (float) speed);
         }
@@ -315,14 +359,14 @@ public final class Controls {
      * Turns this tick's wishes into requests; the navigation's path wins over a wanted position. A mob held
      * {@code still} drops its path and its move and jump wishes.
      */
-    void flush(ModernGoals.ControlsTask<?> task, Agent<? extends EntityLiving> agent, boolean still) {
+    void flush(ModernGoals.ControlsTask<?> task, Agent<? extends EntityLiving> agent, boolean still, double arrival) {
         navigation.bind(agent);
         EntityLiving mob = agent.host();
         if (still) {
             navigation.stop();
         }
-        Move move = navigation.isInProgress() ? navigation.tick() : null;
-        Move wanted = this.move.take(mob);
+        Move move = navigation.tick();
+        Move wanted = this.move.take(mob, arrival);
         if (move == null || wanted != null && wanted.isLaunch()) {
             move = wanted;
         }

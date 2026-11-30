@@ -24,14 +24,16 @@ public final class Move {
     private final double launchY;
     private final double launchZ;
     private final float forwardInput;
+    private final boolean arriving;
 
     private Move(boolean towardPoint, float yaw, float pitch, double x, double y, double z, float speed, float strafe,
         boolean jump) {
-        this(towardPoint, yaw, pitch, x, y, z, speed, strafe, jump, Float.NaN, Double.NaN, 0, 0, Float.NaN);
+        this(towardPoint, yaw, pitch, x, y, z, speed, strafe, jump, Float.NaN, Double.NaN, 0, 0, Float.NaN, false);
     }
 
     private Move(boolean towardPoint, float yaw, float pitch, double x, double y, double z, float speed, float strafe,
-        boolean jump, float facing, double launchX, double launchY, double launchZ, float forwardInput) {
+        boolean jump, float facing, double launchX, double launchY, double launchZ, float forwardInput,
+        boolean arriving) {
         if (speed < 0f || Float.isNaN(speed) || Float.isNaN(strafe)) {
             throw new IllegalArgumentException("Speed must be zero or positive: " + speed);
         }
@@ -49,6 +51,7 @@ public final class Move {
         this.launchY = launchY;
         this.launchZ = launchZ;
         this.forwardInput = forwardInput;
+        this.arriving = arriving;
     }
 
     public static Move heading(float yaw, float speed) {
@@ -75,7 +78,7 @@ public final class Move {
 
     /** A launch that also turns the body toward {@code facing}; see {@link #facing}. */
     public static Move launch(double motionX, double motionY, double motionZ, float facing) {
-        return new Move(false, 0f, 0f, 0, 0, 0, 0f, 0f, false, facing, motionX, motionY, motionZ, Float.NaN);
+        return new Move(false, 0f, 0f, 0, 0, 0, 0f, 0f, false, facing, motionX, motionY, motionZ, Float.NaN, false);
     }
 
     /**
@@ -84,7 +87,7 @@ public final class Move {
      * it turns to face {@code facing}.
      */
     public static Move inputs(float forward, float left, float speed, float facing) {
-        return new Move(false, facing, 0f, 0, 0, 0, speed, left, false, facing, Double.NaN, 0, 0, forward);
+        return new Move(false, facing, 0f, 0, 0, 0, speed, left, false, facing, Double.NaN, 0, 0, forward, false);
     }
 
     public static Move face(float yaw) {
@@ -111,7 +114,8 @@ public final class Move {
             launchX,
             launchY,
             launchZ,
-            forwardInput);
+            forwardInput,
+            arriving);
     }
 
     /** The same request, also jumping this tick, e.g. a slime's hop or a leap. */
@@ -130,7 +134,36 @@ public final class Move {
             launchX,
             launchY,
             launchZ,
-            forwardInput);
+            forwardInput,
+            arriving);
+    }
+
+    /**
+     * The same request, on the tick the body gets where it was sent: a flight controller brakes rather than pushes on,
+     * as Alex's Mobs' does on arrival.
+     */
+    public Move arriving() {
+        return new Move(
+            towardPoint,
+            yaw,
+            pitch,
+            x,
+            y,
+            z,
+            speed,
+            strafe,
+            jump,
+            facing,
+            launchX,
+            launchY,
+            launchZ,
+            forwardInput,
+            true);
+    }
+
+    /** Whether the body gets where it was sent this tick; see {@link #arriving()}. */
+    public boolean isArriving() {
+        return arriving;
     }
 
     /** Whether this request gives the inputs themselves; see {@link #inputs}. */
@@ -179,7 +212,8 @@ public final class Move {
             launchX,
             launchY,
             launchZ,
-            forwardInput);
+            forwardInput,
+            arriving);
     }
 
     /** Whether {@link #facing} was set. */
@@ -240,6 +274,9 @@ public final class Move {
         String text = speed == 0f ? "face " + where : where + String.format(Locale.ROOT, " x%.2f", speed);
         if (strafe != 0f) {
             text += String.format(Locale.ROOT, " strafe %.2f", strafe);
+        }
+        if (arriving) {
+            text += " arriving";
         }
         return jump ? text + " jump" : text;
     }
