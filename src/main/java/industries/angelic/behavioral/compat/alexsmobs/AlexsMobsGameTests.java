@@ -44,6 +44,7 @@ import industries.angelic.behavioral.compat.modern.goal.TemptGoal;
 import industries.angelic.behavioral.core.motion.WalkProfile;
 import industries.angelic.behavioral.core.node.Nodes;
 import industries.angelic.behavioral.entity.Behavior;
+import industries.angelic.behavioral.entity.HopMotor;
 import industries.angelic.behavioral.entity.SteerMotor;
 import industries.angelic.behavioral.entity.SwitchMotor;
 import industries.angelic.behavioral.entity.nav.NavProfile;
@@ -950,6 +951,46 @@ public final class AlexsMobsGameTests {
                 double yaw = Math.toRadians(start[2]);
                 double left = (pig.posX - start[0]) * Math.cos(yaw) + (pig.posZ - start[1]) * Math.sin(yaw);
                 t.check(left > 1.0, String.format("the pig went %.2f blocks to its left", left));
+            })
+            .succeed();
+    }
+
+    @GameTest(timeout = 420, description = "a mob on HopMotor.bounding gets to its tempter by hops, not by walking")
+    public static void boundingHopsGetThere(TestContext t) {
+        EntityPig pig = t.spawn(EntityPig::new, -3, 0);
+        TestPlayer player = t.player("Farmer", 6, 0);
+        int[] hops = new int[2];
+        t.sequence()
+            .then(() -> {
+                Hosts.drive(
+                    pig,
+                    Behavior.builder(
+                        Nodes.parallel(
+                            "ai",
+                            ModernGoals.<EntityPig>goalSelector()
+                                .add(
+                                    4,
+                                    "tempt",
+                                    p -> new TemptGoal<>(p, NAV, 2.0D, TemptGoal.anyOf(Items.carrot), false))
+                                .build(),
+                            ModernGoals.controls()))
+                        .walk(WalkProfile.NATURAL)
+                        .motor(HopMotor.bounding(mob -> true, 15.0F, mob -> hops[0]++))
+                        .build());
+                player.entity().inventory.setInventorySlotContents(0, new ItemStack(Items.carrot));
+                player.entity().inventory.currentItem = 0;
+                t.always("counting ground ticks with input", () -> {
+                    if (pig.onGround && pig.moveForward != 0f) {
+                        hops[1]++;
+                    }
+                    return true;
+                });
+            })
+            .waitUntil("the pig comes to the carrot", () -> player.distanceTo(pig) < 3, 360)
+            .then(() -> {
+                t.check(hops[0] >= 3, "the pig hopped only " + hops[0] + " times");
+                // Only the takeoff ticks give input on the ground.
+                t.check(hops[1] <= hops[0] + 2, "the pig walked " + hops[1] + " ground ticks for " + hops[0] + " hops");
             })
             .succeed();
     }

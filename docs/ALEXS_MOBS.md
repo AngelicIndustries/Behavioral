@@ -44,6 +44,7 @@ port does it on Behavioral's navigation and may do it better.
   | semi-aquatic navigators | `SwitchMotor.amphibious(SteerMotor.Profile.SWIMMER)`, `NavProfile.of(Either.of(Ground.walker(), Free.swimmer()))` |
   | semi-aquatic navigators on bodies that sink (lobsters, snapping turtles) | `.walk(WalkProfile.NATURAL.sinking())`, `NavProfile.of(Ground.walker().sinking(true))` |
   | slime-like move controls that hop while moving (the mimicube's) | `.motor(HopMotor.of(delay, onHop))` |
+  | rabbit-like move controls that bound, aiming on the ground (the kangaroo's) | `.motor(HopMotor.bounding(mayHop, alignWithin, onHop))` |
 
   `WalkProfile.NATURAL` turns a walker as fast as its size allows, a roadrunner about 37 degrees a tick and an
   elephant about 14, and slows it into turns too tight for its speed, so a fast mob doesn't run circles around a
