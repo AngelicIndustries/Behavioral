@@ -37,6 +37,7 @@ public final class Behavior<E extends EntityLiving> {
     private final boolean bridge;
     private final boolean checksRotation;
     private final boolean checksHead;
+    private final boolean headAlongBody;
     private final List<Binding<E, ?>> channels;
     private final List<java.util.function.Consumer<Agent<E>>> deathHooks;
     private final List<DamageFilter<E>> damageFilters;
@@ -62,6 +63,7 @@ public final class Behavior<E extends EntityLiving> {
         this.bridge = builder.bridge;
         this.checksRotation = builder.checksRotation;
         this.checksHead = builder.checksHead;
+        this.headAlongBody = builder.headAlongBody;
         this.channels = Collections.unmodifiableList(new ArrayList<>(builder.channels));
         this.deathHooks = Collections.unmodifiableList(new ArrayList<>(builder.deathHooks));
         this.damageFilters = Collections.unmodifiableList(new ArrayList<>(builder.damageFilters));
@@ -135,6 +137,14 @@ public final class Behavior<E extends EntityLiving> {
         return checksHead;
     }
 
+    /**
+     * True when the head stays on the body's heading and the motor owns the pitch, for bodies that are all head, such
+     * as a great fish whose whole length tilts as it swims; look requests do nothing.
+     */
+    public boolean headAlongBody() {
+        return headAlongBody;
+    }
+
     /** What stops blows from landing at all; see {@link DamageFilter}. */
     public List<DamageFilter<E>> damageFilters() {
         return damageFilters;
@@ -195,6 +205,7 @@ public final class Behavior<E extends EntityLiving> {
         private boolean bridge;
         private boolean checksRotation = true;
         private boolean checksHead = true;
+        private boolean headAlongBody;
         private final List<Binding<E, ?>> channels = new ArrayList<>();
         private final List<java.util.function.Consumer<Agent<E>>> deathHooks = new ArrayList<>();
         private final List<DamageFilter<E>> damageFilters = new ArrayList<>();
@@ -277,6 +288,13 @@ public final class Behavior<E extends EntityLiving> {
 
         /** The mob points its own head, as a fish does along its swim; see {@link Behavior#checksHead()}. */
         public Builder<E> headOwnedByMob() {
+            checksHead = false;
+            return this;
+        }
+
+        /** The head follows the body and the motor tilts it; see {@link Behavior#headAlongBody()}. */
+        public Builder<E> headAlongBody() {
+            headAlongBody = true;
             checksHead = false;
             return this;
         }

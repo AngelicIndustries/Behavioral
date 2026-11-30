@@ -196,6 +196,7 @@ public final class Controls {
         private boolean strafing;
         private Entity strafeFacing;
         private Move launch;
+        private Move face;
 
         public void setWantedPosition(double x, double y, double z, double speed) {
             this.x = x;
@@ -248,6 +249,17 @@ public final class Controls {
             this.launch = Move.launch(motionX, motionY, motionZ, yaw);
         }
 
+        /**
+         * Not in modern versions: turns the body this tick toward a heading and pitch without moving it, for big
+         * bodies that line up before they act, where modern goals set the body's rotation themselves. The motor
+         * turns it at its own rate.
+         */
+        public void face(float yaw, float pitch) {
+            this.face = Move.heading(yaw, pitch, 0f);
+            this.wanted = false;
+            this.strafing = false;
+        }
+
         public boolean hasWanted() {
             return wanted;
         }
@@ -272,6 +284,11 @@ public final class Controls {
             if (launch != null) {
                 Move taken = launch;
                 launch = null;
+                return taken;
+            }
+            if (face != null) {
+                Move taken = face;
+                face = null;
                 return taken;
             }
             if (strafing) {

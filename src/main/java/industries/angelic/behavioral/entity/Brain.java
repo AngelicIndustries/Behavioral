@@ -79,7 +79,10 @@ public final class Brain<E extends EntityLiving> {
         agent.actuation()
             .bind(Walker.MOVE, motor);
         agent.actuation()
-            .bind(Walker.LOOK, new LookController(entity, behavior.walk()));
+            .bind(
+                Walker.LOOK,
+                behavior.headAlongBody() ? look -> entity.rotationYawHead = entity.rotationYaw
+                    : new LookController(entity, behavior.walk()));
         for (Behavior.Binding<E, ?> binding : behavior.channels()) {
             bind(binding);
         }

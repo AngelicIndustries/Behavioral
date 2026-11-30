@@ -78,6 +78,11 @@ port does it on Behavioral's navigation and may do it better.
   takes them: a negative forward backs away and a positive right goes to the left, as modern's does.
   `strafe(forward, right, target)` also turns the body to face the target, for goals that call `mob.lookAt` while
   they strafe.
+* **Lining up:** `moveControl().face(yaw, pitch)` turns the body this tick toward a heading and pitch without moving
+  it, at the motor's own rate, for big bodies that line up before they bite or fire, where modern goals set the
+  rotation themselves.
+* **All head:** a body whose head is its whole length, such as a great fish that tilts as it swims, builds with
+  `.headAlongBody()`: the head stays on the body's heading, the motor owns the pitch and look requests do nothing.
 * **Items:** a mob whose taking of an item can be refused, by its own event say, answers
   `TargetsDroppedItems.mayTakeItem`; `CreatureAITargetItems` then leaves the item where it lies.
 * **Glue:** spawn eggs, spawning, sounds, loot and registration, as for any mod mob.
