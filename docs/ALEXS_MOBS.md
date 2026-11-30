@@ -42,12 +42,24 @@ port does it on Behavioral's navigation and may do it better.
   | `AquaticMoveController`, water navigation | `SteerMotor.Profile.SWIMMER`, `NavProfile.of(Free.swimmer())` |
   | `FlightMoveController`, flying navigation | `SteerMotor.Profile.FLYER`, `NavProfile.of(Free.flyer())` |
   | semi-aquatic navigators | `SwitchMotor.amphibious(SteerMotor.Profile.SWIMMER)`, `NavProfile.of(Either.of(Ground.walker(), Free.swimmer()))` |
+  | semi-aquatic navigators on bodies that sink (lobsters, snapping turtles) | `.walk(WalkProfile.NATURAL.sinking())`, `NavProfile.of(Ground.walker().sinking(true))` |
+  | slime-like move controls that hop while moving (the mimicube's) | `.motor(HopMotor.of(delay, onHop))` |
 
   `WalkProfile.NATURAL` turns a walker as fast as its size allows, a roadrunner about 37 degrees a tick and an
   elephant about 14, and slows it into turns too tight for its speed, so a fast mob doesn't run circles around a
   spot; `withTurnRate` gives a mob nimbler or clumsier than its size a rate of its own. Modern versions turn every
   walker up to 90 degrees a tick, which a port needn't copy. `NavProfile.MODERN_WALKER` gives water modern's cost, so
   walkers keep to land unless there's no way round.
+  A sinking walker's paths keep to the floor under water, and a point it is sent to in midwater is taken down to the
+  floor below it.
+* **Holding still:** where the original stops its navigation and zeroes its input in `travel` while it sits, basks or
+  dances, end the brain with `ModernGoals.controls(mob -> mob.isSitting())` instead of `controls()`: its path is
+  dropped while that holds, so the goals walking it end, and it neither walks nor jumps.
+* **Strafing:** `moveControl().strafe(forward, right)` walks backwards for a negative forward, as modern's does;
+  `strafe(forward, right, target)` also turns the body to face the target, for goals that call `mob.lookAt` while
+  they strafe.
+* **Items:** a mob whose taking of an item can be refused, by its own event say, answers
+  `TargetsDroppedItems.mayTakeItem`; `CreatureAITargetItems` then leaves the item where it lies.
 * **Glue:** spawn eggs, spawning, sounds, loot and registration, as for any mod mob.
 
 ## Goals
