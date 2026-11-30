@@ -15,7 +15,7 @@ import industries.angelic.behavioral.entity.nav.NavProfile;
 
 /**
  * {@code AnimalAIFindWater}: a semi-aquatic mob on the ground that {@code shouldEnterWater} heads for water within
- * its {@code getWaterSearchRange} across, at once when it has a target and else with one chance in 30 a tick.
+ * its {@code getWaterSearchRange} across, at once when it has a target and else with one chance in 30 a check.
  * Flags: move and look. Of the 15 spots it tries it takes the nearest water, where Alex's Mobs takes the last.
  */
 public class AnimalAIFindWater<E extends EntityCreature> extends ModernGoal<E> {

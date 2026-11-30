@@ -138,4 +138,9 @@ public class MeleeAttackGoal<E extends EntityCreature> extends ModernGoal<E> {
     private double distanceSq(EntityLivingBase target) {
         return mob.getDistanceSq(target.posX, target.boundingBox.minY, target.posZ);
     }
+
+    @Override
+    public boolean requiresUpdateEveryTick() {
+        return true;
+    }
 }

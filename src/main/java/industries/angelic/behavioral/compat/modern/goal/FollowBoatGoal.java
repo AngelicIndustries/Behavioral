@@ -70,7 +70,7 @@ public class FollowBoatGoal<E extends EntityLiving> extends ModernGoal<E> {
         if (--timeToRecalcPath > 0) {
             return;
         }
-        timeToRecalcPath = 10;
+        timeToRecalcPath = adjustedTickDelay(10);
         if (!alongside) {
             // The block behind the player, one down: in the water by the boat.
             int[] behind = facing(following.rotationYaw + 180.0F);

@@ -73,7 +73,7 @@ public class FollowOwnerGoal<E extends EntityTameable> extends ModernGoal<E> {
     public void tick() {
         lookControl().setLookAt(owner, 10.0F, mob.getVerticalFaceSpeed());
         if (--timeToRecalcPath <= 0) {
-            timeToRecalcPath = 10;
+            timeToRecalcPath = adjustedTickDelay(10);
             if (mob.getDistanceSqToEntity(owner) >= 144.0D) {
                 teleportToOwner();
             } else {

@@ -260,14 +260,21 @@ public final class Controls {
         }
     }
 
-    /** {@code LookControl}: where to look this tick, with modern's turn limits. */
+    /**
+     * {@code LookControl}: where to look, with modern's turn limits. As in modern versions a wish holds for two ticks,
+     * so goals that run every other tick keep looking.
+     */
     public static final class LookControl {
 
+        private static final int HOLD = 2;
+
         private Look wish;
+        private int cooldown;
 
         public void setLookAt(double x, double y, double z, float yawMax, float pitchMax) {
             wish = Look.at(x, y, z)
                 .withRates(yawMax, pitchMax);
+            cooldown = HOLD;
         }
 
         public void setLookAt(double x, double y, double z) {
@@ -279,9 +286,12 @@ public final class Controls {
         }
 
         Look take() {
-            Look taken = wish;
-            wish = null;
-            return taken;
+            if (cooldown <= 0) {
+                wish = null;
+                return null;
+            }
+            cooldown--;
+            return wish;
         }
     }
 

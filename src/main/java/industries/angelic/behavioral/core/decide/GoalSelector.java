@@ -23,7 +23,8 @@ import industries.angelic.behavioral.core.node.Task;
  * to one. Several goals run at once when their flags (vanilla's mutex bits) don't overlap. Every
  * {@link #evaluatingEvery} ticks (3, as in vanilla) each goal is checked in the order added: a running goal that
  * can't continue, or that a goal of higher priority now blocks, is halted; a goal that isn't blocked and can start
- * starts. In between, running goals only check whether they can continue. A lower priority number is more
+ * starts. In between, running goals only check whether they can continue; {@link #modern} has modern Minecraft's
+ * cadence instead. A lower priority number is more
  * important; a goal blocks another unless their flags are disjoint, and a more important goal may stop an
  * interruptible less important one.
  *
@@ -37,9 +38,10 @@ public final class GoalSelector<H> extends Node<H> {
     private final int interval;
     private final ToIntFunction<Channel<?>> flagOf;
     private final BiFunction<Agent<H>, List<Goal<H>>, Found<H>> extras;
+    private final boolean modern;
 
     private GoalSelector(String name, List<Entry<H>> entries, int interval, ToIntFunction<Channel<?>> flagOf,
-        BiFunction<Agent<H>, List<Goal<H>>, Found<H>> extras) {
+        BiFunction<Agent<H>, List<Goal<H>>, Found<H>> extras, boolean modern) {
         super(name);
         Set<String> names = new HashSet<>();
         for (Entry<H> entry : entries) {
@@ -51,27 +53,38 @@ public final class GoalSelector<H> extends Node<H> {
         this.interval = interval;
         this.flagOf = flagOf;
         this.extras = extras;
+        this.modern = modern;
     }
 
     /**
      * @param flagOf the flag bit that claims a channel, or 0 for channels any goal may request
      */
     public static <H> GoalSelector<H> of(String name, ToIntFunction<Channel<?>> flagOf) {
-        return new GoalSelector<>(name, Collections.emptyList(), 3, flagOf, null);
+        return new GoalSelector<>(name, Collections.emptyList(), 3, flagOf, null, false);
     }
 
     /** Adds a goal; earlier goals are checked first among equal priorities, as in vanilla. */
     public GoalSelector<H> add(int priority, int flags, String name, Function<String, ? extends Goal<H>> factory) {
         List<Entry<H>> more = new ArrayList<>(entries);
         more.add(new Entry<>(priority, flags, name, factory));
-        return new GoalSelector<>(name(), more, interval, flagOf, extras);
+        return new GoalSelector<>(name(), more, interval, flagOf, extras, modern);
+    }
+
+    /**
+     * Modern Minecraft's cadence instead of vanilla 1.7.10's: goals are checked every other tick, and in between they
+     * neither check whether to continue nor tick, save goals that {@link Goal#ticksBetweenChecks tick every tick}.
+     * Goals
+     * turned off stop at once all the same.
+     */
+    public GoalSelector<H> modern() {
+        return new GoalSelector<>(name(), entries, 2, flagOf, extras, true);
     }
 
     public GoalSelector<H> evaluatingEvery(int ticks) {
         if (ticks < 1) {
             throw new IllegalArgumentException("The interval must be at least one tick");
         }
-        return new GoalSelector<>(name(), entries, ticks, flagOf, extras);
+        return new GoalSelector<>(name(), entries, ticks, flagOf, extras, modern);
     }
 
     /**
@@ -80,7 +93,7 @@ public final class GoalSelector<H> extends Node<H> {
      * ones whose vanilla counterpart another mod removed.
      */
     public GoalSelector<H> withExtras(BiFunction<Agent<H>, List<Goal<H>>, Found<H>> source) {
-        return new GoalSelector<>(name(), entries, interval, flagOf, Objects.requireNonNull(source, "source"));
+        return new GoalSelector<>(name(), entries, interval, flagOf, Objects.requireNonNull(source, "source"), modern);
     }
 
     @Override
@@ -215,7 +228,8 @@ public final class GoalSelector<H> extends Node<H> {
             }
             updateOff(agent);
             List<Integer> starting = new ArrayList<>();
-            if ((now - 1) % interval == 0) {
+            boolean checked = (now - 1) % interval == 0;
+            if (checked) {
                 for (int i = 0; i < goals.size(); i++) {
                     Goal<H> goal = goals.get(i);
                     if (running[i]) {
@@ -233,7 +247,7 @@ public final class GoalSelector<H> extends Node<H> {
                 }
             } else {
                 for (int i : new ArrayList<>(order)) {
-                    if (off[i] || !goals.get(i)
+                    if (off[i] || !modern && !goals.get(i)
                         .canContinue(agent)) {
                         stop(agent, i, off[i] ? "turned off" : "can't continue");
                     }
@@ -250,7 +264,11 @@ public final class GoalSelector<H> extends Node<H> {
                     .decision(path(), started.toString());
             }
             for (int i : new ArrayList<>(order)) {
-                tickGoal(agent, i);
+                if (checked || !modern
+                    || goals.get(i)
+                        .ticksBetweenChecks()) {
+                    tickGoal(agent, i);
+                }
             }
             return Status.RUNNING;
         }

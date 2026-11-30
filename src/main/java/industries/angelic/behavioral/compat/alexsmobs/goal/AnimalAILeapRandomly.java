@@ -12,7 +12,7 @@ import industries.angelic.behavioral.compat.modern.RandomPos;
 import industries.angelic.behavioral.entity.nav.NavProfile;
 
 /**
- * {@code AnimalAILeapRandomly}: standing on the ground with nowhere to go, one chance in {@code chance} a tick to
+ * {@code AnimalAILeapRandomly}: standing on the ground with nowhere to go, one chance in {@code chance} a check to
  * leap toward a spot on land it can see up to {@code maxLeapDistance} blocks off. Flags: move and look.
  */
 public class AnimalAILeapRandomly<E extends EntityCreature> extends ModernGoal<E> {

@@ -15,7 +15,7 @@ import industries.angelic.behavioral.entity.nav.NavProfile;
 
 /**
  * {@code AnimalAILeaveWater}: a semi-aquatic mob in water that {@code shouldLeaveWater} heads for dry land up to 23
- * blocks off with no water within 2 blocks of it, at once when it has a target and else with one chance in 30 a tick,
+ * blocks off with no water within 2 blocks of it, at once when it has a target and else with one chance in 30 a check,
  * and pushes up over the bank when it bumps into it. Flags: move and look.
  */
 public class AnimalAILeaveWater<E extends EntityCreature> extends ModernGoal<E> {

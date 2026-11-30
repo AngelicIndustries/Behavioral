@@ -58,4 +58,10 @@ public class SemiAquaticAIRandomSwimming<E extends EntityCreature> extends Rando
         Vec3 spot = RandomPos.find(mob, navProfile(), 7, 3, RandomPos.Where.WATER);
         return spot != null ? spot : RandomPos.find(mob, navProfile(), 7, 3, RandomPos.Where.ANY);
     }
+
+    /** Alex's Mobs rolls the interval itself, not modern's halved one, so it starts about once per twice that. */
+    @Override
+    protected int chance() {
+        return interval;
+    }
 }

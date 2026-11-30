@@ -33,6 +33,14 @@ public abstract class Goal<H> extends Task<H> {
         return -1;
     }
 
+    /**
+     * Whether the goal ticks on the ticks between its selector's checks too, under a {@link GoalSelector#modern}
+     * cadence; vanilla 1.7.10 ticks every running goal every tick.
+     */
+    public boolean ticksBetweenChecks() {
+        return true;
+    }
+
     /** Whether a goal of higher priority may stop this one. */
     public boolean isInterruptible() {
         return true;

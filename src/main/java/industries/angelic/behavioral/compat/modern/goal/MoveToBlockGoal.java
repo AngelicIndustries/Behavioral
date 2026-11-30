@@ -43,7 +43,7 @@ public abstract class MoveToBlockGoal<E extends EntityCreature> extends ModernGo
             --nextStartTick;
             return false;
         }
-        nextStartTick = 200 + random().nextInt(200);
+        nextStartTick = reducedTickDelay(200 + random().nextInt(200));
         return findNearestBlock();
     }
 
@@ -111,5 +111,10 @@ public abstract class MoveToBlockGoal<E extends EntityCreature> extends ModernGo
             }
         }
         return false;
+    }
+
+    @Override
+    public boolean requiresUpdateEveryTick() {
+        return true;
     }
 }

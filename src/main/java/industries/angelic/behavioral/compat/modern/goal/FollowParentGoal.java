@@ -74,7 +74,7 @@ public class FollowParentGoal<E extends EntityAnimal> extends ModernGoal<E> {
     @Override
     public void tick() {
         if (--timeToRecalcPath <= 0) {
-            timeToRecalcPath = 10;
+            timeToRecalcPath = adjustedTickDelay(10);
             navigation().moveTo(parent, speedModifier);
         }
     }

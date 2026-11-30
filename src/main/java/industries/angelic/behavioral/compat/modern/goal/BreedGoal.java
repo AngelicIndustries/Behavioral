@@ -59,7 +59,7 @@ public class BreedGoal<E extends EntityAnimal> extends ModernGoal<E> {
         lookControl().setLookAt(partner, 10.0F, mob.getVerticalFaceSpeed());
         navigation().moveTo(partner, speedModifier);
         ++loveTime;
-        if (loveTime >= 60 && mob.getDistanceSqToEntity(partner) < 9.0D) {
+        if (loveTime >= adjustedTickDelay(60) && mob.getDistanceSqToEntity(partner) < 9.0D) {
             breed();
         }
     }

@@ -17,7 +17,7 @@ import industries.angelic.behavioral.entity.nav.NavProfile;
 
 /**
  * {@code CreatureAITargetItems}: with empty hands, goes for the nearest item within {@code radius} (9) blocks it
- * wants that has lain there longer than {@code tickThreshold}, checking with one chance in {@code chance} a tick and
+ * wants that has lain there longer than {@code tickThreshold}, checking with one chance in {@code chance} a check and
  * every half second, and takes one once within its reach. Flags: move.
  *
  * <p>

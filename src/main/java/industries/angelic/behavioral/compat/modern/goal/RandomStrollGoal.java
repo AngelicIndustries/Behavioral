@@ -46,7 +46,7 @@ public class RandomStrollGoal<E extends EntityLiving> extends ModernGoal<E> {
             return false;
         }
         if (!forceTrigger) {
-            if (checkNoActionTime && mob.getAge() >= 100 || random().nextInt(Math.max(1, interval)) != 0) {
+            if (checkNoActionTime && mob.getAge() >= 100 || random().nextInt(Math.max(1, chance())) != 0) {
                 return false;
             }
         }
@@ -56,6 +56,15 @@ public class RandomStrollGoal<E extends EntityLiving> extends ModernGoal<E> {
         }
         forceTrigger = false;
         return true;
+    }
+
+    /**
+     * One check in how many starts it: modern's {@code reducedTickDelay(interval)}, so it starts about once per
+     * {@code interval} ticks with checks every other tick. Goals that roll the interval itself, as several of Alex's
+     * Mobs' do, start half as often.
+     */
+    protected int chance() {
+        return reducedTickDelay(interval);
     }
 
     /** {@code DefaultRandomPos.getPos(mob, 10, 7)}: where its feet go. */

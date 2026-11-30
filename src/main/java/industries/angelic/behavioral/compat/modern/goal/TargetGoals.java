@@ -66,7 +66,7 @@ public final class TargetGoals {
                 if (mob.getEntitySenses()
                     .canSee(target)) {
                     unseenTicks = 0;
-                } else if (++unseenTicks > 60) {
+                } else if (++unseenTicks > reducedTickDelay(60)) {
                     return false;
                 }
             }
@@ -111,7 +111,7 @@ public final class TargetGoals {
         }
 
         private boolean canReach(EntityLivingBase target) {
-            reachCacheTime = 10 + random().nextInt(5);
+            reachCacheTime = reducedTickDelay(10 + random().nextInt(5));
             Path path = navigation().createPath(target);
             if (path == null) {
                 return false;
@@ -216,7 +216,7 @@ public final class TargetGoals {
         @Override
         @SuppressWarnings("unchecked")
         public boolean canUse() {
-            if (randomInterval > 0 && random().nextInt(randomInterval) != 0) {
+            if (randomInterval > 0 && random().nextInt(reducedTickDelay(randomInterval)) != 0) {
                 return false;
             }
             double range = getFollowDistance();

@@ -23,8 +23,9 @@ import industries.angelic.behavioral.core.node.Task;
  * Nodes.parallel("ai", targetSelector, goalSelector, ModernGoals.controls())
  * </pre>
  *
- * Differences from modern Minecraft: goals are checked every tick rather than every other tick for most goals, and
- * a mob's custom move control is replaced by its motor.
+ * Goals run at modern's cadence: they are checked and ticked every other tick, but for goals that
+ * {@link ModernGoal#requiresUpdateEveryTick require every tick}, so ported delays and chances keep their meaning. The
+ * one difference from modern Minecraft is that a mob's custom move control is replaced by its motor.
  */
 public final class ModernGoals {
 
@@ -50,14 +51,14 @@ public final class ModernGoals {
     public static <E extends EntityLiving> Builder<E> goalSelector() {
         return new Builder<>(
             GoalSelector.<E>of("goalSelector", channel -> 0)
-                .evaluatingEvery(1));
+                .modern());
     }
 
     /** A {@code targetSelector}. */
     public static <E extends EntityLiving> Builder<E> targetSelector() {
         return new Builder<>(
             GoalSelector.<E>of("targetSelector", channel -> 0)
-                .evaluatingEvery(1));
+                .modern());
     }
 
     /** Adds goals in priority order. */

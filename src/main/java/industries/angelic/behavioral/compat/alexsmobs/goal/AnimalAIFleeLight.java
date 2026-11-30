@@ -12,7 +12,7 @@ import industries.angelic.behavioral.compat.modern.RandomPos;
 import industries.angelic.behavioral.entity.nav.NavProfile;
 
 /**
- * {@code AnimalAIFleeLight}: with no target, one chance in {@code chance} (50) a tick to leave light of
+ * {@code AnimalAIFleeLight}: with no target, one chance in {@code chance} (50) a check to leave light of
  * {@code lightLevel} (10) or more for a darker spot up to 10 blocks off. Flags: move. The spot is moved onto
  * ground the body can stand on, where Alex's Mobs takes the block as it falls, in the air or in a wall.
  */

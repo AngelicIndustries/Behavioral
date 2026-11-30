@@ -18,7 +18,7 @@ import industries.angelic.behavioral.entity.nav.NavProfile;
 
 /**
  * The idle flight Alex's Mobs' birds each write for themselves ({@code AIFlyIdle}, {@code AIWanderIdle}): on the
- * ground, one chance in {@code chance} a tick to walk somewhere or take off; in the air, flight from one spot in view
+ * ground, one chance in {@code chance} a check to walk somewhere or take off; in the air, flight from one spot in view
  * to the next, 5 to 9 blocks ahead and 5 to 9 above the ground, until after {@code maxFlight} ticks, or one time
  * in five before, it flies down to ground ahead and lands. Over water or the void it keeps flying. Flags: move.
  *

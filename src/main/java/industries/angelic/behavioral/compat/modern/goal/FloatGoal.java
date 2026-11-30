@@ -27,4 +27,9 @@ public class FloatGoal<E extends EntityLiving> extends ModernGoal<E> {
             jumpControl().jump();
         }
     }
+
+    @Override
+    public boolean requiresUpdateEveryTick() {
+        return true;
+    }
 }

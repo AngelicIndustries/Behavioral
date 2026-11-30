@@ -98,6 +98,29 @@ public abstract class ModernGoal<E extends EntityLiving> extends Goal<E> {
         return controls;
     }
 
+    /**
+     * {@code requiresUpdateEveryTick()}: modern goals are checked and ticked every other tick, but for goals that
+     * need every tick, such as melee attacks and floating.
+     */
+    public boolean requiresUpdateEveryTick() {
+        return false;
+    }
+
+    @Override
+    public final boolean ticksBetweenChecks() {
+        return requiresUpdateEveryTick();
+    }
+
+    /** {@code adjustedTickDelay}: a delay in ticks, counted in this goal's own ticks. */
+    protected int adjustedTickDelay(int ticks) {
+        return requiresUpdateEveryTick() ? ticks : reducedTickDelay(ticks);
+    }
+
+    /** {@code reducedTickDelay}: a delay in ticks, counted in every-other-tick checks. */
+    protected static int reducedTickDelay(int ticks) {
+        return (ticks + 1) / 2;
+    }
+
     /** The navigation profile the goal was made with, e.g. for {@link RandomPos}. */
     protected final NavProfile navProfile() {
         return nav;

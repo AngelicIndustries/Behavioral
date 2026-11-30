@@ -79,4 +79,10 @@ public class AnimalAIRandomSwimming<E extends EntityLiving> extends RandomStroll
         }
         return spot;
     }
+
+    /** Alex's Mobs rolls the interval itself, not modern's halved one, so it starts about once per twice that. */
+    @Override
+    protected int chance() {
+        return interval;
+    }
 }

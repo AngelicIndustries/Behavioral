@@ -116,7 +116,7 @@ public class TemptGoal<E extends EntityCreature> extends ModernGoal<E> {
     public void stop() {
         player = null;
         navigation().stop();
-        calmDown = 100;
+        calmDown = reducedTickDelay(100);
     }
 
     @Override

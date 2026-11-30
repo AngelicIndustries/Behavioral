@@ -9,7 +9,7 @@ import industries.angelic.behavioral.entity.nav.NavProfile;
 
 /**
  * {@code AnimalAIWanderRanged}: a stroll over land up to {@code xzRange} across and {@code yRange} up or down, with
- * one chance in {@code chance} a tick; out of water it strolls the usual 10 blocks instead with chance
+ * one chance in {@code chance} a check; out of water it strolls the usual 10 blocks instead with chance
  * {@code probability}, and in water it makes for land.
  */
 public class AnimalAIWanderRanged<E extends EntityCreature> extends RandomStrollGoal<E> {
@@ -39,5 +39,11 @@ public class AnimalAIWanderRanged<E extends EntityCreature> extends RandomStroll
         return random().nextFloat() >= probability
             ? RandomPos.find(mob, navProfile(), xzRange, yRange, RandomPos.Where.LAND)
             : super.getPosition();
+    }
+
+    /** Alex's Mobs rolls the interval itself, not modern's halved one, so it starts about once per twice that. */
+    @Override
+    protected int chance() {
+        return interval;
     }
 }

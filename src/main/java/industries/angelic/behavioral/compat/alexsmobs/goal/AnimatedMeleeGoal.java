@@ -15,7 +15,8 @@ import industries.angelic.behavioral.entity.nav.NavProfile;
  * The melee goal most Alex's Mobs mobs write for themselves: chase the target, start one of the attack animations
  * once within reach, and land the blow on the animation's {@code strikeTick} if the target is still within reach.
  * Subclasses change {@link #strike} for a blow of their own, or add to {@link #tick()} for leaps, stealth and the
- * like. Flags: move and look.
+ * like. Flags: move and look. It ticks every tick, so the blow lands on its tick, as Alex's Mobs mobs land it from
+ * their own entity tick.
  */
 public class AnimatedMeleeGoal<E extends EntityCreature & Animated<A>, A> extends ModernGoal<E> {
 
@@ -78,6 +79,11 @@ public class AnimatedMeleeGoal<E extends EntityCreature & Animated<A>, A> extend
             return;
         }
         navigation().moveTo(target, speed);
+    }
+
+    @Override
+    public boolean requiresUpdateEveryTick() {
+        return true;
     }
 
     /** Lands the blow; by default the mob's own attack, with its attack damage. */

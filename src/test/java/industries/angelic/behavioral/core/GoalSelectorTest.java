@@ -33,6 +33,7 @@ public class GoalSelectorTest {
         int starts;
         int halts;
         int updates;
+        boolean everyTick = true;
 
         TestGoal(String path) {
             super(path);
@@ -52,6 +53,11 @@ public class GoalSelectorTest {
         @Override
         public boolean isInterruptible() {
             return interruptible;
+        }
+
+        @Override
+        public boolean ticksBetweenChecks() {
+            return everyTick;
         }
 
         @Override
@@ -107,6 +113,28 @@ public class GoalSelectorTest {
         assertEquals(1, walk.starts);
         agent.tick();
         assertEquals("started on tick 4", 2, walk.starts);
+    }
+
+    @Test
+    public void modernCadenceChecksAndTicksEveryOtherTick() {
+        Agent<TestBody> agent = agent(
+            selector().add(1, MOVE, "walk", TestGoal::new)
+                .add(2, LOOK, "watch", TestGoal::new)
+                .modern());
+        agent.tick();
+        TestGoal walk = goals.get("walk"), watch = goals.get("watch");
+        walk.everyTick = false;
+        assertEquals(1, walk.updates);
+        assertEquals(1, watch.updates);
+        walk.keep = () -> false;
+        agent.tick();
+        assertEquals("no continue check between checks", 0, walk.halts);
+        assertEquals("waits for the next check to tick", 1, walk.updates);
+        assertEquals("ticks every tick", 2, watch.updates);
+        walk.start = () -> false;
+        agent.tick();
+        assertEquals(1, walk.halts);
+        assertEquals(3, watch.updates);
     }
 
     @Test

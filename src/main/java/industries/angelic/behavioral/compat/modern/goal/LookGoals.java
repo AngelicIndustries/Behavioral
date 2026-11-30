@@ -62,7 +62,7 @@ public final class LookGoals {
 
         @Override
         public void start() {
-            lookTime = 40 + random().nextInt(40);
+            lookTime = adjustedTickDelay(40 + random().nextInt(40));
         }
 
         @Override
@@ -110,6 +110,11 @@ public final class LookGoals {
         public void tick() {
             --lookTime;
             lookControl().setLookAt(mob.posX + relX, mob.posY + mob.getEyeHeight(), mob.posZ + relZ, 10f, 40f);
+        }
+
+        @Override
+        public boolean requiresUpdateEveryTick() {
+            return true;
         }
     }
 }

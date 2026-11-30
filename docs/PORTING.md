@@ -121,7 +121,10 @@ the universal anger reset (with `NeutralMob`). A modern mob's custom move contro
 for flyers and swimmers), and walkers take `WalkProfile.NATURAL`, which turns them as fast as their size allows and
 slows them into tight turns. Porting a goal is mostly replacing `mob.getNavigation()` with `navigation()`; as in
 modern versions, asking the navigation again for the block it already heads to keeps the path, so goals can call
-`moveTo` every tick. `RandomPos` gives modern's random positions on ground or in water the body can reach. Other
+`moveTo` every tick. Modern selectors keep modern's cadence: goals are checked every other tick and, but for those
+that `requiresUpdateEveryTick()`, tick only then, and `adjustedTickDelay` and `reducedTickDelay` convert as in modern
+versions, so a ported goal keeps its original counters and chances. `RandomPos` gives modern's random positions on
+ground or in water the body can reach. Other
 Behavioral goals, such as the vanilla ports, go into a modern selector with their flags:
 `add(priority, EnumSet.of(Flag.MOVE), name, goal)`. `ModernGoals.onlyWhen(condition, goal)` and `onlyWhile` stand
 in for the anonymous subclasses modern mobs write to add a condition to a goal. `compat.modern.ModernGameTests` has a zombie and a foraging pig
