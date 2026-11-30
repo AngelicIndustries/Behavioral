@@ -46,6 +46,19 @@ public final class SwitchMotor<E extends EntityLiving> implements Motor {
             new SteerMotor(body, fly));
     }
 
+    /**
+     * Flies as {@link FlightMotor} flies while {@code flying} says so, walks otherwise, as Alex's Mobs' birds swap
+     * their move controls when they take off and land. The body should move by {@link FlightMotor#travel} while it
+     * flies.
+     */
+    public static <E extends EntityLiving> Motor.Factory<E> flying(Predicate<E> flying, FlightMotor.Profile fly) {
+        return (body, behavior) -> new SwitchMotor<>(
+            body,
+            flying,
+            new WalkMotor(body, behavior.walk()),
+            new FlightMotor(body, fly));
+    }
+
     @Override
     public void commit(Move move) {
         boolean now = steering.test(body);
