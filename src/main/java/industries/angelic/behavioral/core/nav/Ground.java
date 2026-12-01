@@ -458,6 +458,26 @@ public final class Ground implements Mobility {
         return false;
     }
 
+    /**
+     * As vanilla's {@code getPathablePosY}: a body that floats starts its path at the surface of the water it is in.
+     * No cell under the surface holds it, so from three or more blocks down the search would find no start.
+     */
+    @Override
+    public long snap(Terrain terrain, double x, double y, double z) {
+        long start = Mobility.super.snap(terrain, x, y, z);
+        if (start != Long.MIN_VALUE || sinks) {
+            return start;
+        }
+        int cx = Voxel.block(x - footprint / 2.0 + 0.5);
+        int cz = Voxel.block(z - footprint / 2.0 + 0.5);
+        for (int cy = Voxel.block(y + 0.5), top = cy + 16; cy < top && terrain.cell(cx, cy, cz) == Cell.WATER; cy++) {
+            if (valid(terrain, cx, cy, cz)) {
+                return Voxel.pack(cx, cy, cz);
+            }
+        }
+        return start;
+    }
+
     @Override
     public boolean valid(Terrain terrain, int x, int y, int z) {
         return fits(terrain, x, y, z) && support(terrain, x, y, z) != Support.NONE

@@ -112,4 +112,47 @@ public final class ModernGameTests {
             .waitUntil("the pig stands on the gold", () -> goal[0] != null && goal[0].arrived, 380)
             .succeed();
     }
+
+    @GameTest(
+        timeout = 100,
+        description = "a walker that floats, at the bottom of water 6 deep, finds a path out from the surface above it")
+    public static void floatersPathFromDeepWater(TestContext t) {
+        t.fill(-4, 0, -4, 4, 6, 4, Blocks.glass);
+        t.fill(-3, 0, -3, 3, 5, 3, Blocks.water);
+        t.fill(-3, 6, -3, 3, 6, 3, Blocks.air);
+        t.player("Watcher", 0, 12)
+            .gameMode(WorldSettings.GameType.CREATIVE);
+        EntityPig pig = t.spawnAt(EntityPig::new, 0, 0, 0, false);
+        double[] askedAt = { Double.NaN };
+        boolean[] found = new boolean[1];
+        t.sequence()
+            .then(
+                () -> Hosts.drive(
+                    pig,
+                    Behavior.<EntityPig>builder(
+                        Nodes.parallel(
+                            "ai",
+                            ModernGoals.<EntityPig>goalSelector()
+                                .add(1, "out", p -> new ModernGoal<EntityPig>(p, NAV) {
+
+                                    @Override
+                                    public boolean canUse() {
+                                        return Double.isNaN(askedAt[0]);
+                                    }
+
+                                    @Override
+                                    public void start() {
+                                        askedAt[0] = mob.posY;
+                                        found[0] = navigation().moveTo(t.x(10), t.y(0), t.z(0), 1.0D);
+                                    }
+                                })
+                                .build(),
+                            ModernGoals.controls()))
+                        .walk(WalkProfile.NATURAL)
+                        .build()))
+            .waitUntil("the pig asks for a path", () -> !Double.isNaN(askedAt[0]), 40)
+            .then(() -> t.check(askedAt[0] < t.y(3), "the pig had floated up to " + askedAt[0] + " before it asked"))
+            .then(() -> t.check(found[0], "no path from the bottom of the water"))
+            .succeed();
+    }
 }

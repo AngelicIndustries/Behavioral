@@ -48,6 +48,11 @@ public final class Restricted implements Mobility {
     }
 
     @Override
+    public long snap(Terrain terrain, double x, double y, double z) {
+        return inner.snap(terrain, x, y, z);
+    }
+
+    @Override
     public void neighbors(Terrain terrain, int x, int y, int z, Neighbors out) {
         boolean here = inside(x, y, z);
         inner.neighbors(terrain, x, y, z, (nx, ny, nz, cost) -> {
