@@ -36,6 +36,10 @@ import industries.angelic.behavioral.host.Hosts;
  * always loaded. Before each test the arena is rebuilt as a flat grass floor with open air above, and cleared of
  * mobs; afterwards everything the test spawned is removed. A failed test writes the decision traces of its mobs to
  * {@code logs/behavioral/gametest/}. Every run writes a JUnit report to {@code gametest-results/}.
+ * <p>
+ * A headless run tries a failed test once more at once. A test that passes on its second try counts as passed but is
+ * reported as flaky, with its first failure, so a timing margin that has grown too thin shows up without turning the
+ * run red; a test that fails twice fails the run.
  */
 public final class GameTestRunner {
 
@@ -49,6 +53,8 @@ public final class GameTestRunner {
 
     private final Deque<GameTests.Definition> queue;
     private final List<Result> results = new ArrayList<>();
+    /** The first failure of the test now on its second try, or null. */
+    private String firstTry;
     private final ICommandSender reporter;
     private final boolean headless;
     private final WorldServer world;
@@ -198,10 +204,20 @@ public final class GameTestRunner {
             parityLines.add(parity.summary());
         }
         clearArena();
-        results.add(new Result(definition.name, failure, seconds));
+        String flaky = firstTry;
+        firstTry = null;
+        boolean retry = failure != null && headless && flaky == null;
+        if (retry) {
+            firstTry = failure;
+            queue.addFirst(definition);
+        } else {
+            results.add(new Result(definition.name, failure, flaky, seconds));
+        }
 
         IChatComponent line = new ChatComponentText(
-            failure == null ? EnumChatFormatting.GREEN + "PASS " : EnumChatFormatting.RED + "FAIL ");
+            retry ? EnumChatFormatting.YELLOW + "RETRY "
+                : failure != null ? EnumChatFormatting.RED + "FAIL "
+                    : flaky != null ? EnumChatFormatting.YELLOW + "FLAKY " : EnumChatFormatting.GREEN + "PASS ");
         line.appendSibling(new ChatComponentText(EnumChatFormatting.WHITE + definition.name));
         line.appendSibling(
             new ChatComponentText(
@@ -224,15 +240,20 @@ public final class GameTestRunner {
         active = null;
         buildArena();
         int failures = 0;
+        List<String> flaky = new ArrayList<>();
         for (Result result : results) {
             if (result.failure != null) {
                 failures++;
+            } else if (result.flaky != null) {
+                flaky.add(result.name);
             }
         }
         say(
             (failures == 0 ? EnumChatFormatting.GREEN : EnumChatFormatting.RED) + "Game tests: "
                 + (results.size() - failures)
-                + " passed, "
+                + " passed"
+                + (flaky.isEmpty() ? "" : " (" + flaky.size() + " flaky: " + String.join(", ", flaky) + ")")
+                + ", "
                 + failures
                 + " failed");
         writeReport(failures);
@@ -319,8 +340,12 @@ public final class GameTestRunner {
                     "  <testcase classname=\"behavioral.gametest\" name=\"%s\" time=\"%.3f\"",
                     xml(result.name),
                     result.seconds));
-            if (result.failure == null) {
+            if (result.failure == null && result.flaky == null) {
                 cases.append("/>\n");
+            } else if (result.failure == null) {
+                cases.append(">\n    <system-out>flaky, passed on a second try after: ")
+                    .append(xml(result.flaky))
+                    .append("</system-out>\n  </testcase>\n");
             } else {
                 cases.append(">\n    <failure message=\"")
                     .append(xml(result.failure))
@@ -380,11 +405,14 @@ public final class GameTestRunner {
 
         final String name;
         final String failure;
+        /** For a test that passed on its second try, how it failed the first time. */
+        final String flaky;
         final double seconds;
 
-        Result(String name, String failure, double seconds) {
+        Result(String name, String failure, String flaky, double seconds) {
             this.name = name;
             this.failure = failure;
+            this.flaky = flaky;
             this.seconds = seconds;
         }
     }

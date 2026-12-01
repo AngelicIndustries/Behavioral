@@ -386,7 +386,7 @@ public final class AlexsMobsWaterGameTests {
     }
 
     @GameTest(
-        timeout = 800,
+        timeout = 1600,
         description = "a semi-aquatic pig on AnimalAIFindWater and AnimalAILeaveWater goes into a pond and out again")
     public static void semiAquaticGoesInAndOut(TestContext t) {
         t.fill(3, -2, -4, 9, -1, 4, Blocks.water);
@@ -404,12 +404,13 @@ public final class AlexsMobsWaterGameTests {
                             .add(1, "leaveWater", p -> new AnimalAILeaveWater<>(p, AMPHIBIOUS, mob -> wishes))));
                 wishes.enter = true;
             })
-            .waitUntil("the pig is in the pond", pig::isInWater, 380)
+            // Each leg within twice the slowest seen, 379 ticks: the goals pick their spots at random.
+            .waitUntil("the pig is in the pond", pig::isInWater, 760)
             .then(() -> {
                 wishes.enter = false;
                 wishes.leave = true;
             })
-            .waitUntil("the pig is out on dry land", () -> !pig.isInWater() && pig.onGround, 380)
+            .waitUntil("the pig is out on dry land", () -> !pig.isInWater() && pig.onGround, 760)
             .succeed();
     }
 

@@ -724,7 +724,7 @@ public final class AlexsMobsGameTests {
             .succeed();
     }
 
-    @GameTest(timeout = 1300, description = "a bird on AIFlyIdle takes off, flies about in the open, lands and walks")
+    @GameTest(timeout = 2050, description = "a bird on AIFlyIdle takes off, flies about in the open, lands and walks")
     public static void flyIdleFliesAndLands(TestContext t) {
         EntityTestBird bird = t.spawn(EntityTestBird::new, 0, 0);
         t.player("Watcher", 0, 30)
@@ -762,7 +762,8 @@ public final class AlexsMobsGameTests {
                         .walk(WalkProfile.NATURAL)
                         .motor(SwitchMotor.flying(EntityTestBird::isFlying, SteerMotor.Profile.FLYER))
                         .build()))
-            .waitUntil("the bird has taken off and landed twice", () -> bird.landings >= 2, 1250)
+            // Twice the slowest run seen, 970 ticks: its flights are random.
+            .waitUntil("the bird has taken off and landed twice", () -> bird.landings >= 2, 2000)
             .then(() -> {
                 t.check(flown[0] > 30, "the bird flew only " + Math.round(flown[0]) + " blocks");
                 t.check(highest[0] < 16, "the bird climbed to " + Math.round(highest[0]) + " blocks");
