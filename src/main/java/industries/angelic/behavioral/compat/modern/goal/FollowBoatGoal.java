@@ -33,7 +33,8 @@ public class FollowBoatGoal<E extends EntityLiving> extends ModernGoal<E> {
         return rowerNearby() != null;
     }
 
-    private EntityPlayer rowerNearby() {
+    /** A player within 5 blocks rowing a boat, or null; mods with boats of their own find theirs too. */
+    protected EntityPlayer rowerNearby() {
         List<?> boats = mob.worldObj.getEntitiesWithinAABB(EntityBoat.class, mob.boundingBox.expand(5.0D, 5.0D, 5.0D));
         for (Object o : boats) {
             EntityBoat boat = (EntityBoat) o;
@@ -44,13 +45,18 @@ public class FollowBoatGoal<E extends EntityLiving> extends ModernGoal<E> {
         return null;
     }
 
-    private static boolean rowing(EntityPlayer player) {
+    /** The boat the player sits in, or null. */
+    protected Entity boatOf(EntityPlayer player) {
+        return player.ridingEntity instanceof EntityBoat ? player.ridingEntity : null;
+    }
+
+    protected static boolean rowing(EntityPlayer player) {
         return Math.abs(player.moveStrafing) > 0.0F || Math.abs(player.moveForward) > 0.0F;
     }
 
     @Override
     public boolean canContinueToUse() {
-        return following != null && following.ridingEntity != null && rowing(following);
+        return following != null && boatOf(following) != null && rowing(following);
     }
 
     @Override
@@ -84,7 +90,10 @@ public class FollowBoatGoal<E extends EntityLiving> extends ModernGoal<E> {
                 alongside = true;
             }
         } else {
-            Entity boat = following.ridingEntity;
+            Entity boat = boatOf(following);
+            if (boat == null) {
+                return;
+            }
             double mx = boat.motionX;
             double mz = boat.motionZ;
             float yaw = mx * mx + mz * mz > 1e-4 ? (float) Math.toDegrees(Math.atan2(-mx, mz)) : following.rotationYaw;
