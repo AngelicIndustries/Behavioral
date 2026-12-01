@@ -220,8 +220,9 @@ Stop a run:
 /behavioral test stop
 ```
 
-Run them headless from the Behavioral directory, in a fresh world on port 25566. The build fails if a test fails,
-and the report goes to `run/gametest/gametest-results/`:
+Run them headless from the Behavioral directory, in a fresh world on port 25566. A failed test runs once more; one
+that passes then counts as passed but is listed as flaky. The build fails if a test fails twice, and the report goes
+to `run/gametest/gametest-results/`:
 
 ```
 VERSION=0.1.0 ./gradlew runServer -PgameTests
