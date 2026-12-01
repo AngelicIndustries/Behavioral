@@ -14,8 +14,9 @@ import industries.angelic.behavioral.entity.Behavior;
 
 /**
  * Which mob classes have their AI replaced by a {@link Behavior}. A replacement applies to its exact class, not to
- * subclasses: a mod's zombie variant is a different mob. Each one can be turned off by name, in the config or at run
- * time.
+ * subclasses: a mod's zombie variant is a different mob. A mod's own mob ({@link #own}) is the exception: its
+ * subclasses have no other AI, so they get its behaviour unless they have their own. Each switchable one can be
+ * turned off by name, in the config or at run time.
  */
 public final class Replacements {
 
@@ -70,9 +71,22 @@ public final class Replacements {
         return register("bridge." + entityName, (Class) type, LegacyAi.behavior(), true);
     }
 
-    /** The enabled behaviour for exactly this class, or null. */
+    /**
+     * The enabled behaviour for this class, or null: its own replacement, or else that of the nearest superclass with
+     * one if that is a mod's own mob.
+     */
     public static Behavior<?> forClass(Class<?> type) {
         Replacement<?> replacement = BY_CLASS.get(type);
+        for (Class<?> parent = type.getSuperclass(); replacement == null
+            && parent != null; parent = parent.getSuperclass()) {
+            Replacement<?> inherited = BY_CLASS.get(parent);
+            if (inherited != null) {
+                if (inherited.switchable) {
+                    break;
+                }
+                replacement = inherited;
+            }
+        }
         return replacement != null && replacement.enabled ? replacement.behavior : null;
     }
 

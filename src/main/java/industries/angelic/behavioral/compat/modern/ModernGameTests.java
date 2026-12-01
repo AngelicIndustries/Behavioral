@@ -21,6 +21,7 @@ import industries.angelic.behavioral.gametest.GameTest;
 import industries.angelic.behavioral.gametest.TestContext;
 import industries.angelic.behavioral.gametest.TestPlayer;
 import industries.angelic.behavioral.host.Hosts;
+import industries.angelic.behavioral.testmob.EntityTestGazelle;
 
 /** Goals written the modern way, run on 1.7.10 mobs. */
 public final class ModernGameTests {
@@ -153,6 +154,29 @@ public final class ModernGameTests {
             .waitUntil("the pig asks for a path", () -> !Double.isNaN(askedAt[0]), 40)
             .then(() -> t.check(askedAt[0] < t.y(3), "the pig had floated up to " + askedAt[0] + " before it asked"))
             .then(() -> t.check(found[0], "no path from the bottom of the water"))
+            .succeed();
+    }
+
+    /** A mob a mod made by extending another mod's mob, with no AI of its own. */
+    static final class TestGazelleVariant extends EntityTestGazelle {
+
+        TestGazelleVariant(World world) {
+            super(world);
+        }
+    }
+
+    @GameTest(timeout = 100, description = "a subclass of a mod's own mob gets that mob's behaviour")
+    public static void ownMobsSubclassesGetItsBehaviour(TestContext t) {
+        t.player("Watcher", 0, 12)
+            .gameMode(WorldSettings.GameType.CREATIVE);
+        EntityTestGazelle variant = t.spawn(TestGazelleVariant::new, 0, 0);
+        t.sequence()
+            .waitTicks(5)
+            .then(
+                () -> t.check(
+                    Hosts.brainOf(variant) != null && Hosts.brainOf(variant)
+                        .behavior() == EntityTestGazelle.BEHAVIOR,
+                    "the variant doesn't run the gazelle's behaviour"))
             .succeed();
     }
 }
