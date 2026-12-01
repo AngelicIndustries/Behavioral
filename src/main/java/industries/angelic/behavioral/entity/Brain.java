@@ -462,7 +462,10 @@ public final class Brain<E extends EntityLiving> {
 
     private Sensor<E> ownershipCheck() {
         return a -> {
-            if (!hasCommitted || entity.ridingEntity != null || !behavior.checksRotation()) {
+            // Riding, the mount turns it; ridden by a player, the rider steers it as vanilla's horses are steered.
+            if (!hasCommitted || entity.ridingEntity != null
+                || entity.riddenByEntity instanceof net.minecraft.entity.player.EntityPlayer
+                || !behavior.checksRotation()) {
                 return;
             }
             check("rotationYaw", committedYaw, entity.rotationYaw);
