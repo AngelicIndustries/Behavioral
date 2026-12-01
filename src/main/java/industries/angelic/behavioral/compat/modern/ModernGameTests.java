@@ -8,6 +8,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldSettings;
 
 import industries.angelic.behavioral.compat.modern.goal.FloatGoal;
+import industries.angelic.behavioral.compat.modern.goal.LeapAtTargetGoal;
 import industries.angelic.behavioral.compat.modern.goal.LookGoals;
 import industries.angelic.behavioral.compat.modern.goal.MeleeAttackGoal;
 import industries.angelic.behavioral.compat.modern.goal.MoveToBlockGoal;
@@ -177,6 +178,34 @@ public final class ModernGameTests {
                     Hosts.brainOf(variant) != null && Hosts.brainOf(variant)
                         .behavior() == EntityTestGazelle.BEHAVIOR,
                     "the variant doesn't run the gazelle's behaviour"))
+            .succeed();
+    }
+
+    @GameTest(timeout = 300, description = "a zombie on a modern-style LeapAtTargetGoal leaps at a player 3 blocks off")
+    public static void leapsAtTarget(TestContext t) {
+        EntityZombie zombie = t.spawn(EntityZombie::new, -3, 0);
+        TestPlayer player = t.player("Victim", 0, 0)
+            .undying();
+        double[] highest = { 0 };
+        t.always("tracking", () -> {
+            highest[0] = Math.max(highest[0], zombie.posY - t.y(0));
+            return true;
+        });
+        t.sequence()
+            .then(() -> {
+                zombie.setAttackTarget(player.entity());
+                Hosts.drive(
+                    zombie,
+                    Behavior.<EntityZombie>builder(
+                        Nodes.parallel(
+                            "ai",
+                            ModernGoals.<EntityZombie>goalSelector()
+                                .add(1, "leap", p -> new LeapAtTargetGoal<>(p, NAV, 0.4F))
+                                .build(),
+                            ModernGoals.controls()))
+                        .build());
+            })
+            .waitUntil("the zombie leaps", () -> highest[0] > 0.5D, 200)
             .succeed();
     }
 }

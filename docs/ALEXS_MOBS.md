@@ -108,7 +108,9 @@ the original names and arguments, with a path name and navigation profile first.
 | `AvoidEntityGoal` | `AvoidEntityGoal` | refuges on standable ground |
 | `TryFindWaterGoal` | `TryFindWaterGoal` | a stranded fish hops back in; Alex's Mobs' fish stay stuck |
 | `BreathAirGoal` | `BreathAirGoal` | swims straight up where no path reaches the air |
-| `FollowBoatGoal` | `FollowBoatGoal` | |
+| `FollowBoatGoal` | `FollowBoatGoal` | other mods' boats through `rowerNearby` and `boatOf` |
+| `LeapAtTargetGoal` | `LeapAtTargetGoal` | |
+| `MoveThroughVillageGoal` | `MoveThroughVillageGoal` | 1.7.10's villages, whose points are their doors |
 | `SitWhenOrderedToGoal` | `SitWhenOrderedToGoal` (the order is vanilla's `aiSit`) | |
 | `FollowOwnerGoal` | `FollowOwnerGoal` | teleport spots by the body's mobility |
 | `HurtByTargetGoal` | `TargetGoals.HurtBy` | |
@@ -185,7 +187,7 @@ reports it.
 `compat.alexsmobs.AlexsMobsGameTests`, `AlexsMobsWaterGameTests` and `AlexsMobsFlightGameTests` check the shared
 goals and flight on vanilla bodies and on probes in `testmob`: a fish and a bird that don't steer themselves, a biter
 with timed attack animations, an egg laying turtle and the sample gazelle. Not checked yet:
-`FollowBoatGoal`, `ResetUniversalAngerTargetGoal`, `TameableAIFollowOwnerWater`,
+`FollowBoatGoal`, `MoveThroughVillageGoal`, `ResetUniversalAngerTargetGoal`, `TameableAIFollowOwnerWater`,
 `AnimalAIFleeLight`, `AnimalAILeapRandomly` and `TargetGoals.NonTameRandom`.
 
 ```
