@@ -84,6 +84,9 @@ port does it on Behavioral's navigation and may do it better.
   rotation themselves.
 * **All head:** a body whose head is its whole length, such as a great fish that tilts as it swims, builds with
   `.headAlongBody()`: the head stays on the body's heading, the motor owns the pitch and look requests do nothing.
+* **Held in place:** a mob that its own code turns at times, such as a bird on a player's glove facing where the
+  player faces, builds with `.rotationOwnedByMobWhile(EntityBird::isPerched)`. The brain doesn't count those turns
+  as foreign writes, and checks again from the tick after.
 * **Items:** a mob whose taking of an item can be refused, by its own event say, answers
   `TargetsDroppedItems.mayTakeItem`; `CreatureAITargetItems` then leaves the item where it lies.
 * **Glue:** spawn eggs, spawning, sounds, loot and registration, as for any mod mob.

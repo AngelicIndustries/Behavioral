@@ -62,6 +62,8 @@ public final class Brain<E extends EntityLiving> {
     private long peakNanos;
     private long peakTick;
     private boolean hasCommitted;
+    /** The mob's own mechanics turned it when the brain last committed, so the next check is skipped. */
+    private boolean mobTurnedIt;
     private float committedYaw;
     private float committedHeadYaw;
     private float committedPitch;
@@ -139,6 +141,7 @@ public final class Brain<E extends EntityLiving> {
             peakTick = agent.currentTick();
         }
         hasCommitted = true;
+        mobTurnedIt = behavior.ownsRotation(entity);
         committedYaw = entity.rotationYaw;
         committedHeadYaw = entity.rotationYawHead;
         committedPitch = entity.rotationPitch;
@@ -465,7 +468,9 @@ public final class Brain<E extends EntityLiving> {
             // Riding, the mount turns it; ridden by a player, the rider steers it as vanilla's horses are steered.
             if (!hasCommitted || entity.ridingEntity != null
                 || entity.riddenByEntity instanceof net.minecraft.entity.player.EntityPlayer
-                || !behavior.checksRotation()) {
+                || !behavior.checksRotation()
+                || mobTurnedIt
+                || behavior.ownsRotation(entity)) {
                 return;
             }
             check("rotationYaw", committedYaw, entity.rotationYaw);

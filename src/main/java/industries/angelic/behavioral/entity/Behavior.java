@@ -36,6 +36,7 @@ public final class Behavior<E extends EntityLiving> {
     private final boolean ownBookkeeping;
     private final boolean bridge;
     private final boolean checksRotation;
+    private final java.util.function.Predicate<? super E> ownsRotation;
     private final boolean checksHead;
     private final boolean headAlongBody;
     private final List<Binding<E, ?>> channels;
@@ -62,6 +63,7 @@ public final class Behavior<E extends EntityLiving> {
         this.ownBookkeeping = builder.ownBookkeeping;
         this.bridge = builder.bridge;
         this.checksRotation = builder.checksRotation;
+        this.ownsRotation = builder.ownsRotation;
         this.checksHead = builder.checksHead;
         this.headAlongBody = builder.headAlongBody;
         this.channels = Collections.unmodifiableList(new ArrayList<>(builder.channels));
@@ -127,6 +129,14 @@ public final class Behavior<E extends EntityLiving> {
      */
     public boolean checksRotation() {
         return checksRotation;
+    }
+
+    /**
+     * Whether the mob's own mechanics turn it right now, such as a bird held on a glove, so the brain doesn't check its
+     * rotation; it checks again from the tick after.
+     */
+    public boolean ownsRotation(E mob) {
+        return ownsRotation.test(mob);
     }
 
     /**
@@ -204,6 +214,7 @@ public final class Behavior<E extends EntityLiving> {
         private boolean ownBookkeeping;
         private boolean bridge;
         private boolean checksRotation = true;
+        private java.util.function.Predicate<? super E> ownsRotation = mob -> false;
         private boolean checksHead = true;
         private boolean headAlongBody;
         private final List<Binding<E, ?>> channels = new ArrayList<>();
@@ -283,6 +294,12 @@ public final class Behavior<E extends EntityLiving> {
         /** The mob's own mechanics turn it; see {@link Behavior#checksRotation()}. */
         public Builder<E> rotationOwnedByMob() {
             checksRotation = false;
+            return this;
+        }
+
+        /** The mob's own mechanics turn it while {@code condition} holds; see {@link Behavior#ownsRotation}. */
+        public Builder<E> rotationOwnedByMobWhile(java.util.function.Predicate<? super E> condition) {
+            ownsRotation = Objects.requireNonNull(condition, "condition");
             return this;
         }
 
