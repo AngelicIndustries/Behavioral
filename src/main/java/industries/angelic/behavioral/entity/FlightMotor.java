@@ -122,14 +122,11 @@ public final class FlightMotor implements Motor {
         if (length < 1.0E-6D) {
             return;
         }
-        double push = move.speed() * profile.speedGeneral * 0.05D / length;
+        double push = thrust(move.speed(), profile) / length;
         body.motionX += dx * push;
         body.motionZ += dz * push;
         if (profile.brakesVertically) {
-            // Climbs or sinks at a speed that tapers off near the height, as fast as the push allows.
-            double most = move.speed() * profile.speedGeneral;
-            double wanted = MathHelper.clamp_double(dy * 0.12D, -0.65D * most, 0.65D * most);
-            body.motionY += MathHelper.clamp_double(wanted / 0.98D - body.motionY, -0.05D * most, 0.05D * most);
+            body.motionY = brakedClimb(body.motionY, dy, move.speed() * profile.speedGeneral);
         } else {
             body.motionY += dy * push;
         }
@@ -172,9 +169,28 @@ public final class FlightMotor implements Motor {
     }
 
     private void turn(float yaw) {
-        float rate = Float.isNaN(profile.turnRate) ? WalkProfile.NATURAL.turnRate(body.width) : profile.turnRate;
-        body.rotationYaw = Angles.approach(body.rotationYaw, yaw, rate);
+        body.rotationYaw = Angles.approach(body.rotationYaw, yaw, turnRate(profile, body.width));
         body.renderYawOffset = body.rotationYaw;
+    }
+
+    /** The most a body this wide turns a tick: the profile's rate, or by default one from its size. */
+    static float turnRate(Profile profile, float width) {
+        return Float.isNaN(profile.turnRate) ? WalkProfile.NATURAL.turnRate(width) : profile.turnRate;
+    }
+
+    /** {@code FlightMoveController}'s push a tick toward where it flies, at a speed modifier. */
+    static double thrust(double speed, Profile profile) {
+        return speed * profile.speedGeneral * 0.05D;
+    }
+
+    /**
+     * The upward motion after a tick of climbing or sinking {@code dy} toward a height, for a profile
+     * {@link Profile#brakingVertically() braking vertically}: at a speed that tapers off near the height, at most
+     * 0.65 times {@code most}, changing by at most 0.05 times it a tick.
+     */
+    static double brakedClimb(double motionY, double dy, double most) {
+        double wanted = MathHelper.clamp_double(dy * 0.12D, -0.65D * most, 0.65D * most);
+        return motionY + MathHelper.clamp_double(wanted / 0.98D - motionY, -0.05D * most, 0.05D * most);
     }
 
     private double speedAttribute() {

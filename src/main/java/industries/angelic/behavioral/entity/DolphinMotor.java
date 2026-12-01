@@ -99,8 +99,7 @@ public final class DolphinMotor implements Motor {
         float wanted = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
         pitch = Angles.approach(pitch, Math.max(-85f, Math.min(85f, wanted)), profile.pitchTurn);
         body.rotationPitch = pitch;
-        // Modern's moveRelative: inputs along the pitch, at most one long, times the speed.
-        double scale = speed / Math.max(1.0D, inputs) * inputs;
+        double scale = push(inputs);
         double pitchRadians = Math.toRadians(pitch);
         double forward = Math.cos(pitchRadians) * scale;
         double yaw = Math.toRadians(body.rotationYaw);
@@ -120,9 +119,26 @@ public final class DolphinMotor implements Motor {
     }
 
     private void turn(float yaw) {
-        float rate = Math.min(profile.yawTurn, WalkProfile.NATURAL.turnRate(body.width));
-        body.rotationYaw = Angles.approach(body.rotationYaw, yaw, rate);
+        body.rotationYaw = Angles.approach(body.rotationYaw, yaw, turnRate(profile, body.width));
         body.renderYawOffset = body.rotationYaw;
+    }
+
+    /** The most a body this wide turns a tick: the profile's limit, or less for a big body. */
+    static float turnRate(Profile profile, float width) {
+        return Math.min(profile.yawTurn, WalkProfile.NATURAL.turnRate(width));
+    }
+
+    /** The most it pitches a tick. */
+    static float pitchRate(Profile profile) {
+        return profile.pitchTurn;
+    }
+
+    /**
+     * The push a tick of swimming with these inputs gives: modern's moveRelative, the inputs at most one long, times
+     * the speed they ask for.
+     */
+    static double push(double inputs) {
+        return inputs * 0.02D / Math.max(1.0D, inputs) * inputs;
     }
 
     private double speedAttribute() {
