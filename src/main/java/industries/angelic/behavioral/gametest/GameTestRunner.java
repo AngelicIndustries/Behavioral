@@ -78,7 +78,7 @@ public final class GameTestRunner {
         this.originZ = spawn.posZ;
         this.originY = world.getTopSolidOrLiquidBlock(originX, originZ);
         if (headless) {
-            // A quiet, steady world: nothing spawns on its own and it stays noon.
+            // A quiet, steady world: nothing spawns on its own, it stays noon and dry.
             world.getGameRules()
                 .setOrCreateGameRule("doMobSpawning", "false");
             world.getGameRules()
@@ -86,7 +86,17 @@ public final class GameTestRunner {
             world.getGameRules()
                 .setOrCreateGameRule("mobGriefing", "false");
             world.setWorldTime(6000);
+            clearWeather();
         }
+    }
+
+    /** Keeps the weather clear: a long run otherwise sees rain start, which wets and slows what it tests. */
+    private void clearWeather() {
+        net.minecraft.world.storage.WorldInfo info = world.getWorldInfo();
+        info.setRaining(false);
+        info.setRainTime(1_000_000);
+        info.setThundering(false);
+        info.setThunderTime(1_000_000);
     }
 
     public static boolean isRunning() {
@@ -170,6 +180,9 @@ public final class GameTestRunner {
 
     private void begin(GameTests.Definition next) {
         definition = next;
+        if (headless) {
+            clearWeather();
+        }
         buildArena();
         clearArena();
         context = new TestContext(next.name, world, originX, originY, originZ);
