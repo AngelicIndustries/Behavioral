@@ -208,4 +208,24 @@ public final class ModernGameTests {
             .waitUntil("the zombie leaps", () -> highest[0] > 0.5D, 200)
             .succeed();
     }
+
+    @GameTest(
+        timeout = 300,
+        description = "another mob sends a gazelle somewhere through its controls and it walks there")
+    public static void outsidersSteerThroughTheControls(TestContext t) {
+        t.player("Watcher", 0, 12)
+            .gameMode(WorldSettings.GameType.CREATIVE);
+        EntityTestGazelle gazelle = t.spawn(EntityTestGazelle::new, -8, 0);
+        t.turnOff(gazelle, "wander");
+        t.sequence()
+            .waitUntil("its controls are up", () -> Controls.of(gazelle) != null, 20)
+            .then(
+                () -> t.check(
+                    Controls.of(gazelle)
+                        .navigation()
+                        .moveTo(t.x(8), t.y(0), t.z(0), 1.0D),
+                    "it finds no path"))
+            .waitUntil("it gets there", () -> gazelle.getDistanceSq(t.x(8), t.y(0), t.z(0)) < 2.0D, 250)
+            .succeed();
+    }
 }

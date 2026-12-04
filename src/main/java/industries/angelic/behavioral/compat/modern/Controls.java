@@ -10,8 +10,10 @@ import industries.angelic.behavioral.core.motion.Look;
 import industries.angelic.behavioral.core.motion.Move;
 import industries.angelic.behavioral.core.nav.Path;
 import industries.angelic.behavioral.core.nav.Voxel;
+import industries.angelic.behavioral.entity.Brain;
 import industries.angelic.behavioral.entity.Walker;
 import industries.angelic.behavioral.entity.nav.NavProfile;
+import industries.angelic.behavioral.host.Hosts;
 import industries.angelic.behavioral.vanilla.ai.PathMover;
 
 /**
@@ -43,6 +45,18 @@ public final class Controls {
                 .set(KEY, controls);
         }
         return controls;
+    }
+
+    /**
+     * The controls of the mob's brain, or null if it has no brain or one without modern controls: what another mob
+     * steers it with, as modern code calls another mob's {@code getNavigation()}.
+     */
+    public static Controls of(EntityLiving mob) {
+        Brain<?> brain = Hosts.brainOf(mob);
+        return brain == null ? null
+            : brain.agent()
+                .memory()
+                .get(KEY);
     }
 
     public Navigation navigation() {
@@ -113,6 +127,11 @@ public final class Controls {
 
         public boolean moveTo(Entity target, double speed) {
             return moveTo(target.posX, target.boundingBox.minY, target.posZ, speed);
+        }
+
+        /** The navigation profile it searches with, for picking spots it can get to. */
+        public NavProfile profile() {
+            return profile;
         }
 
         public void setSpeedModifier(double speed) {
