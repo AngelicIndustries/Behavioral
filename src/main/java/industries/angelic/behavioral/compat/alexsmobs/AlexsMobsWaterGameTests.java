@@ -258,6 +258,51 @@ public final class AlexsMobsWaterGameTests {
             .succeed();
     }
 
+    @GameTest(timeout = 300, description = "a fish on AquaticMotor asked only to face a heading turns to it in place")
+    public static void aquaticSwimmersTurnToFace(TestContext t) {
+        pool(t);
+        EntityTestFish fish = t.spawnAt(EntityTestFish::new, 0, 3, 0, false);
+        float heading = net.minecraft.util.MathHelper.wrapAngleTo180_float(fish.rotationYaw + 120f);
+        double[] start = new double[2];
+        t.sequence()
+            .then(
+                () -> Hosts.drive(
+                    fish,
+                    Behavior.builder(
+                        Nodes.parallel(
+                            "ai",
+                            ModernGoals.<EntityTestFish>goalSelector()
+                                .add(1, "face", p -> new ModernGoal<EntityTestFish>(p, SWIM) {
+
+                                    @Override
+                                    public boolean canUse() {
+                                        return true;
+                                    }
+
+                                    @Override
+                                    public void tick() {
+                                        moveControl().face(heading, 0f);
+                                    }
+                                })
+                                .build(),
+                            ModernGoals.controls()))
+                        .motor(industries.angelic.behavioral.entity.AquaticMotor.of(1.0F, 15.0F))
+                        .build()))
+            .then(() -> {
+                start[0] = fish.posX;
+                start[1] = fish.posZ;
+            })
+            .waitUntil(
+                "it faces the heading",
+                () -> Math.abs(net.minecraft.util.MathHelper.wrapAngleTo180_float(fish.rotationYaw - heading)) < 1f,
+                100)
+            .then(
+                () -> t.check(
+                    Math.hypot(fish.posX - start[0], fish.posZ - start[1]) < .5,
+                    "the fish swam off while turning"))
+            .succeed();
+    }
+
     @GameTest(timeout = 700, description = "fish on RandomSwimmingGoal swim about the pool and stay in the water")
     public static void randomSwimmingSwims(TestContext t) {
         pool(t);

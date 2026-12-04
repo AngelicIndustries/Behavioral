@@ -54,6 +54,14 @@ public final class AquaticMotor implements Motor {
             }
             return;
         }
+        if (move != null && !move.isTowardPoint() && !move.isInputs() && move.speed() <= 0f) {
+            // A request only to face turns the body at its rate, as a modern goal turning the fish itself would.
+            rest();
+            float yaw = move.hasFacing() ? move.facingYaw() : move.yawFrom(body.posX, body.posZ);
+            body.rotationYaw = Angles.approach(body.rotationYaw, yaw, yawLimit);
+            body.renderYawOffset = body.rotationYaw;
+            return;
+        }
         if (move == null || !move.isTowardPoint() || move.isArriving() || move.speed() <= 0f) {
             rest();
             return;
