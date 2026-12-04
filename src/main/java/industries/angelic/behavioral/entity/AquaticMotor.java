@@ -48,6 +48,10 @@ public final class AquaticMotor implements Motor {
             body.motionX = move.launchX();
             body.motionY = move.launchY();
             body.motionZ = move.launchZ();
+            if (move.hasFacing()) {
+                body.rotationYaw = Angles.approach(body.rotationYaw, move.facingYaw(), yawLimit);
+                body.renderYawOffset = body.rotationYaw;
+            }
             return;
         }
         if (move == null || !move.isTowardPoint() || move.isArriving() || move.speed() <= 0f) {

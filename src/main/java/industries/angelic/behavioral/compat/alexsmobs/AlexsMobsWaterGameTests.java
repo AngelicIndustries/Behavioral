@@ -207,6 +207,57 @@ public final class AlexsMobsWaterGameTests {
             .succeed();
     }
 
+    @GameTest(
+        timeout = 300,
+        description = "a drifting fish on AquaticMotor launched with a heading turns toward it at the motor's rate")
+    public static void aquaticSwimmersTurnTowardALaunchHeading(TestContext t) {
+        pool(t);
+        EntityTestFish fish = t.spawnAt(EntityTestFish::new, 0, 3, 0, false);
+        float heading = net.minecraft.util.MathHelper.wrapAngleTo180_float(fish.rotationYaw + 150f);
+        boolean[] driving = new boolean[1];
+        // Its own brain may turn it before the drive takes over, so turns count from then on.
+        float[] lastYaw = { Float.NaN };
+        float[] fastest = new float[1];
+        t.always("tracking", () -> {
+            if (!Float.isNaN(lastYaw[0])) fastest[0] = Math.max(
+                fastest[0],
+                Math.abs(net.minecraft.util.MathHelper.wrapAngleTo180_float(fish.rotationYaw - lastYaw[0])));
+            if (!Float.isNaN(lastYaw[0]) || driving[0]) lastYaw[0] = fish.rotationYaw;
+            return true;
+        });
+        t.sequence()
+            .then(
+                () -> Hosts.drive(
+                    fish,
+                    Behavior.builder(
+                        Nodes.parallel(
+                            "ai",
+                            ModernGoals.<EntityTestFish>goalSelector()
+                                .add(1, "drift", p -> new ModernGoal<EntityTestFish>(p, SWIM) {
+
+                                    @Override
+                                    public boolean canUse() {
+                                        return true;
+                                    }
+
+                                    @Override
+                                    public void tick() {
+                                        moveControl().launch(fish.motionX, fish.motionY, fish.motionZ, heading);
+                                    }
+                                })
+                                .build(),
+                            ModernGoals.controls()))
+                        .motor(industries.angelic.behavioral.entity.AquaticMotor.of(1.0F))
+                        .build()))
+            .then(() -> driving[0] = true)
+            .waitUntil(
+                "it faces the heading",
+                () -> Math.abs(net.minecraft.util.MathHelper.wrapAngleTo180_float(fish.rotationYaw - heading)) < 1f,
+                200)
+            .then(() -> t.check(fastest[0] <= 3.01F, "the fish turned " + fastest[0] + " degrees in a tick"))
+            .succeed();
+    }
+
     @GameTest(timeout = 700, description = "fish on RandomSwimmingGoal swim about the pool and stay in the water")
     public static void randomSwimmingSwims(TestContext t) {
         pool(t);
