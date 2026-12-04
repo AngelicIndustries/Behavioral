@@ -135,6 +135,48 @@ public final class AlexsMobsFlightGameTests {
             .succeed();
     }
 
+    @GameTest(
+        timeout = 300,
+        description = "a swaying thrusting flyer, as Alex's Mobs' farseer flies, rocks from side to side on its way and still gets there")
+    public static void swayingFlyersRockOnTheirWay(TestContext t) {
+        EntityTestBird swaying = t.spawn(EntityTestBird::new, -10, -5);
+        EntityTestBird straight = t.spawn(EntityTestBird::new, -10, 5);
+        double[] off = new double[2];
+        for (EntityTestBird bird : new EntityTestBird[] { swaying, straight }) {
+            bird.setFlying(true);
+            bird.setPosition(bird.posX, bird.posY + 2, bird.posZ);
+        }
+        double y = t.y(4), swayingZ = swaying.posZ, straightZ = straight.posZ;
+        t.always("tracking", () -> {
+            off[0] = Math.max(off[0], Math.abs(swaying.posZ - swayingZ));
+            off[1] = Math.max(off[1], Math.abs(straight.posZ - straightZ));
+            return true;
+        });
+        t.sequence()
+            .then(() -> {
+                Hosts.drive(
+                    swaying,
+                    brain(
+                        AIR.direct(),
+                        FlightMotor.of(
+                            FlightMotor.Profile.thrust(1.0F)
+                                .swaying()),
+                        t.x(12),
+                        y,
+                        swayingZ,
+                        true));
+                Hosts.drive(
+                    straight,
+                    brain(AIR.direct(), FlightMotor.of(FlightMotor.Profile.thrust(1.0F)), t.x(12), y, straightZ, true));
+            })
+            .waitUntil("the swaying bird gets there", () -> swaying.getDistanceSq(t.x(12), y, swayingZ) < 4, 250)
+            .then(() -> {
+                t.check(off[0] > 0.5, "the swaying bird strayed at most " + off[0] + " blocks across");
+                t.check(off[1] < 0.1, "the straight bird strayed " + off[1] + " blocks across");
+            })
+            .succeed();
+    }
+
     @GameTest(timeout = 300, description = "a flyer's navigation paths on foot and goes straight in the air")
     public static void flyersSwitchNavigationInTheAir(TestContext t) {
         EntityTestBird bird = t.spawn(EntityTestBird::new, -6, 0);

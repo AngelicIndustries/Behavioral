@@ -130,6 +130,9 @@ public final class FlightMotor implements Motor {
         } else {
             body.motionY += dy * push;
         }
+        if (profile.sways) {
+            sway(length);
+        }
         if (profile.ySupport) {
             body.motionY += move.speed() * speedAttribute()
                 * profile.speedGeneral
@@ -145,6 +148,23 @@ public final class FlightMotor implements Motor {
             turn(Angles.yawToward(dx, dz));
         } else if (body.motionX * body.motionX + body.motionZ * body.motionZ > 1.0E-6D) {
             turn(Angles.yawToward(body.motionX, body.motionZ));
+        }
+    }
+
+    /**
+     * Alex's Mobs' murmur head and farseer {@code strafPlus}: a push across its left side and up and down, rocking
+     * two blocks either way every 31 ticks, times 0.003 of the way to go, at most 100 blocks; and a little lift
+     * against a wall it bumps into on the way to its target.
+     */
+    private void sway(double distance) {
+        float angle = (body.renderYawOffset + 90.0F) * (float) Math.PI / 180.0F;
+        float radius = MathHelper.sin(body.ticksExisted * 0.2F) * 2.0F;
+        double scale = 0.003D * Math.min(distance, 100.0D);
+        body.motionX += radius * MathHelper.sin((float) Math.PI + angle) * scale;
+        body.motionY += radius * -Math.cos(angle - Math.PI / 2.0D) * scale;
+        body.motionZ += radius * MathHelper.cos(angle) * scale;
+        if (body.getAttackTarget() != null && body.isCollidedHorizontally) {
+            body.motionY += 0.005D;
         }
     }
 
@@ -217,14 +237,15 @@ public final class FlightMotor implements Motor {
         private final float turnRate;
         private final boolean facesCourse;
         private final boolean brakesVertically;
+        private final boolean sways;
 
         private Profile(boolean thrust, float speedGeneral, float flyingSpeed, float pitchTurn, boolean facesTarget,
             boolean ySupport, float turnRate) {
-            this(thrust, speedGeneral, flyingSpeed, pitchTurn, facesTarget, ySupport, turnRate, false, false);
+            this(thrust, speedGeneral, flyingSpeed, pitchTurn, facesTarget, ySupport, turnRate, false, false, false);
         }
 
         private Profile(boolean thrust, float speedGeneral, float flyingSpeed, float pitchTurn, boolean facesTarget,
-            boolean ySupport, float turnRate, boolean facesCourse, boolean brakesVertically) {
+            boolean ySupport, float turnRate, boolean facesCourse, boolean brakesVertically, boolean sways) {
             this.thrust = thrust;
             this.speedGeneral = speedGeneral;
             this.flyingSpeed = flyingSpeed;
@@ -234,6 +255,7 @@ public final class FlightMotor implements Motor {
             this.turnRate = turnRate;
             this.facesCourse = facesCourse;
             this.brakesVertically = brakesVertically;
+            this.sways = sways;
         }
 
         /**
@@ -265,7 +287,8 @@ public final class FlightMotor implements Motor {
                 ySupport,
                 turnRate,
                 facesCourse,
-                brakesVertically);
+                brakesVertically,
+                sways);
         }
 
         /** A thrusting flyer that also pushes up or down by its movement speed ({@code needsYSupport}). */
@@ -279,7 +302,8 @@ public final class FlightMotor implements Motor {
                 true,
                 turnRate,
                 facesCourse,
-                brakesVertically);
+                brakesVertically,
+                sways);
         }
 
         /** A turn rate of its own, in degrees per tick, rather than one from the body's size. */
@@ -293,7 +317,8 @@ public final class FlightMotor implements Motor {
                 ySupport,
                 degreesPerTick,
                 facesCourse,
-                brakesVertically);
+                brakesVertically,
+                sways);
         }
 
         /**
@@ -310,7 +335,8 @@ public final class FlightMotor implements Motor {
                 ySupport,
                 turnRate,
                 true,
-                brakesVertically);
+                brakesVertically,
+                sways);
         }
 
         /**
@@ -327,6 +353,25 @@ public final class FlightMotor implements Motor {
                 ySupport,
                 turnRate,
                 facesCourse,
+                true,
+                sways);
+        }
+
+        /**
+         * A thrusting flyer that sways from side to side and up and down as it goes, the wider the farther it has to
+         * go, and shimmies up what it runs into while it has a target, as Alex's Mobs' murmur head and farseer move.
+         */
+        public Profile swaying() {
+            return new Profile(
+                thrust,
+                speedGeneral,
+                flyingSpeed,
+                pitchTurn,
+                facesTarget,
+                ySupport,
+                turnRate,
+                facesCourse,
+                brakesVertically,
                 true);
         }
     }
