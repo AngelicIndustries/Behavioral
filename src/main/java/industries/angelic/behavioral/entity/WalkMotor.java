@@ -43,6 +43,9 @@ public final class WalkMotor implements Motor {
             body.motionX = move.launchX();
             body.motionY = move.launchY();
             body.motionZ = move.launchZ();
+            if (move.hasFacing()) {
+                body.rotationYaw = Angles.approach(body.rotationYaw, move.facingYaw(), profile.turnRate(body.width));
+            }
             return;
         }
         double attribute = body.getEntityAttribute(SharedMonsterAttributes.movementSpeed)

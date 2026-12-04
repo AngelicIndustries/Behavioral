@@ -15,6 +15,7 @@ import industries.angelic.behavioral.compat.modern.goal.MeleeAttackGoal;
 import industries.angelic.behavioral.compat.modern.goal.MoveToBlockGoal;
 import industries.angelic.behavioral.compat.modern.goal.RandomStrollGoal;
 import industries.angelic.behavioral.compat.modern.goal.TargetGoals;
+import industries.angelic.behavioral.core.motion.Angles;
 import industries.angelic.behavioral.core.motion.WalkProfile;
 import industries.angelic.behavioral.core.node.Nodes;
 import industries.angelic.behavioral.entity.Behavior;
@@ -227,6 +228,30 @@ public final class ModernGameTests {
                         .moveTo(t.x(8), t.y(0), t.z(0), 1.0D),
                     "it finds no path"))
             .waitUntil("it gets there", () -> gazelle.getDistanceSq(t.x(8), t.y(0), t.z(0)) < 2.0D, 250)
+            .succeed();
+    }
+
+    @GameTest(timeout = 200, description = "a walker launched with a heading turns toward it at its own rate")
+    public static void walkersTurnTowardALaunchHeading(TestContext t) {
+        t.player("Watcher", 0, 12)
+            .gameMode(WorldSettings.GameType.CREATIVE);
+        EntityTestGazelle gazelle = t.spawn(EntityTestGazelle::new, 0, 0);
+        t.turnOff(gazelle, "wander");
+        float[] last = { gazelle.rotationYaw };
+        t.always("it never snaps round", () -> {
+            float step = Math.abs(Angles.difference(last[0], gazelle.rotationYaw));
+            last[0] = gazelle.rotationYaw;
+            return step < 45f;
+        });
+        float heading = Angles.wrap(gazelle.rotationYaw + 150f);
+        t.sequence()
+            .waitUntil("its controls are up", () -> Controls.of(gazelle) != null, 20)
+            .waitUntil("it faces the heading", () -> {
+                Controls.of(gazelle)
+                    .move()
+                    .launch(0, gazelle.motionY, 0, heading);
+                return Math.abs(Angles.difference(gazelle.rotationYaw, heading)) < 1f;
+            }, 120)
             .succeed();
     }
 
