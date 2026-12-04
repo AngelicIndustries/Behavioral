@@ -116,8 +116,11 @@ public final class TargetGoals {
             if (path == null) {
                 return false;
             }
-            double dx = path.endX() + 0.5 - target.posX;
-            double dz = path.endZ() + 0.5 - target.posZ;
+            // From where the body would stand at the end, as modern's node is the block under its middle; ours is
+            // the corner of a wide body's footprint.
+            int end = path.length() - 1;
+            double dx = path.centerX(end) - target.posX;
+            double dz = path.centerZ(end) - target.posZ;
             return dx * dx + dz * dz <= 2.25D;
         }
     }
@@ -221,12 +224,14 @@ public final class TargetGoals {
             }
             double range = getFollowDistance();
             List<?> candidates = mob.worldObj.getEntitiesWithinAABB(targetType, getTargetSearchArea(range));
-            double best = Double.MAX_VALUE;
+            // TargetingConditions.range: the box reaches further than the follow range at its corners and up
+            // and down, and a target beyond the range would be dropped at once.
+            double best = Math.max(range, 2.0D) * Math.max(range, 2.0D);
             found = null;
             for (Object o : candidates) {
                 T candidate = (T) o;
                 double distance = mob.getDistanceSqToEntity(candidate);
-                if (distance < best && canAttack(candidate) && condition.test(candidate)) {
+                if (distance <= best && canAttack(candidate) && condition.test(candidate)) {
                     best = distance;
                     found = candidate;
                 }

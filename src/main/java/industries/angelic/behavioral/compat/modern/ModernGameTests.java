@@ -1,5 +1,6 @@
 package industries.angelic.behavioral.compat.modern;
 
+import net.minecraft.entity.monster.EntityGiantZombie;
 import net.minecraft.entity.monster.EntityZombie;
 import net.minecraft.entity.passive.EntityPig;
 import net.minecraft.entity.player.EntityPlayer;
@@ -226,6 +227,80 @@ public final class ModernGameTests {
                         .moveTo(t.x(8), t.y(0), t.z(0), 1.0D),
                     "it finds no path"))
             .waitUntil("it gets there", () -> gazelle.getDistanceSq(t.x(8), t.y(0), t.z(0)) < 2.0D, 250)
+            .succeed();
+    }
+
+    @GameTest(timeout = 200, description = "a modern target goal leaves a player in its search box but past its range")
+    public static void targetsOnlyWithinRange(TestContext t) {
+        // Diagonally 3.7 blocks off: inside the box the search looks in, outside the 3-block range.
+        TestPlayer player = t.player("Victim", 2.6, 2.6)
+            .undying();
+        EntityPig pig = t.spawn(EntityPig::new, 0, 0);
+        t.always("it never targets the player out of range", () -> pig.getAttackTarget() != player.entity());
+        t.sequence()
+            .then(
+                () -> Hosts.drive(
+                    pig,
+                    Behavior.<EntityPig>builder(
+                        Nodes.parallel(
+                            "ai",
+                            ModernGoals.<EntityPig>targetSelector()
+                                .add(
+                                    1,
+                                    "nearestPlayer",
+                                    p -> new TargetGoals.NearestAttackable<EntityPig, EntityPlayer>(
+                                        p,
+                                        NAV,
+                                        EntityPlayer.class,
+                                        0,
+                                        false,
+                                        target -> true) {
+
+                                        @Override
+                                        protected double getFollowDistance() {
+                                            return 3.0D;
+                                        }
+                                    })
+                                .build(),
+                            ModernGoals.controls()))
+                        .build()))
+            .waitTicks(100)
+            .succeed();
+    }
+
+    @GameTest(
+        timeout = 200,
+        description = "a giant on a modern target goal that must reach its target targets a player off a block's middle")
+    public static void wideBodiesReachTargetsOffCentre(TestContext t) {
+        // Four blocks wide: its path ends with its middle on the block corner nearest the player, 0.3 blocks off
+        // each way, and its footprint's corner 2 blocks back.
+        TestPlayer player = t.player("Victim", 0.3, 0.3)
+            .undying();
+        EntityGiantZombie giant = t.spawn(EntityGiantZombie::new, 6, 0);
+        t.sequence()
+            .then(
+                () -> Hosts.drive(
+                    giant,
+                    Behavior
+                        .<EntityGiantZombie>builder(
+                            Nodes.parallel(
+                                "ai",
+                                ModernGoals.<EntityGiantZombie>targetSelector()
+                                    .add(
+                                        1,
+                                        "nearestPlayer",
+                                        p -> new TargetGoals.NearestAttackable<>(
+                                            p,
+                                            NAV,
+                                            EntityPlayer.class,
+                                            0,
+                                            false,
+                                            true,
+                                            target -> true))
+                                    .build(),
+                                ModernGoals.controls()))
+                        .build()))
+            .waitUntil("it targets the player", () -> giant.getAttackTarget() == player.entity(), 150)
             .succeed();
     }
 }
