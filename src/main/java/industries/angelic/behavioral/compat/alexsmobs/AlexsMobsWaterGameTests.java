@@ -303,6 +303,56 @@ public final class AlexsMobsWaterGameTests {
             .succeed();
     }
 
+    @GameTest(
+        timeout = 300,
+        description = "a fish on a backing AquaticMotor turns its back to where it goes and swims there backward")
+    public static void aquaticSwimmersBackTowardAPoint(TestContext t) {
+        pool(t);
+        EntityTestFish fish = t.spawnAt(EntityTestFish::new, -3, 3, 0, false);
+        double goalX = t.x(3), goalZ = t.z(0);
+        double[] start = new double[1];
+        t.sequence()
+            .then(
+                () -> Hosts.drive(
+                    fish,
+                    Behavior.builder(
+                        Nodes.parallel(
+                            "ai",
+                            ModernGoals.<EntityTestFish>goalSelector()
+                                .add(1, "back", p -> new ModernGoal<EntityTestFish>(p, SWIM) {
+
+                                    {
+                                        setFlags(
+                                            java.util.EnumSet
+                                                .of(industries.angelic.behavioral.compat.modern.Flag.MOVE));
+                                    }
+
+                                    @Override
+                                    public boolean canUse() {
+                                        return true;
+                                    }
+
+                                    @Override
+                                    public void tick() {
+                                        moveControl().setWantedPosition(goalX, fish.posY, goalZ, 2.0D);
+                                    }
+                                })
+                                .build(),
+                            ModernGoals.controls()))
+                        .motor(
+                            industries.angelic.behavioral.entity.AquaticMotor
+                                .backingWhile(1.0F, 15.0F, mob -> true, 15.0F))
+                        .build()))
+            .then(() -> start[0] = Math.abs(fish.posX - goalX))
+            .waitUntil("it gets within two blocks", () -> Math.abs(fish.posX - goalX) < 2, 250)
+            .then(() -> {
+                // Facing away from the point east of it is facing west, yaw 90.
+                float away = net.minecraft.util.MathHelper.wrapAngleTo180_float(fish.rotationYaw - 90f);
+                t.check(Math.abs(away) < 30, "it faces " + fish.rotationYaw + ", not away from where it went");
+            })
+            .succeed();
+    }
+
     @GameTest(timeout = 700, description = "fish on RandomSwimmingGoal swim about the pool and stay in the water")
     public static void randomSwimmingSwims(TestContext t) {
         pool(t);

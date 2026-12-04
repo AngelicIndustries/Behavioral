@@ -1,5 +1,7 @@
 package industries.angelic.behavioral.entity;
 
+import java.util.function.Predicate;
+
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.attributes.IAttributeInstance;
@@ -19,11 +21,16 @@ public final class AquaticMotor implements Motor {
     private final EntityLiving body;
     private final float speedMulti;
     private final float yawLimit;
+    private final Predicate<EntityLiving> backing;
+    private final float backingYawLimit;
 
-    private AquaticMotor(EntityLiving body, float speedMulti, float yawLimit) {
+    private AquaticMotor(EntityLiving body, float speedMulti, float yawLimit, Predicate<EntityLiving> backing,
+        float backingYawLimit) {
         this.body = body;
         this.speedMulti = speedMulti;
         this.yawLimit = yawLimit;
+        this.backing = backing;
+        this.backingYawLimit = backingYawLimit;
     }
 
     /** {@code AquaticMoveController(mob, speedMulti)}, turning 3 degrees a tick. */
@@ -33,7 +40,23 @@ public final class AquaticMotor implements Motor {
 
     /** {@code AquaticMoveController(mob, speedMulti, yawLimit)}. */
     public static <E extends EntityLiving> Motor.Factory<E> of(float speedMulti, float yawLimit) {
-        return (body, behavior) -> new AquaticMotor(body, speedMulti, yawLimit);
+        return (body, behavior) -> new AquaticMotor(body, speedMulti, yawLimit, null, yawLimit);
+    }
+
+    /**
+     * {@code of(speedMulti, yawLimit)}, but while {@code backing} holds it turns its back to where it goes, by at most
+     * {@code backingYawLimit} degrees a tick, and swims backward there, as Alex's Mobs' giant squid closes on its prey
+     * tentacles first.
+     */
+    @SuppressWarnings("unchecked")
+    public static <E extends EntityLiving> Motor.Factory<E> backingWhile(float speedMulti, float yawLimit,
+        Predicate<? super E> backing, float backingYawLimit) {
+        return (body, behavior) -> new AquaticMotor(
+            body,
+            speedMulti,
+            yawLimit,
+            mob -> ((Predicate<EntityLiving>) backing).test(mob),
+            backingYawLimit);
     }
 
     @Override
@@ -74,11 +97,15 @@ public final class AquaticMotor implements Motor {
             rest();
             return;
         }
-        body.rotationYaw = Angles.approach(body.rotationYaw, Angles.yawToward(dx, dz), yawLimit);
+        boolean back = backing != null && backing.test(body);
+        body.rotationYaw = Angles.approach(
+            body.rotationYaw,
+            Angles.yawToward(dx, dz) + (back ? 180f : 0f),
+            back ? backingYawLimit : yawLimit);
         body.renderYawOffset = body.rotationYaw;
         double speed = move.speed() * speedAttribute() * speedMulti * 0.4D;
         double yaw = Math.toRadians(body.rotationYaw);
-        double push = speed * speed;
+        double push = back ? -speed * speed : speed * speed;
         body.motionX += -Math.sin(yaw) * push;
         body.motionZ += Math.cos(yaw) * push;
         body.motionY += speed * (dy / distance) * 0.6D;
