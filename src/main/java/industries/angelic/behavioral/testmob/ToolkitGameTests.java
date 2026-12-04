@@ -572,4 +572,15 @@ public final class ToolkitGameTests {
             })
             .succeed();
     }
+
+    @GameTest(timeout = 20, description = "a test player can be sent mod packets, which it drops like everything else")
+    public static void testPlayersTakeModPackets(TestContext t) {
+        TestPlayer player = t.player("Listener", 0, 0);
+        t.sequence()
+            .then(
+                () -> industries.angelic.behavioral.network.Network.CHANNEL.sendTo(
+                    new industries.angelic.behavioral.network.BannerMessage(new ArrayList<>()),
+                    player.entity()))
+            .succeed();
+    }
 }

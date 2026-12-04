@@ -17,6 +17,8 @@ import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.relauncher.ReflectionHelper;
 import industries.angelic.behavioral.core.motion.Angles;
+import io.netty.channel.ChannelInboundHandlerAdapter;
+import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.util.concurrent.GenericFutureListener;
 
 /**
@@ -241,6 +243,11 @@ public final class TestPlayer {
 
         SilentConnection() {
             super(false);
+            // Forge's mod packets and screens to a player look up its channel; a closed one with no dispatcher on it
+            // makes them drop the packet as they do for a player who just left, rather than throw.
+            EmbeddedChannel channel = new EmbeddedChannel(new ChannelInboundHandlerAdapter());
+            channel.close();
+            ReflectionHelper.setPrivateValue(NetworkManager.class, this, channel, "field_150746_k", "channel");
         }
 
         @Override
