@@ -294,6 +294,30 @@ public final class ModernGameTests {
             .succeed();
     }
 
+    @GameTest(timeout = 300, description = "a gazelle whose NBT is read again still steers through its controls")
+    public static void goalsSteerAfterTheirMobIsReread(TestContext t) {
+        t.player("Watcher", 0, 12)
+            .gameMode(WorldSettings.GameType.CREATIVE);
+        EntityTestGazelle gazelle = t.spawn(EntityTestGazelle::new, -8, 0);
+        t.turnOff(gazelle, "wander");
+        t.sequence()
+            .waitUntil("its controls are up", () -> Controls.of(gazelle) != null, 20)
+            .then(() -> {
+                net.minecraft.nbt.NBTTagCompound tag = new net.minecraft.nbt.NBTTagCompound();
+                gazelle.writeEntityToNBT(tag);
+                gazelle.readEntityFromNBT(tag);
+            })
+            .waitUntil("its controls come back", () -> Controls.of(gazelle) != null, 20)
+            .then(
+                () -> t.check(
+                    Controls.of(gazelle)
+                        .navigation()
+                        .moveTo(t.x(8), t.y(0), t.z(0), 1.0D),
+                    "it finds no path"))
+            .waitUntil("it gets there", () -> gazelle.getDistanceSq(t.x(8), t.y(0), t.z(0)) < 2.0D, 250)
+            .succeed();
+    }
+
     @GameTest(timeout = 200, description = "a modern target goal leaves a player in its search box but past its range")
     public static void targetsOnlyWithinRange(TestContext t) {
         // Diagonally 3.7 blocks off: inside the box the search looks in, outside the 3-block range.

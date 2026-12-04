@@ -133,8 +133,10 @@ public abstract class ModernGoal<E extends EntityLiving> extends Goal<E> {
     private void bind(Agent<E> agent) {
         if (mob == null) {
             mob = agent.host();
-            controls = Controls.of(agent, nav);
         }
+        // Fetched each time: a brain reset, as reading the mob's NBT again does, drops its controls, and a goal
+        // holding on to the old ones would steer nothing.
+        controls = Controls.of(agent, nav);
         controls.bind(agent);
     }
 
