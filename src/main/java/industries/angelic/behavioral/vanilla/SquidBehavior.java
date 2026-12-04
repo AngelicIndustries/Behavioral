@@ -1,5 +1,8 @@
 package industries.angelic.behavioral.vanilla;
 
+import java.util.Map;
+import java.util.WeakHashMap;
+
 import net.minecraft.entity.passive.EntitySquid;
 import net.minecraft.util.MathHelper;
 
@@ -36,7 +39,23 @@ public final class SquidBehavior {
         .walk(WalkProfile.DEFAULT.sinking())
         .build();
 
+    /** Pulls asked for this tick, which the squid's swim takes over its own direction. */
+    private static final Map<EntitySquid, float[]> PULLS = new WeakHashMap<>();
+
     private SquidBehavior() {}
+
+    /**
+     * Sets a squid's swim direction, as modern {@code Squid.setMovementVector}: Alex's Mobs' frilled shark pulls its
+     * prey into its mouth this way. A vanilla squid keeps it until its own AI picks another; a replaced one takes it
+     * over its own for its next tick, so asked again each tick the squid keeps to it.
+     */
+    public static void drawToward(EntitySquid squid, float x, float y, float z) {
+        AccessorEntitySquid swim = (AccessorEntitySquid) squid;
+        swim.behavioral$setSwimX(x);
+        swim.behavioral$setSwimY(y);
+        swim.behavioral$setSwimZ(z);
+        PULLS.put(squid, new float[] { x, y, z });
+    }
 
     /** {@code EntitySquid.updateEntityActionState}: a new random direction now and then, none once idle. */
     private static final class Swim extends Task<EntitySquid> {
@@ -50,6 +69,11 @@ public final class SquidBehavior {
         @Override
         protected Status onTick(Agent<EntitySquid> agent) {
             EntitySquid squid = agent.host();
+            float[] pull = PULLS.remove(squid);
+            if (pull != null) {
+                request(agent, SWIM, pull);
+                return Status.RUNNING;
+            }
             boolean still = direction[0] == 0.0F && direction[1] == 0.0F && direction[2] == 0.0F;
             if (squid.getAge() > 100) {
                 direction[0] = direction[1] = direction[2] = 0.0F;

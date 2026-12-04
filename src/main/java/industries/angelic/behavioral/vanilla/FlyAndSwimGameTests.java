@@ -94,6 +94,33 @@ public final class FlyAndSwimGameTests {
             .succeed();
     }
 
+    @GameTest(timeout = 300, description = "vanilla and replaced squids drawn toward a point swim there")
+    public static void squidsSwimWhereTheyAreDrawn(TestContext t) {
+        t.replace(VanillaReplacements.SQUID);
+        t.fill(-12, 0, -12, 12, 5, 12, Blocks.stonebrick);
+        t.fill(-11, 0, -11, 11, 4, 11, Blocks.water);
+        t.fill(-11, 5, -11, 11, 5, 11, Blocks.air);
+        t.player("Watcher", 0, -14)
+            .gameMode(WorldSettings.GameType.CREATIVE);
+        EntitySquid replaced = t.spawnAt(EntitySquid::new, -6, 2, -3, false),
+            vanilla = t.spawnAt(EntitySquid::new, -6, 2, 3, true);
+        double x = t.x(6), y = t.y(2), z = t.z(0);
+        t.always("they are drawn on", () -> {
+            for (EntitySquid squid : new EntitySquid[] { replaced, vanilla }) SquidBehavior.drawToward(
+                squid,
+                (float) (x - squid.posX) * .07F,
+                (float) (y - squid.posY) * .07F,
+                (float) (z - squid.posZ) * .07F);
+            return true;
+        });
+        t.sequence()
+            .waitUntil(
+                "they get there",
+                () -> replaced.getDistanceSq(x, y, z) < 9 && vanilla.getDistanceSq(x, y, z) < 9,
+                280)
+            .succeed();
+    }
+
     @GameTest(timeout = 300, description = "a replaced bat flutters about and wakes when a player comes near")
     public static void batsFlutterAndWake(TestContext t) {
         t.replace(VanillaReplacements.BAT);
