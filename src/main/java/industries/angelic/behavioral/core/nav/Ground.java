@@ -286,6 +286,11 @@ public final class Ground implements Mobility {
         return enterDoors && passClosedDoors;
     }
 
+    @Override
+    public boolean climbsWalls() {
+        return climbsWalls;
+    }
+
     public boolean avoidsWater() {
         return avoidWater;
     }

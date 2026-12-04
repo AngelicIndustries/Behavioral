@@ -39,6 +39,11 @@ public interface Mobility {
     /** True for swimmers and flyers, which move freely in three dimensions. */
     boolean threeDimensional();
 
+    /** Whether the body climbs the walls it walks into, as vanilla spiders do. */
+    default boolean climbsWalls() {
+        return false;
+    }
+
     /** The same mobility for a body of this size in blocks. */
     Mobility resized(float width, float bodyHeight);
 

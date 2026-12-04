@@ -69,6 +69,74 @@ public class PathFollowerTest {
         assertEquals(0.5, body.z, 0.6);
     }
 
+    /**
+     * A body 0.6 wide that walks toward its target, can't enter solid cells, and climbs 0.2 a step up a wall it walks
+     * into, as a spider does.
+     */
+    private static final class ClimbingBody {
+
+        double x;
+        double y;
+        double z;
+
+        ClimbingBody(double x, double y, double z) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
+
+        private static boolean free(GridTerrain terrain, double x, double y, double z) {
+            for (double cx : new double[] { x - 0.3, x + 0.3 })
+                for (double cz : new double[] { z - 0.3, z + 0.3 }) for (double cy : new double[] { y + 0.01, y + 0.9 })
+                    if (terrain.cell(Voxel.block(cx), Voxel.block(cy), Voxel.block(cz)) == Cell.SOLID) return false;
+            return true;
+        }
+
+        void stepToward(GridTerrain terrain, double tx, double tz, double speed) {
+            double dx = tx - x;
+            double dz = tz - z;
+            double d = Math.sqrt(dx * dx + dz * dz);
+            if (d > speed) {
+                dx = dx / d * speed;
+                dz = dz / d * speed;
+            }
+            boolean blocked = false;
+            if (free(terrain, x + dx, y, z)) x += dx;
+            else blocked = true;
+            if (free(terrain, x, y, z + dz)) z += dz;
+            else blocked = true;
+            if (blocked) y += 0.2;
+            else while (free(terrain, x, y - 0.2, z)) y -= 0.2;
+            y = Math.round(y * 5) / 5.0;
+        }
+    }
+
+    @Test
+    public void wallClimbersWalkIntoTheWallsTheyClimb() {
+        GridTerrain terrain = new GridTerrain().fill(3, GROUND, -5, 3, GROUND + 3, 5, Cell.SOLID);
+        Ground climber = Ground.walker()
+            .climbing(false, true);
+        PathSearch search = new PathSearch(
+            terrain,
+            climber,
+            Voxel.pack(0, GROUND, 0),
+            Goal.near(3.5, GROUND + 4, 0.5, 0.5),
+            5000,
+            64,
+            1.0);
+        assertEquals(PathSearch.State.FOUND, search.run());
+        PathFollower follower = new PathFollower(search.path(), climber, 0.6);
+        ClimbingBody body = new ClimbingBody(0.5, GROUND, 0.5);
+        int ticks = 0;
+        while (follower.update(terrain, body.x, body.y, body.z)) {
+            assertTrue("gave up", ++ticks < 400);
+            body.stepToward(terrain, follower.targetX(), follower.targetZ(), 0.2);
+        }
+        assertFalse("stood under the wall", follower.isStuck());
+        assertEquals(GROUND + 4, body.y, 1e-6);
+        assertEquals(3.5, body.x, 0.6);
+    }
+
     @Test
     public void wideBodiesGetToTheLastNode() {
         GridTerrain terrain = new GridTerrain();

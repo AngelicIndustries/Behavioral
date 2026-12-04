@@ -1,6 +1,7 @@
 package industries.angelic.behavioral.compat.modern;
 
 import net.minecraft.entity.monster.EntityGiantZombie;
+import net.minecraft.entity.monster.EntitySpider;
 import net.minecraft.entity.monster.EntityZombie;
 import net.minecraft.entity.passive.EntityPig;
 import net.minecraft.entity.player.EntityPlayer;
@@ -17,6 +18,7 @@ import industries.angelic.behavioral.compat.modern.goal.RandomStrollGoal;
 import industries.angelic.behavioral.compat.modern.goal.TargetGoals;
 import industries.angelic.behavioral.core.motion.Angles;
 import industries.angelic.behavioral.core.motion.WalkProfile;
+import industries.angelic.behavioral.core.nav.Ground;
 import industries.angelic.behavioral.core.node.Nodes;
 import industries.angelic.behavioral.entity.Behavior;
 import industries.angelic.behavioral.entity.nav.NavProfile;
@@ -252,6 +254,43 @@ public final class ModernGameTests {
                     .launch(0, gazelle.motionY, 0, heading);
                 return Math.abs(Angles.difference(gazelle.rotationYaw, heading)) < 1f;
             }, 120)
+            .succeed();
+    }
+
+    @GameTest(timeout = 300, description = "a spider sent onto a wall's top walks into the wall and climbs it")
+    public static void wallClimbersClimbTheWallsOnTheirPath(TestContext t) {
+        t.player("Watcher", 0, -12)
+            .gameMode(WorldSettings.GameType.CREATIVE);
+        t.fill(3, 0, -4, 4, 3, 4, Blocks.stone);
+        EntitySpider spider = t.spawn(EntitySpider::new, -2, 0);
+        t.sequence()
+            .then(
+                () -> Hosts.drive(
+                    spider,
+                    Behavior.<EntitySpider>builder(
+                        Nodes.parallel(
+                            "ai",
+                            ModernGoals.<EntitySpider>goalSelector()
+                                // Any goal brings up the controls, with its navigation.
+                                .add(
+                                    1,
+                                    "lookAround",
+                                    p -> new LookGoals.RandomLookAround<>(
+                                        p,
+                                        NavProfile.of(
+                                            Ground.walker()
+                                                .climbing(false, true))))
+                                .build(),
+                            ModernGoals.controls()))
+                        .build()))
+            .waitUntil("its controls are up", () -> Controls.of(spider) != null, 20)
+            .then(
+                () -> t.check(
+                    Controls.of(spider)
+                        .navigation()
+                        .moveTo(t.x(4), t.y(4), t.z(0), 1.0D),
+                    "it finds no path"))
+            .waitUntil("it gets on top", () -> spider.boundingBox.minY > t.y(4) - 0.1 && spider.onGround, 250)
             .succeed();
     }
 

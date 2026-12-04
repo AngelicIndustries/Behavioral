@@ -44,6 +44,11 @@ public final class Either implements Mobility {
     }
 
     @Override
+    public boolean climbsWalls() {
+        return first.climbsWalls() || second.climbsWalls();
+    }
+
+    @Override
     public boolean costsExtra(Terrain terrain, int x, int y, int z) {
         return first.costsExtra(terrain, x, y, z) && second.costsExtra(terrain, x, y, z);
     }

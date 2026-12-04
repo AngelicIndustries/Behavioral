@@ -3,7 +3,8 @@ package industries.angelic.behavioral.core.nav;
 /**
  * Follows a {@link Path}: advances past the nodes the body has reached, cuts straight to the farthest node within
  * {@link #LOOKAHEAD} that it can reach in a straight line, and notices when the body stops making progress. The
- * caller moves the body toward {@link #targetX()}, {@link #targetY()}, {@link #targetZ()}.
+ * caller moves the body toward {@link #targetX()}, {@link #targetY()}, {@link #targetZ()}. A wall climber heading
+ * for a node above it aims into the wall beside that node instead, since it climbs only what it walks into.
  */
 public final class PathFollower {
 
@@ -30,6 +31,8 @@ public final class PathFollower {
     private double checkZ;
     private boolean stuck;
     private boolean started;
+    private double leanX;
+    private double leanZ;
 
     /** @param bodyWidth the body's real width in blocks, for checking straight lines */
     public PathFollower(Path path, Mobility mobility, double bodyWidth) {
@@ -96,6 +99,7 @@ public final class PathFollower {
                 break;
             }
         }
+        lean(terrain, x, y, z);
         if (ticks - lastCheck >= stuckInterval) {
             double dx = x - checkX;
             double dy = y - checkY;
@@ -118,7 +122,7 @@ public final class PathFollower {
     }
 
     public double targetX() {
-        return path.centerX(Math.min(index, path.length() - 1));
+        return path.centerX(Math.min(index, path.length() - 1)) + leanX;
     }
 
     public double targetY() {
@@ -126,7 +130,51 @@ public final class PathFollower {
     }
 
     public double targetZ() {
-        return path.centerZ(Math.min(index, path.length() - 1));
+        return path.centerZ(Math.min(index, path.length() - 1)) + leanZ;
+    }
+
+    /**
+     * For a wall climber whose next node is above its feet: the step from that node's middle to just inside the wall
+     * beside it, the wall nearest the body when there are several. Aiming at the middle, it would stand under the node
+     * for good; vanilla spiders and modern climbers get up a wall by walking into it.
+     */
+    private void lean(Terrain terrain, double x, double y, double z) {
+        leanX = 0;
+        leanZ = 0;
+        int i = Math.min(index, path.length() - 1);
+        int nx = path.x(i);
+        int ny = path.y(i);
+        int nz = path.z(i);
+        if (!mobility.climbsWalls() || ny <= Voxel.block(y + 1e-3)) {
+            return;
+        }
+        int w = path.footprint();
+        double into = w / 2.0 + 0.1;
+        double best = Double.MAX_VALUE;
+        for (int j = ny; j < ny + mobility.height(); j++) {
+            for (int s = 0; s < w; s++) {
+                if (terrain.cell(nx + s, j, nz - 1) == Cell.SOLID && z - nz < best) {
+                    best = z - nz;
+                    leanX = 0;
+                    leanZ = -into;
+                }
+                if (terrain.cell(nx + s, j, nz + w) == Cell.SOLID && nz + w - z < best) {
+                    best = nz + w - z;
+                    leanX = 0;
+                    leanZ = into;
+                }
+                if (terrain.cell(nx - 1, j, nz + s) == Cell.SOLID && x - nx < best) {
+                    best = x - nx;
+                    leanX = -into;
+                    leanZ = 0;
+                }
+                if (terrain.cell(nx + w, j, nz + s) == Cell.SOLID && nx + w - x < best) {
+                    best = nx + w - x;
+                    leanX = into;
+                    leanZ = 0;
+                }
+            }
+        }
     }
 
     private boolean reached(int i, double x, double y, double z) {
