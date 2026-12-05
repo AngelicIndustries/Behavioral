@@ -94,13 +94,14 @@ port does it on Behavioral's navigation and may do it better.
 ## Goals
 
 Modern vanilla goals are in `compat.modern.goal`, Alex's Mobs' own shared goals in `compat.alexsmobs.goal`, under
-the original names and arguments, with a path name and navigation profile first.
+the original names and arguments, with a path name and navigation profile first. The last column says how the
+adapter differs from the original: what it does better, and anything to know when picking it.
 
-| original | Behavioral | where it does better |
+| original | Behavioral | differences |
 |---|---|---|
 | `FloatGoal` | `FloatGoal` | |
 | `PanicGoal` | `PanicGoal` | dashes away from the attacker, or onward, so it doesn't run back and forth |
-| `RandomStrollGoal` | `RandomStrollGoal` | same |
+| `RandomStrollGoal` | `RandomStrollGoal` | `trigger()` is modern's `forceTrigger` |
 | `RandomSwimmingGoal` | `RandomSwimmingGoal` | |
 | `LookAtPlayerGoal`, `RandomLookAroundGoal` | `LookGoals.LookAtPlayer`, `LookGoals.RandomLookAround` | |
 | `MeleeAttackGoal` | `MeleeAttackGoal` | |
@@ -116,17 +117,17 @@ the original names and arguments, with a path name and navigation profile first.
 | `MoveThroughVillageGoal` | `MoveThroughVillageGoal` | 1.7.10's villages, whose points are their doors |
 | `SitWhenOrderedToGoal` | `SitWhenOrderedToGoal` (the order is vanilla's `aiSit`) | |
 | `FollowOwnerGoal` | `FollowOwnerGoal` | teleport spots by the body's mobility |
-| `HurtByTargetGoal` | `TargetGoals.HurtBy` | |
-| `NearestAttackableTargetGoal` | `TargetGoals.NearestAttackable` | |
+| `HurtByTargetGoal` | `TargetGoals.HurtBy` | `setAlertOthers` is the constructor's flag |
+| `NearestAttackableTargetGoal` | `TargetGoals.NearestAttackable` | searches modern's box, the follow range across and 4 blocks up and down, and keeps to the follow range itself; use `EntityAINearestTarget3D` where the original does, or prey on ledges goes unseen |
 | `OwnerHurtByTargetGoal`, `OwnerHurtTargetGoal` | `TargetGoals.OwnerHurtBy`, `TargetGoals.OwnerHurt` | |
 | `ResetUniversalAngerTargetGoal` | `TargetGoals.ResetUniversalAnger` | |
-| `EntityAINearestTarget3D` | `EntityAINearestTarget3D` | |
+| `EntityAINearestTarget3D` | `EntityAINearestTarget3D` | searches the follow range in every direction |
 | `AnimalAIWanderRanged` | `AnimalAIWanderRanged` | |
 | `AnimalAIHerdPanic` | `AnimalAIHerdPanic` | |
 | `AnimalAIPanicBaby` | `AnimalAIPanicBaby` | |
 | `AnimalAIHurtByTargetNotBaby` | `AnimalAIHurtByTargetNotBaby` | |
 | `AnimalAIRideParent` | `AnimalAIRideParent` | |
-| `CreatureAITargetItems` | `CreatureAITargetItems` | follows a rolling item; doesn't clear the attack target |
+| `CreatureAITargetItems` | `CreatureAITargetItems` | follows a rolling item; doesn't clear the attack target. It walks from the target selector, so its flags never meet the movement goals': gate it with `onlyWhile`, not `onlyWhen`, on whatever should stop it |
 | `AnimalAIFindWater` | `AnimalAIFindWater` | the nearest water it finds, not the last |
 | `AnimalAILeaveWater` | `AnimalAILeaveWater` | |
 | `AnimalAISwimBottom` | `AnimalAISwimBottom` | keeps low: the original's fish averaged 4.6 of 6 blocks up |
@@ -151,8 +152,35 @@ Several goals the mobs write for themselves follow one pattern, and `compat.alex
 
 `RandomPos` is modern's `DefaultRandomPos`, `LandRandomPos` and swimmable random positions: each spot is moved to
 the nearest height the body's navigation profile allows, so walkers' spots are on the ground and swimmers' in the
-water. `RandomPos.hover` and `airAndWater` are modern's `HoverRandomPos` and `AirAndWaterRandomPos`, for bees and
-flies. `Controls.MoveControl.launch` takes the impulses modern goals write with `setDeltaMovement`.
+water. Alex's Mobs' `LandRandomPos` is `RandomPos.find(mob, walker, h, v, RandomPos.Where.LAND)`; never 1.7.10's
+`RandomPositionGenerator`, which picks spots in the air. `RandomPos.hover` and `airAndWater` are modern's
+`HoverRandomPos` and `AirAndWaterRandomPos`, for bees and flies. `Controls.MoveControl.launch` takes the impulses
+modern goals write with `setDeltaMovement`.
+
+## Pitfalls
+
+What the ports of all 40 of Alex's Mobs' mobs that Mob Rewind lacked turned up:
+
+* **Goal cadence.** Modern selectors tick a goal every other tick unless it asks for every tick
+  (`requiresUpdateEveryTick`), so a timer counted in a goal's ticks lasts twice as many game ticks, as in the
+  original. Copy the counters as they are; don't halve or double them.
+* **`onlyWhen` and `onlyWhile`.** `onlyWhen` gates the start only, as an anonymous subclass overriding `canUse`
+  does; a condition the original also checks in `canContinueToUse` needs `onlyWhile`, or the goal runs on after it
+  turns false.
+* **Arrival.** A wanted position with no arrival given ends within the body's box size for flyers and swimmers, as
+  Alex's Mobs' flight controller ends it; a walker on the ground goes on to within a tenth of a block, as modern's
+  ground move control does. A path ends at its last node, or once the body has run past it going forwards (shoved back past it, it hasn't
+  arrived).
+* **Leads.** Every brain follows whoever holds its lead as modern's `tickLeash` does: within six blocks it walks to
+  two blocks off and stands, overruling its goals' moves; from six to ten it is yanked; past ten the lead breaks.
+* **Rotation.** Only the motor and the look controller turn a body; anything else counts as a foreign write. Entity
+  code that turns the mob itself moves into the goal as `moveControl().face(...)`, or the body declares it with
+  `rotationOwnedByMobWhile`. A motor's pitch shows only with `headAlongBody`; otherwise the look controller has the
+  last word on pitch.
+* **1.7.10's block traces move their start.** `World.func_147447_a` and `rayTraceBlocks` step the start vector
+  they are given along the ray; pass a copy when the start is used afterwards, as for entity hits.
+* **Save state.** Mob Rewind's `MobRewindReloadGameTests` checks that each mob's own flags and counts load back as
+  saved; a key that deliberately doesn't goes on its list with the reason.
 
 ## Drafting a port
 
@@ -199,4 +227,5 @@ VERSION=0.1.0 ./gradlew runServer -PgameTests=alexsmobs
 
 ## Still to do
 
-* Each mob's own goals: about 290 TODO lines over 90 mobs, many of them small anonymous subclasses of shared goals.
+* Nothing for the mobs: Mob Rewind runs every one of Alex's Mobs' mobs on Behavioral, their own goals included.
+* The goals listed under Checking as not checked yet.

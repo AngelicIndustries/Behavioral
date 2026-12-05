@@ -1,12 +1,12 @@
 # Reviewing `porting-framework`
 
-The branch was written unsupervised, from `main` at 7daff3b, to make Behavioral a framework that vanilla's mobs and
-the Adventura Arcana pack's mobs can be ported to. If it doesn't hold up, `main` is the point to go back to. This
-page says what is on it, how to check it, and what it doesn't do.
+The branch was written unsupervised, from `main` at 7daff3b, to make Behavioral a framework that vanilla's mobs, the
+Adventura Arcana pack's mobs and Alex's Mobs can be ported to. If it doesn't hold up, `main` is the point to go back
+to. This page says what is on it, how to check it, and what it doesn't do.
 
 ## What is on it
 
-Over 40 commits, about 22,000 lines, most of them tests and ports. In order of dependence:
+About 110 commits, about 34,000 lines, most of them tests and ports. In order of dependence:
 
 | Part | What | Where |
 |---|---|---|
@@ -14,11 +14,12 @@ Over 40 commits, about 22,000 lines, most of them tests and ports. In order of d
 | Bridge | Any mob's own AI run inside a brain, its helper writes turned into channel requests; mobs that override their AI tick run that override | `host/LegacyAi.java` |
 | Navigation | Time-sliced A* over voxel cells with vanilla's rules, bodies of any size, climbing, flying, swimming, amphibious; a per-world search budget; a per-search cell cache | `core/nav/`, `entity/nav/` |
 | Decisions | A goal selector with vanilla's exact semantics, beside the activities, state machines and reflexes `main` had; goals other mods inject into vanilla mobs run in it | `core/decide/`, `vanilla/ai/Injected.java` |
-| Motors | Walking (vanilla's numbers), steering for flyers and swimmers, mob-specific channels | `entity/WalkMotor.java`, `entity/SteerMotor.java` |
+| Motors | Walking (vanilla's numbers), steering for flyers and swimmers, flight, hopping, aquatic and dolphin motors, an amphibious switch between two motors, mob-specific channels | `entity/*Motor.java` |
 | Vanilla ports | 27 native ports, every vanilla mob but the ender dragon, most with parity tests against vanilla | `vanilla/` |
-| Toolkit | Arenas, phases, minions, teleports, carrying, throwing and pulling, riding, leading shots, multipart bodies, foraging, block edits, doors, damage filters, variants, squads, world senses | `entity/act/`, `entity/body/`, `core/steer/` |
+| Toolkit | Arenas, phases, minions, teleports, carrying, throwing and pulling, riding, leads, leading shots, multipart bodies, foraging, block edits, doors, damage filters, variants, squads, world senses | `entity/act/`, `entity/body/`, `entity/Leash.java`, `core/steer/` |
 | Literature | Couzin flocking, economic escape, proportional navigation, context steering, correlated random walks, with statistical tests | `core/steer/`, `research/LITERATURE.md` |
 | Backports | Modern goals and modern brains (memories with expiry, sensors, activities, schedules) on 1.7.10 mobs | `compat/modern/` |
+| Alex's Mobs | Its shared goals and mob helpers as adapters; Mob Rewind runs all of Alex's Mobs' mobs on them | `compat/alexsmobs/`, `docs/ALEXS_MOBS.md` |
 | Tuning, saving | JSON-tuned parameters with `/behavioral reload`; versioned saved memory | `core/tune/`, `entity/MemoryCodec.java` |
 | Testing | A game test runner with scripted real players, lanes, and parity by mean and standard error | `gametest/` |
 | Survey | `/behavioral survey`: every registered mob's AI path, goals, helpers, overrides, self-turning (from bytecode), parts and a suggested route; the pack's 528 mobs inventoried | `command/Survey.java`, `research/PACK_INVENTORY.md` |
@@ -29,11 +30,11 @@ route, `research/ECS_STUDY.md` why there is no ECS.
 
 ## How to check it
 
-* Unit tests (173, Minecraft-free core plus the memory codec): `./gradlew test`.
-* Game tests (79, headless server, fresh world each run, about 30 minutes): `./gradlew runServer -PgameTests`, or
+* Unit tests (187, Minecraft-free core plus the memory codec): `./gradlew test`.
+* Game tests (144, headless server, fresh world each run, about 30 minutes): `./gradlew runServer -PgameTests`, or
   a comma-separated list of name prefixes such as `-PgameTests=zombie,village`. Results and parity numbers are in
   the log and `run/gametest/gametest-results/parity.txt`; a failing test leaves each mob's trace in
-  `run/gametest/logs/behavioral/gametest/`. The last full run passed all 78 then on the branch; the survey's test was added after.
+  `run/gametest/logs/behavioral/gametest/`. The last full run, on 2026-12-05, passed all 144 without a retry.
 * In the pack: put the jar in, then `/behavioral replace all on`, `/behavioral bridge <mob>` for mod mobs, and
   `/behavioral report` for costs and foreign writes. Checked through the harness pack instance: 30 brains, ported
   vanilla mobs and bridged ones from six mods, cost 1.4 ms a tick together with no foreign writes and no errors.
@@ -50,8 +51,8 @@ route, `research/ECS_STUDY.md` why there is no ECS.
 ## Known limits
 
 * The ender dragon stays vanilla: its own update has no AI tick to replace.
-* Parity is measured within 1.7.10 only; the 1.20.1 recorder for comparing backports with their modern originals
-  isn't started.
+* Parity is measured within 1.7.10 only. The 1.20.1 recorder's traces of Alex's Mobs (`research/AM_TRACES.md`) show
+  what the originals did, as a reference rather than a pass mark.
 * Path searches that vanilla-style goals need at once (as vanilla's navigator does them) can still cost a few
   milliseconds in hard terrain; sliced searches share the world budget.
 * Goals a mod adds from a vanilla mob's constructor can't be told from vanilla's, and so are replaced by the port

@@ -1,7 +1,7 @@
 # Behavioral
 
 An entity AI framework for Minecraft 1.7.10, built to make complex mob behaviour easy to define and modern
-mob mods easy to backport. Mob Rewind will be rebuilt on top of it.
+mob mods easy to backport. Mob Rewind, a backport of Alex's Mobs, runs on it.
 
 Status: work in progress. The decision layer, navigation, AI replacement for any mob class and native ports of
 vanilla's mobs exist; see [`docs/PORTING.md`](docs/PORTING.md).
