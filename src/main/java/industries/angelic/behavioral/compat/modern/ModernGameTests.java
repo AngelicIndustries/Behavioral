@@ -391,4 +391,30 @@ public final class ModernGameTests {
             .waitUntil("it targets the player", () -> giant.getAttackTarget() == player.entity(), 150)
             .succeed();
     }
+
+    /**
+     * Modern's ground move control drives a walker on toward a wanted position until it is all but there; a goal that
+     * steers by wanted positions alone, as a breath-air fallback does, ends on the point, not a body's width short.
+     */
+    @GameTest(timeout = 200, description = "a walker steered only by wanted positions walks onto the point")
+    public static void walkersReachWantedPositions(TestContext t) {
+        t.player("Watcher", 0, 12)
+            .gameMode(WorldSettings.GameType.CREATIVE);
+        EntityTestGazelle gazelle = t.spawn(EntityTestGazelle::new, 0, 0);
+        t.turnOff(gazelle, "wander");
+        double x = t.x(6), z = t.z(0);
+        double[] closest = { Double.MAX_VALUE };
+        t.sequence()
+            .waitUntil("its controls are up", () -> Controls.of(gazelle) != null, 20)
+            .waitUntil("it has walked on and stopped", () -> {
+                Controls.of(gazelle)
+                    .move()
+                    .setWantedPosition(x, t.y(0), z, 1.0D);
+                double distance = Math.hypot(gazelle.posX - x, gazelle.posZ - z);
+                closest[0] = Math.min(closest[0], distance);
+                return gazelle.ticksExisted > 120;
+            }, 150)
+            .then(() -> t.check(closest[0] < 0.5, "it stopped " + closest[0] + " from the point"))
+            .succeed();
+    }
 }

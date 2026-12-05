@@ -203,6 +203,8 @@ public final class Controls {
     public static final class MoveControl {
 
         private static final int HOLD = 20;
+        /** How near a walker on the ground comes to a wanted position, near enough not to circle it. */
+        private static final double GROUND_ARRIVAL = 0.1;
 
         private boolean wanted;
         private int age;
@@ -325,8 +327,10 @@ public final class Controls {
             double dx = x - mob.posX;
             double dy = y - mob.posY;
             double dz = z - mob.posZ;
-            // Alex's Mobs' flight controller arrives within the body's box size, the mean of its sides.
-            double size = Double.isNaN(arrival) ? Math.max(0.5, (2 * mob.width + mob.height) / 3.0) : arrival;
+            // Alex's Mobs' flight controller arrives within the body's box size, the mean of its sides; modern's ground
+            // move control drives a walker on until it is all but on the point.
+            double size = !Double.isNaN(arrival) ? arrival
+                : mob.onGround && !mob.isInWater() ? GROUND_ARRIVAL : Math.max(0.5, (2 * mob.width + mob.height) / 3.0);
             if ((mob.onGround || mob.isInWater()) && ++age > HOLD) {
                 wanted = false;
                 return null;
