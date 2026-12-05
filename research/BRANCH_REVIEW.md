@@ -37,7 +37,10 @@ route, `research/ECS_STUDY.md` why there is no ECS.
   `run/gametest/logs/behavioral/gametest/`. The last full run, on 2026-12-05, passed all 144 without a retry.
 * In the pack: put the jar in, then `/behavioral replace all on`, `/behavioral bridge <mob>` for mod mobs, and
   `/behavioral report` for costs and foreign writes. Checked through the harness pack instance: 30 brains, ported
-  vanilla mobs and bridged ones from six mods, cost 1.4 ms a tick together with no foreign writes and no errors.
+  vanilla mobs and bridged ones from six mods, cost 1.4 ms a tick together with no foreign writes and no errors. With
+  Mob Rewind, on 2026-12-05: 260 calm mobs in a pen (228 of Alex's Mobs' and 32 vanilla ports) cost 4.2 ms a tick
+  together, the slowest tick 7.3 ms, and the Overworld kept 20 TPS at 7.6 ms a tick (1.9 ms before them); a mixed
+  crowd of 272 that fought fell to 87 brains in 30 seconds, costing 3.1 ms. No foreign writes, no errors.
 * Visual check: `/behavioral banners` names each brain's mob and state above it.
 
 ## What to look at first
