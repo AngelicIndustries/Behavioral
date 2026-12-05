@@ -6,10 +6,10 @@ to backport.
 [![hub](images/badges/github.png)](https://github.com/AngelicIndustries/Behavioral/releases)
 ![forge](images/badges/forge.png)
 [![maven](images/badges/maven.png)](https://maven.angelic.industries/#/releases/industries/angelic/behavioral/Behavioral)
+[![67](images/badges/67.png)](https://67minecraft.com/mod/behavioral)
 [![cord](images/badges/cord.png)](https://discord.gg/xAWCqGrguG)
 
 <!-- Not published yet
-[![67](images/badges/67.png)](https://67minecraft.com/mod/behavioral)
 [![curse](images/badges/curse.png)](https://www.curseforge.com/minecraft/mc-mods/behavioral)
 [![modrinth](images/badges/modrinth.png)](https://modrinth.com/mod/behavioral)
 -->
