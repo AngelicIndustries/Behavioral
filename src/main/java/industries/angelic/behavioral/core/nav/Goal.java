@@ -33,6 +33,32 @@ public interface Goal {
         };
     }
 
+    /**
+     * The cell a point is in, for bodies that move in three dimensions: within {@code radius} across, and a node's
+     * floor at most a block below the point, since a node is its cell's floor. Half a block below counts too.
+     */
+    static Goal inCell(double gx, double gy, double gz, double radius) {
+        double r2 = radius * radius;
+        return new Goal() {
+
+            @Override
+            public boolean reached(double x, double y, double z) {
+                double dx = x - gx;
+                double dz = z - gz;
+                double up = gy - y;
+                return dx * dx + dz * dz <= r2 && up >= -0.5 && up < 1.0;
+            }
+
+            @Override
+            public double estimate(double x, double y, double z) {
+                double dx = x - gx;
+                double dy = y - gy;
+                double dz = z - gz;
+                return Math.max(0, Math.sqrt(dx * dx + dy * dy + dz * dz) - radius - 1.0);
+            }
+        };
+    }
+
     /** At least {@code distance} from a point, for fleeing. */
     static Goal awayFrom(double fx, double fy, double fz, double distance) {
         return new Goal() {

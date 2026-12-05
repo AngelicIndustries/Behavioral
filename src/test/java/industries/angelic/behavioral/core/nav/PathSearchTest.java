@@ -421,4 +421,23 @@ public class PathSearchTest {
             far.path()
                 .endX() <= 32);
     }
+
+    /**
+     * A point floating just under the surface, at a block corner, is 0.9 above the floor of the top water cell, out of
+     * a 3D mover's 0.87 slack measured as a sphere: the search burns its budget. Navigator's goal for 3D movers takes
+     * the cell instead, and still ends at the point's own cell, not the one below, when the point is on a floor.
+     */
+    @Test
+    public void swimmersReachAPointJustUnderTheSurface() {
+        GridTerrain pool = new GridTerrain().fill(-20, 50, -20, 20, GROUND - 1, 20, Cell.WATER);
+        PathSearch sphere = search(pool, Free.swimmer(), 0, 55, 0, Goal.near(10.0, GROUND - 0.1, 10.0, 0.87));
+        assertEquals(PathSearch.State.PARTIAL, sphere.state());
+        PathSearch cell = search(pool, Free.swimmer(), 0, 55, 0, Goal.inCell(10.0, GROUND - 0.1, 10.0, 0.87));
+        assertEquals(PathSearch.State.FOUND, cell.state());
+        assertTrue(cell.expanded() < 500);
+        PathSearch floor = search(pool, Free.swimmer(), 0, 55, 0, Goal.inCell(10.5, GROUND - 1, 10.5, 0.87));
+        assertEquals(PathSearch.State.FOUND, floor.state());
+        Path path = floor.path();
+        assertEquals(GROUND - 1, path.y(path.length() - 1));
+    }
 }

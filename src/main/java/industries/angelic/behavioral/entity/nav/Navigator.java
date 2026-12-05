@@ -348,6 +348,10 @@ public final class Navigator {
         }
         if (mobility.threeDimensional()) {
             radius = Math.max(radius, CELL_SLACK);
+            // A node is its cell's floor, so a point anywhere in the cell can be a block above it; measured as a
+            // sphere from the floor, a point just under the surface is never reached and the search spends its
+            // whole budget.
+            return Goal.inCell(goalX, searchY, goalZ, radius);
         }
         return Goal.near(goalX, searchY, goalZ, radius);
     }
