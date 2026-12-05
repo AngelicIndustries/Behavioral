@@ -274,23 +274,28 @@ public final class DetailGameTests {
             .succeed();
     }
 
-    @GameTest(
-        timeout = 200,
-        description = "a dormant mob that can despawn keeps updating, so it despawns as in vanilla")
-    public static void despawnableMobsDontSleep(TestContext t) {
-        t.levelsOfDetail();
-        t.replace(VanillaReplacements.ZOMBIE);
+    /** A zombie that can despawn, as a naturally spawned one can; test mobs are spawned persistent. */
+    private static net.minecraft.entity.monster.EntityZombie despawnableZombie(TestContext t, double x, double z) {
         net.minecraft.entity.monster.EntityZombie zombie = t
-            .spawn(net.minecraft.entity.monster.EntityZombie::new, 0, 0);
-        // Test mobs are spawned persistent; this one must be able to despawn.
+            .spawn(net.minecraft.entity.monster.EntityZombie::new, x, z);
         net.minecraft.nbt.NBTTagCompound tag = new net.minecraft.nbt.NBTTagCompound();
         zombie.writeToNBT(tag);
         tag.setBoolean("PersistenceRequired", false);
         zombie.readFromNBT(tag);
         // Burning in daylight would hurt it, and a hurt mob thinks every tick.
         zombie.setCurrentItemOrArmor(4, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_helmet));
+        return zombie;
+    }
+
+    @GameTest(
+        timeout = 300,
+        description = "a dormant mob that can despawn sleeps too, yet despawns as soon as vanilla would")
+    public static void despawnableSleepersStillDespawn(TestContext t) {
+        t.levelsOfDetail();
+        t.replace(VanillaReplacements.ZOMBIE);
+        net.minecraft.entity.monster.EntityZombie zombie = despawnableZombie(t, 0, 0);
         // Past dormant range but within 128 blocks, where vanilla despawns a mob at once.
-        t.player("Watcher", 110, 0);
+        TestPlayer player = t.player("Watcher", 110, 0);
         UpdateCounter updates = counter(t, zombie);
         int[] mark = new int[1];
         t.sequence()
@@ -302,10 +307,41 @@ public final class DetailGameTests {
                     "110 blocks off, it isn't dormant");
                 mark[0] = updates.count;
             })
-            .waitTicks(40)
+            .waitTicks(60)
             .then(() -> {
                 int n = updates.count - mark[0];
-                t.check(n >= 38, "it updated only " + n + " times in 40 ticks");
+                t.check(n >= 2 && n <= 5, "asleep, it updated " + n + " times in 60 ticks, not about 3");
+                t.check(zombie.isEntityAlive(), "it despawned within 128 blocks of a player");
+                player.entity()
+                    .setPositionAndUpdate(t.x(140), t.y(0), t.z(0));
+            })
+            // Asleep, it would only notice at its next update, up to a second later.
+            .waitUntil("it despawns", () -> zombie.isDead, 3)
+            .succeed();
+    }
+
+    @GameTest(
+        timeout = 600,
+        description = "a horde of 300 despawnable zombies out of every player's range costs the server little")
+    public static void dormantHordesCostLittle(TestContext t) {
+        t.levelsOfDetail();
+        t.replace(VanillaReplacements.ZOMBIE);
+        for (int i = 0; i < 300; i++) despawnableZombie(t, (i % 20) - 10, (i / 20) - 8);
+        t.player("Watcher", 110, 0);
+        double[] millis = new double[2];
+        t.sequence()
+            .then(() -> Detail.enabled = false)
+            .waitTicks(140)
+            .then(() -> millis[0] = meanTickMillis())
+            .then(() -> Detail.enabled = true)
+            .waitTicks(140)
+            .then(() -> millis[1] = meanTickMillis())
+            .then(() -> {
+                industries.angelic.behavioral.Behavioral.LOG.info(
+                    "[gametest] 300 zombies 110 blocks from the player: {} ms a tick thinking every tick, {} ms dormant and asleep",
+                    String.format(java.util.Locale.ROOT, "%.2f", millis[0]),
+                    String.format(java.util.Locale.ROOT, "%.2f", millis[1]));
+                t.check(millis[1] < millis[0] / 2, "asleep they cost " + millis[1] + " against " + millis[0] + " ms");
             })
             .succeed();
     }

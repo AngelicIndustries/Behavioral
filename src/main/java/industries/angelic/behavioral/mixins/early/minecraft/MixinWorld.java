@@ -25,7 +25,7 @@ public abstract class MixinWorld {
         Hosts.removed(entity);
     }
 
-    /** A dormant mob that can't despawn skips its own update most ticks; see {@link Detail#sleeps}. */
+    /** A dormant mob skips its own update most ticks; see {@link Detail#sleeps}. */
     @WrapWithCondition(
         method = "updateEntityWithOptionalForce",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;onUpdate()V"))

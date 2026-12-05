@@ -24,12 +24,12 @@ less. `entity/Detail.java` holds the levels.
 * **Tests:** the game-test runner turns levels of detail off, since tests watch mobs from wherever their players
   stand; `TestContext.levelsOfDetail()` turns them on for one test. `-PgameTests=detail` runs their own tests.
 
-* **Sleeping:** a dormant mob that can't despawn, such as an animal, a pet or a named mob, also skips its whole
-  update most ticks, movement, collisions and its own timers included, as Spigot's entity activation range skips far
-  entities. It updates in full once a second, so its brain notices a player coming, and whenever it burns, is hurt,
-  has a potion effect, moves fast or is engaged; babies keep growing up on time. Despawnable mobs keep updating, so
-  vanilla despawning, and with it the mob caps near players, stays as it is. `dormantSleep` in the `detail` category
-  turns it off.
+* **Sleeping:** a dormant mob also skips its whole update most ticks, movement, collisions and its own timers
+  included, as Spigot's entity activation range skips far entities. It updates in full once a second, so its brain
+  notices a player coming, and whenever it burns, is hurt, has a potion effect, moves fast or is engaged; babies keep
+  growing up on time. A despawnable mob still ages and checks for players every tick while it sleeps, so vanilla
+  despawning, and with it the mob caps near players, keeps its pace. `dormantSleep` in the `detail` category turns
+  sleeping off.
 
 ## Measured
 
@@ -39,6 +39,7 @@ less. `entity/Detail.java` holds the levels.
 |---|---|---|
 | 70 blocks off (far) | about 3.75 ms a tick | about 2.4 ms |
 | 150 blocks off (dormant, asleep) | about 3.8 ms a tick | about 0.85 ms |
+| 110 blocks off, 300 despawnable zombies (dormant, asleep) | about 3.2 ms a tick | about 0.85 ms |
 
 Far mobs still pay for their own update: movement, collisions and timers. Asleep, a mob costs almost nothing until a
 player comes within 96 blocks.

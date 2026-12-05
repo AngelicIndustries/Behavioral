@@ -68,7 +68,7 @@ public class Config {
             "dormantSleep",
             detail,
             true,
-            "Dormant mobs that can't despawn also skip most of their own update, waking once a second and whenever they burn, are hurt, have a potion effect or move fast. Despawnable mobs keep updating, so despawning and mob caps are unchanged.");
+            "Dormant mobs also skip most of their own update, waking once a second and whenever they burn, are hurt, have a potion effect or move fast. Despawnable ones still age and check for players every tick, so despawning and mob caps are unchanged.");
 
         if (config.hasChanged()) {
             config.save();
