@@ -38,8 +38,9 @@ public class TryFindWaterGoal<E extends EntityLiving> extends ModernGoal<E> {
             for (int dx = -2; dx <= 2; dx++) {
                 for (int dz = -2; dz <= 2; dz++) {
                     // A fish stranded at the edge of the loaded world mustn't load chunks to look.
-                    if (mob.worldObj.blockExists(x + dx, y + dy, z + dz) && mob.worldObj.getBlock(x + dx, y + dy, z + dz)
-                        .getMaterial() == Material.water) {
+                    if (mob.worldObj.blockExists(x + dx, y + dy, z + dz)
+                        && mob.worldObj.getBlock(x + dx, y + dy, z + dz)
+                            .getMaterial() == Material.water) {
                         double distance = dx * dx + dy * dy + dz * dz;
                         if (distance < best) {
                             best = distance;
