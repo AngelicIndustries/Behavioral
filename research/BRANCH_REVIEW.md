@@ -24,7 +24,7 @@ About 110 commits, about 34,000 lines, most of them tests and ports. In order of
 | Testing | A game test runner with scripted real players, lanes, and parity by mean and standard error | `gametest/` |
 | Survey | `/behavioral survey`: every registered mob's AI path, goals, helpers, overrides, self-turning (from bytecode), parts and a suggested route; the pack's 528 mobs inventoried | `command/Survey.java`, `research/PACK_INVENTORY.md` |
 
-`docs/PORTING.md` is the guide, `research/FRAMEWORK_BRIEF.md` section 9 the status by phase,
+`wiki/Porting.md` is the guide, `research/FRAMEWORK_BRIEF.md` section 9 the status by phase,
 `research/PORTING_SURVEY.md` the pack's needs and where each stands, `research/PACK_INVENTORY.md` every pack mob by
 route, `research/ECS_STUDY.md` why there is no ECS.
 
@@ -49,7 +49,7 @@ route, `research/ECS_STUDY.md` why there is no ECS.
    vanilla port follows.
 2. `host/LegacyAi.java` with `mixins/early/minecraft/MixinEntityLivingBase.java`: how a brain takes over a mob.
 3. `core/decide/GoalSelector.java`: vanilla's selection rules, kept exact.
-4. `docs/PORTING.md`, sections "Three routes" and "Checking a port".
+4. `wiki/Porting.md`, sections "Three routes" and "Checking a port".
 
 ## Known limits
 
@@ -60,7 +60,7 @@ route, `research/ECS_STUDY.md` why there is no ECS.
   milliseconds in hard terrain; sliced searches share the world budget.
 * Goals a mod adds from a vanilla mob's constructor can't be told from vanilla's, and so are replaced by the port
   like vanilla's own.
-* Ports aim at what players expect rather than vanilla's bugs; where they differ for the better, `docs/PORTING.md`
+* Ports aim at what players expect rather than vanilla's bugs; where they differ for the better, `wiki/Porting.md`
   lists it under "Improvements".
 * Bridged mod mobs run their own code, so their cost and quirks are theirs: a bridged Twilight Forest naga can take
   40 ms in a tick.
