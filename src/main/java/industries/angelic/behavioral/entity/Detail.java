@@ -2,8 +2,13 @@ package industries.angelic.behavioral.entity;
 
 import java.util.List;
 
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityAgeable;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.player.EntityPlayer;
+
+import industries.angelic.behavioral.host.Hosts;
+import industries.angelic.behavioral.mixins.early.minecraft.AccessorEntityLiving;
 
 /**
  * How often a brain thinks: the level of detail of Sunshine-Hill's "LOD Trader". A mob that something happens to, or
@@ -30,6 +35,8 @@ public enum Detail {
     public static int nearRange = 48;
     /** Within this many blocks it thinks every fourth tick; past it, it goes dormant. */
     public static int farRange = 96;
+    /** Whether dormant mobs that can't despawn also skip most of their own update. */
+    public static boolean dormantSleep = true;
 
     /** Game ticks between thoughts. */
     public final int interval;
@@ -61,5 +68,37 @@ public enum Detail {
             || body.ridingEntity != null
             || body.getLeashed()
             || body.fallDistance > 1;
+    }
+
+    /**
+     * Whether a mob skips its own update this tick, movement, collisions and timers included, as Spigot's entity
+     * activation range skips far entities: a dormant mob that can't despawn does, waking once a second so its brain
+     * notices a player coming, and whenever it burns, is hurt, has a potion effect, moves fast or is engaged.
+     * Despawnable
+     * mobs keep updating, so vanilla despawning, and with it the mob caps, stays as it is. Babies keep growing up.
+     */
+    public static boolean sleeps(Entity entity) {
+        if (!enabled || !dormantSleep || !(entity instanceof EntityLiving) || entity.worldObj.isRemote) return false;
+        EntityLiving body = (EntityLiving) entity;
+        Brain<?> brain = Hosts.brainOf(body);
+        if (brain == null || brain.detail() != DORMANT
+            || brain.behavior()
+                .fullDetail())
+            return false;
+        if ((body.worldObj.getTotalWorldTime() + body.getEntityId()) % DORMANT.interval == 0) return false;
+        if (engaged(body) || body.isBurning()
+            || body.hurtResistantTime > 0
+            || !body.getActivePotionEffects()
+                .isEmpty()
+            || Math.abs(body.motionY) > 0.1
+            || body.motionX * body.motionX + body.motionZ * body.motionZ > 0.0025) return false;
+        if (((AccessorEntityLiving) body).behavioral$canDespawn() && !body.isNoDespawnRequired()) return false;
+        if (body instanceof EntityAgeable) {
+            EntityAgeable ageable = (EntityAgeable) body;
+            int age = ageable.getGrowingAge();
+            if (age < 0) ageable.setGrowingAge(age + 1);
+            else if (age > 0) ageable.setGrowingAge(age - 1);
+        }
+        return true;
     }
 }

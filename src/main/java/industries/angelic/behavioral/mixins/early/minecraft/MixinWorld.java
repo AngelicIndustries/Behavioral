@@ -8,6 +8,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import com.llamalad7.mixinextras.injector.WrapWithCondition;
+
+import industries.angelic.behavioral.entity.Detail;
 import industries.angelic.behavioral.host.Hosts;
 
 /**
@@ -20,5 +23,13 @@ public abstract class MixinWorld {
     @Inject(method = "onEntityRemoved", at = @At("HEAD"))
     private void behavioral$haltBrain(Entity entity, CallbackInfo ci) {
         Hosts.removed(entity);
+    }
+
+    /** A dormant mob that can't despawn skips its own update most ticks; see {@link Detail#sleeps}. */
+    @WrapWithCondition(
+        method = "updateEntityWithOptionalForce",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;onUpdate()V"))
+    private boolean behavioral$awake(Entity entity) {
+        return !Detail.sleeps(entity);
     }
 }

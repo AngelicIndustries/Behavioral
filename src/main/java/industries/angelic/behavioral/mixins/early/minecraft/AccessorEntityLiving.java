@@ -10,4 +10,7 @@ public interface AccessorEntityLiving {
 
     @Invoker("despawnEntity")
     void behavioral$despawnEntity();
+
+    @Invoker("canDespawn")
+    boolean behavioral$canDespawn();
 }

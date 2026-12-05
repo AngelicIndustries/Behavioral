@@ -223,4 +223,148 @@ public final class DetailGameTests {
             })
             .succeed();
     }
+
+    /** Counts a mob's updates by the living update event its own update posts. */
+    public static final class UpdateCounter {
+
+        private final net.minecraft.entity.EntityLiving mob;
+        private int count;
+
+        UpdateCounter(net.minecraft.entity.EntityLiving mob) {
+            this.mob = mob;
+        }
+
+        @cpw.mods.fml.common.eventhandler.SubscribeEvent
+        public void onUpdate(net.minecraftforge.event.entity.living.LivingEvent.LivingUpdateEvent event) {
+            if (event.entityLiving == mob) count++;
+        }
+    }
+
+    private static UpdateCounter counter(TestContext t, net.minecraft.entity.EntityLiving mob) {
+        UpdateCounter counter = new UpdateCounter(mob);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(counter);
+        t.onEnd(() -> net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(counter));
+        return counter;
+    }
+
+    @GameTest(
+        timeout = 300,
+        description = "a dormant animal skips most of its own update, and updates every tick with sleeping off")
+    public static void dormantAnimalsSleep(TestContext t) {
+        EntityCow cow = cow(t);
+        t.player("Watcher", 150, 0);
+        UpdateCounter updates = counter(t, cow);
+        int[] mark = new int[1];
+        t.onEnd(() -> Detail.dormantSleep = true);
+        t.sequence()
+            .waitTicks(30)
+            .then(() -> mark[0] = updates.count)
+            .waitTicks(60)
+            .then(() -> {
+                int n = updates.count - mark[0];
+                t.check(n >= 2 && n <= 5, "asleep, it updated " + n + " times in 60 ticks, not about 3");
+                Detail.dormantSleep = false;
+                mark[0] = updates.count;
+            })
+            .waitTicks(60)
+            .then(() -> {
+                int n = updates.count - mark[0];
+                t.check(n >= 58, "with sleeping off, it updated " + n + " times in 60 ticks");
+            })
+            .succeed();
+    }
+
+    @GameTest(
+        timeout = 200,
+        description = "a dormant mob that can despawn keeps updating, so it despawns as in vanilla")
+    public static void despawnableMobsDontSleep(TestContext t) {
+        t.levelsOfDetail();
+        t.replace(VanillaReplacements.ZOMBIE);
+        net.minecraft.entity.monster.EntityZombie zombie = t
+            .spawn(net.minecraft.entity.monster.EntityZombie::new, 0, 0);
+        // Test mobs are spawned persistent; this one must be able to despawn.
+        net.minecraft.nbt.NBTTagCompound tag = new net.minecraft.nbt.NBTTagCompound();
+        zombie.writeToNBT(tag);
+        tag.setBoolean("PersistenceRequired", false);
+        zombie.readFromNBT(tag);
+        // Burning in daylight would hurt it, and a hurt mob thinks every tick.
+        zombie.setCurrentItemOrArmor(4, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_helmet));
+        // Past dormant range but within 128 blocks, where vanilla despawns a mob at once.
+        t.player("Watcher", 110, 0);
+        UpdateCounter updates = counter(t, zombie);
+        int[] mark = new int[1];
+        t.sequence()
+            .waitTicks(30)
+            .then(() -> {
+                t.check(
+                    t.brain(zombie)
+                        .detail() == Detail.DORMANT,
+                    "110 blocks off, it isn't dormant");
+                mark[0] = updates.count;
+            })
+            .waitTicks(40)
+            .then(() -> {
+                int n = updates.count - mark[0];
+                t.check(n >= 38, "it updated only " + n + " times in 40 ticks");
+            })
+            .succeed();
+    }
+
+    @GameTest(timeout = 200, description = "a sleeping animal wakes when it is hurt")
+    public static void hurtSleepersWake(TestContext t) {
+        EntityCow cow = cow(t);
+        t.player("Watcher", 150, 0);
+        UpdateCounter updates = counter(t, cow);
+        int[] mark = new int[1];
+        t.sequence()
+            .waitTicks(30)
+            .then(() -> {
+                cow.attackEntityFrom(DamageSource.generic, 1);
+                mark[0] = updates.count;
+            })
+            .waitTicks(8)
+            .then(() -> {
+                int n = updates.count - mark[0];
+                t.check(n >= 7, "hurt, it updated " + n + " times in 8 ticks");
+            })
+            .succeed();
+    }
+
+    @GameTest(timeout = 200, description = "a sleeping calf still grows up on time")
+    public static void sleepingCalvesGrowUp(TestContext t) {
+        EntityCow cow = cow(t);
+        t.player("Watcher", 150, 0);
+        t.sequence()
+            .waitTicks(30)
+            .then(() -> cow.setGrowingAge(-60))
+            .waitTicks(70)
+            .then(() -> t.check(!cow.isChild(), "it is still a calf, age " + cow.getGrowingAge()))
+            .succeed();
+    }
+
+    @GameTest(
+        timeout = 600,
+        description = "a crowd of 300 out of every player's range costs the server little with levels of detail on")
+    public static void dormantCrowdsCostLittle(TestContext t) {
+        t.levelsOfDetail();
+        t.replace(VanillaReplacements.COW);
+        for (int i = 0; i < 300; i++) t.spawn(EntityCow::new, (i % 20) - 10, (i / 20) - 8);
+        t.player("Watcher", 150, 0);
+        double[] millis = new double[2];
+        t.sequence()
+            .then(() -> Detail.enabled = false)
+            .waitTicks(140)
+            .then(() -> millis[0] = meanTickMillis())
+            .then(() -> Detail.enabled = true)
+            .waitTicks(140)
+            .then(() -> millis[1] = meanTickMillis())
+            .then(() -> {
+                industries.angelic.behavioral.Behavioral.LOG.info(
+                    "[gametest] 300 cows 150 blocks from the player: {} ms a tick thinking every tick, {} ms dormant and asleep",
+                    String.format(java.util.Locale.ROOT, "%.2f", millis[0]),
+                    String.format(java.util.Locale.ROOT, "%.2f", millis[1]));
+                t.check(millis[1] < millis[0] / 2, "asleep they cost " + millis[1] + " against " + millis[0] + " ms");
+            })
+            .succeed();
+    }
 }

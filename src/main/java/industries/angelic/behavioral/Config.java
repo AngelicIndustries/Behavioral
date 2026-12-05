@@ -64,6 +64,11 @@ public class Config {
             0,
             1024,
             "Blocks within which it thinks every fourth tick; past them it stands still and thinks once a second.");
+        industries.angelic.behavioral.entity.Detail.dormantSleep = config.getBoolean(
+            "dormantSleep",
+            detail,
+            true,
+            "Dormant mobs that can't despawn also skip most of their own update, waking once a second and whenever they burn, are hurt, have a potion effect or move fast. Despawnable mobs keep updating, so despawning and mob caps are unchanged.");
 
         if (config.hasChanged()) {
             config.save();

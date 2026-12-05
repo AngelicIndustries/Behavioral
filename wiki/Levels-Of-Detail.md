@@ -24,12 +24,21 @@ less. `entity/Detail.java` holds the levels.
 * **Tests:** the game-test runner turns levels of detail off, since tests watch mobs from wherever their players
   stand; `TestContext.levelsOfDetail()` turns them on for one test. `-PgameTests=detail` runs their own tests.
 
+* **Sleeping:** a dormant mob that can't despawn, such as an animal, a pet or a named mob, also skips its whole
+  update most ticks, movement, collisions and its own timers included, as Spigot's entity activation range skips far
+  entities. It updates in full once a second, so its brain notices a player coming, and whenever it burns, is hurt,
+  has a potion effect, moves fast or is engaged; babies keep growing up on time. Despawnable mobs keep updating, so
+  vanilla despawning, and with it the mob caps near players, stays as it is. `dormantSleep` in the `detail` category
+  turns it off.
+
 ## Measured
 
-300 ported cows 70 blocks from the only player, in the game-test world: about 3.5 ms a tick thinking every tick,
-about 2.2 ms with levels of detail. Most of what remains is the cows' own update: movement, collisions and timers.
+300 ported cows in the game-test world, LOD off against on (`-PgameTests=detail`):
 
-## Next
+| where the only player is | thinking every tick | with levels of detail |
+|---|---|---|
+| 70 blocks off (far) | about 3.75 ms a tick | about 2.4 ms |
+| 150 blocks off (dormant, asleep) | about 3.8 ms a tick | about 0.85 ms |
 
-Dormant mobs could also skip most of their entity update, as Spigot's entity activation range does, waking for
-fire, damage, timers and being pushed; that is where crowds far from players cost vanilla servers most.
+Far mobs still pay for their own update: movement, collisions and timers. Asleep, a mob costs almost nothing until a
+player comes within 96 blocks.
