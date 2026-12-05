@@ -403,4 +403,26 @@ public final class DetailGameTests {
             })
             .succeed();
     }
+
+    @GameTest(timeout = 200, description = "a mob is awake near a player and not once dormant, brain or no brain")
+    public static void awakeMeansNotDormant(TestContext t) {
+        EntityCow cow = cow(t);
+        // A vanilla mob with no brain.
+        net.minecraft.entity.passive.EntityPig pig = t.spawnVanilla(net.minecraft.entity.passive.EntityPig::new, 2, 0);
+        TestPlayer player = t.player("Watcher", 5, 0);
+        t.sequence()
+            .waitTicks(30)
+            .then(() -> {
+                t.check(Detail.awake(cow), "the cow isn't awake 5 blocks from a player");
+                t.check(Detail.awake(pig), "the pig isn't awake 5 blocks from a player");
+                player.entity()
+                    .setPositionAndUpdate(t.x(150), t.y(0), t.z(0));
+            })
+            .waitTicks(30)
+            .then(() -> {
+                t.check(!Detail.awake(cow), "the cow is awake 150 blocks from a player");
+                t.check(!Detail.awake(pig), "the pig is awake 150 blocks from a player");
+            })
+            .succeed();
+    }
 }

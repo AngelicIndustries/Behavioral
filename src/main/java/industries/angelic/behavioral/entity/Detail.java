@@ -59,6 +59,21 @@ public enum Detail {
     }
 
     /**
+     * Whether a mob is awake, not dormant: for other mods to count, such as a spawner keeping its caps to the mobs near
+     * players. A mob without a brain counts as awake within {@link #farRange} of a player; with levels of detail off,
+     * every mob is awake.
+     */
+    public static boolean awake(Entity entity) {
+        if (!enabled) return true;
+        Brain<?> brain = Hosts.brainOf(entity);
+        if (brain != null) return brain.detail() != DORMANT;
+        for (Object o : (List<?>) entity.worldObj.playerEntities) {
+            if (entity.getDistanceSqToEntity((EntityPlayer) o) <= (double) farRange * farRange) return true;
+        }
+        return false;
+    }
+
+    /**
      * Whether something happens to the mob that it must answer every tick: it has a target, was hurt, carries or rides
      * something, is led, or falls.
      */
