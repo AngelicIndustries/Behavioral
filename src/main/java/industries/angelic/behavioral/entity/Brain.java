@@ -88,6 +88,8 @@ public final class Brain<E extends EntityLiving> {
         for (Behavior.Binding<E, ?> binding : behavior.channels()) {
             bind(binding);
         }
+        Leash<E> leash = new Leash<>(entity, motor);
+        agent.addOverride(leash::request);
         agent.addSensor(ownershipCheck());
         agent.addSensor(this::perceive);
         for (Sensor<E> sensor : behavior.sensors()) {

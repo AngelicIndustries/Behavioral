@@ -212,4 +212,60 @@ public final class PetAndFarmGameTests {
             .then(() -> t.check(wolf.isSitting() && owner.distanceTo(wolf) > 15, "the wolf didn't stay"))
             .succeed();
     }
+
+    @GameTest(
+        timeout = 500,
+        description = "a replaced cow on a lead walks after its holder, stands two blocks off, is yanked back from eight and breaks loose past ten")
+    public static void leashedCowsFollowTheirHolder(TestContext t) {
+        t.replace(VanillaReplacements.COW);
+        TestPlayer holder = t.player("Holder", 0, 0);
+        EntityCow cow = t.spawn(EntityCow::new, 3, 0);
+        int[] stood = new int[1];
+        t.always(
+            "its brain runs",
+            () -> !t.brain(cow)
+                .hasFailed());
+        t.sequence()
+            .then(() -> cow.setLeashedToEntity(holder.entity(), true))
+            .then(() -> holder.walkTo(t.x(-10), t.z(0)))
+            .waitUntil("the holder walks off", () -> !holder.isWalking(), 150)
+            .waitUntil("the cow follows", () -> cow.getDistanceToEntity(holder.entity()) < 3, 150)
+            .waitTicks(10)
+            .waitUntil("it stands off, close but not on its holder, for two seconds", () -> {
+                double distance = cow.getDistanceToEntity(holder.entity());
+                t.check(distance > 1.2 && distance < 3.5, "it stood " + distance + " from its holder");
+                return ++stood[0] >= 40;
+            }, 45)
+            .then(
+                () -> holder.entity()
+                    .setPositionAndUpdate(cow.posX, t.y(0), cow.posZ + 8))
+            .waitUntil("it is pulled back to its holder", () -> cow.getDistanceToEntity(holder.entity()) < 3, 150)
+            .then(
+                () -> holder.entity()
+                    .setPositionAndUpdate(cow.posX, t.y(0), cow.posZ + 20))
+            .waitUntil("the lead breaks", () -> !cow.getLeashed(), 10)
+            .succeed();
+    }
+
+    @GameTest(timeout = 300, description = "a replaced cow tied to a fence walks to it and waits there")
+    public static void leashedCowsWalkToTheirFence(TestContext t) {
+        t.replace(VanillaReplacements.COW);
+        t.player("Watcher", 0, -12);
+        t.setBlock(0, 0, 0, net.minecraft.init.Blocks.fence);
+        EntityCow cow = t.spawn(EntityCow::new, 5, 0);
+        net.minecraft.entity.EntityLeashKnot[] knot = new net.minecraft.entity.EntityLeashKnot[1];
+        t.sequence()
+            .then(() -> {
+                knot[0] = net.minecraft.entity.EntityLeashKnot
+                    .func_110129_a(t.world(), (int) Math.floor(t.x(0)), (int) t.y(0), (int) Math.floor(t.z(0)));
+                cow.setLeashedToEntity(knot[0], true);
+            })
+            .waitUntil("it walks to the fence", () -> cow.getDistanceToEntity(knot[0]) < 3, 200)
+            .waitTicks(40)
+            .then(
+                () -> t.check(
+                    cow.getLeashed() && cow.getDistanceToEntity(knot[0]) < 3.5,
+                    "it wandered " + cow.getDistanceToEntity(knot[0]) + " off"))
+            .succeed();
+    }
 }

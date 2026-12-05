@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Random;
+import java.util.function.Consumer;
 
 import industries.angelic.behavioral.core.channel.Actuation;
 import industries.angelic.behavioral.core.memory.Memory;
@@ -15,7 +16,7 @@ import industries.angelic.behavioral.core.trace.Trace;
 /**
  * One entity's behaviour: its task tree, memory and channels. The host is whatever the tree acts on, normally the
  * entity itself. Each {@link #tick} runs in a fixed order: sensors update memory, the tree decides and submits
- * requests, then every bound channel commits exactly once.
+ * requests, overrides add theirs, then every bound channel commits exactly once.
  */
 public final class Agent<H> {
 
@@ -26,6 +27,7 @@ public final class Agent<H> {
     private final Random random;
     private final Task<H> root;
     private final List<Sensor<H>> sensors = new ArrayList<>();
+    private final List<Consumer<Agent<H>>> overrides = new ArrayList<>();
     private long tick;
     private boolean ticking;
 
@@ -65,6 +67,14 @@ public final class Agent<H> {
     }
 
     /** Sensors run in the order they were added. */
+    /**
+     * Adds requests the host makes over its behaviour each tick, after the tree and before the channels commit, such
+     * as a leash's pull. They submit straight to {@link #actuation()} and win by priority.
+     */
+    public void addOverride(Consumer<Agent<H>> override) {
+        overrides.add(Objects.requireNonNull(override, "override"));
+    }
+
     public void addSensor(Sensor<H> sensor) {
         sensors.add(Objects.requireNonNull(sensor, "sensor"));
     }
@@ -117,6 +127,9 @@ public final class Agent<H> {
             Status status = root.tick(this);
             if (status == Status.FAILURE) {
                 actuation.rollback(0, "root failed");
+            }
+            for (Consumer<Agent<H>> override : overrides) {
+                override.accept(this);
             }
             actuation.commit();
             return status;
