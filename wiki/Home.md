@@ -11,6 +11,7 @@ Mobs, runs on it.
 * [Porting](Porting.md): putting a mob on Behavioral, from bridging its own AI to a native port, and checking it.
 * [Porting Alex's Mobs](Alexs-Mobs.md): the modern and Alex's Mobs goal adapters, what they do differently, and
   pitfalls.
+* [Levels of detail](Levels-Of-Detail.md): far mobs thinking less often, and what it saves.
 * [Game tests](Game-Tests.md): writing and running in-world tests and parity tests.
 * [Building](Building.md): the build, and the version other mods build against.
 * [Research](Research.md): the design brief, the literature and the surveys behind the framework.
