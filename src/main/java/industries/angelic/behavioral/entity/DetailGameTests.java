@@ -1,11 +1,22 @@
 package industries.angelic.behavioral.entity;
 
+import java.util.EnumSet;
+
 import net.minecraft.entity.passive.EntityCow;
 import net.minecraft.util.DamageSource;
 
+import industries.angelic.behavioral.compat.modern.Flag;
+import industries.angelic.behavioral.compat.modern.ModernGoal;
+import industries.angelic.behavioral.compat.modern.ModernGoals;
+import industries.angelic.behavioral.core.motion.WalkProfile;
+import industries.angelic.behavioral.core.nav.Free;
+import industries.angelic.behavioral.core.node.Nodes;
+import industries.angelic.behavioral.entity.nav.NavProfile;
 import industries.angelic.behavioral.gametest.GameTest;
 import industries.angelic.behavioral.gametest.TestContext;
 import industries.angelic.behavioral.gametest.TestPlayer;
+import industries.angelic.behavioral.host.Hosts;
+import industries.angelic.behavioral.testmob.EntityTestBird;
 import industries.angelic.behavioral.vanilla.VanillaReplacements;
 
 public final class DetailGameTests {
@@ -145,6 +156,70 @@ public final class DetailGameTests {
                 t.check(
                     millis[1] < millis[0],
                     "levels of detail cost more: " + millis[1] + " against " + millis[0] + " ms");
+            })
+            .succeed();
+    }
+
+    /** Flies the bird to a point by its navigation. */
+    private static final class FlyTo extends ModernGoal<EntityTestBird> {
+
+        private final double x, y, z;
+
+        FlyTo(String path, double x, double y, double z) {
+            super(path, NavProfile.of(Free.flyer()));
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            setFlags(EnumSet.of(Flag.MOVE));
+        }
+
+        @Override
+        public boolean canUse() {
+            return true;
+        }
+
+        @Override
+        public void tick() {
+            navigation().moveTo(x, y, z, 1.0D);
+        }
+    }
+
+    @GameTest(
+        timeout = 300,
+        description = "a far flyer keeps flying between its thoughts and gets where it is going as fast")
+    public static void farFlyersKeepFlying(TestContext t) {
+        t.levelsOfDetail();
+        EntityTestBird bird = t.spawn(EntityTestBird::new, -10, 0);
+        bird.setFlying(true);
+        bird.setPosition(bird.posX, bird.posY + 3, bird.posZ);
+        t.player("Watcher", 70, 0);
+        double x = t.x(10), y = t.y(3), z = t.z(0);
+        Hosts.drive(
+            bird,
+            Behavior.builder(
+                Nodes.parallel(
+                    "ai",
+                    ModernGoals.<EntityTestBird>goalSelector()
+                        .add(1, "flyTo", p -> new FlyTo(p, x, y, z))
+                        .build(),
+                    ModernGoals.controls()))
+                .walk(WalkProfile.NATURAL)
+                .motor(FlightMotor.of(FlightMotor.Profile.hovering(0.8F, 20F)))
+                .build());
+        int[] grounded = new int[1];
+        boolean[] far = new boolean[1];
+        t.always("tracking", () -> {
+            if (bird.onGround) grounded[0]++;
+            far[0] |= t.brain(bird)
+                .detail() == Detail.FAR;
+            return true;
+        });
+        t.sequence()
+            // About 140 ticks; a bird that only held its inputs between thoughts took 340.
+            .waitUntil("the bird gets there at its usual pace", () -> bird.getDistanceSq(x, y, z) < 2.25, 220)
+            .then(() -> {
+                t.check(far[0], "it never thought at the far level");
+                t.check(grounded[0] < 20, "the bird sat on the ground for " + grounded[0] + " ticks");
             })
             .succeed();
     }
