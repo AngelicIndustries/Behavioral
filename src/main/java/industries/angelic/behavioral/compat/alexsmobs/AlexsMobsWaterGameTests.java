@@ -673,4 +673,38 @@ public final class AlexsMobsWaterGameTests {
             })
             .succeed();
     }
+
+    /**
+     * An amphibious body idling on a pond floor must settle on one motor, not trade the walker's float impulse and the
+     * swimmer's rest back and forth every tick as the bottom comes and goes under it.
+     */
+    @GameTest(timeout = 200, description = "an amphibious pig idling on a pond floor settles on one motor")
+    public static void amphibiousBodiesSettleOnTheBottom(TestContext t) {
+        pool(t);
+        EntityPig pig = t.spawnAt(EntityPig::new, 0, 0, 0, false);
+        boolean[] swimming = new boolean[1];
+        int[] flips = new int[1];
+        int[] ticks = new int[1];
+        t.sequence()
+            .then(
+                () -> Hosts.drive(
+                    pig,
+                    Behavior.builder(
+                        Nodes.parallel(
+                            "ai",
+                            ModernGoals.<EntityPig>goalSelector()
+                                .build(),
+                            ModernGoals.controls()))
+                        .walk(WalkProfile.NATURAL)
+                        .motor(SwitchMotor.amphibious(SteerMotor.Profile.SWIMMER))
+                        .build()))
+            .waitUntil("it idles for five seconds", () -> {
+                boolean now = pig.isInWater() && !pig.onGround;
+                if (ticks[0] > 0 && now != swimming[0]) flips[0]++;
+                swimming[0] = now;
+                return ++ticks[0] >= 100;
+            }, 110)
+            .then(() -> t.check(flips[0] <= 10, "its motor switched " + flips[0] + " times in 100 ticks"))
+            .succeed();
+    }
 }

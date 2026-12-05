@@ -229,4 +229,43 @@ public final class AlexsMobsFlightGameTests {
             })
             .succeed();
     }
+
+    /**
+     * A climbing hoverer's motor tilts its body and its look controller levels it again in the same tick, so the look
+     * has the last word: the pitch stays level and steady, never flicking between the two. Mobs that should show the
+     * motor's tilt use {@code headAlongBody()}.
+     */
+    @GameTest(timeout = 200, description = "a climbing hoverer's pitch is the look controller's, level and steady")
+    public static void climbingFlyersPitchSteadily(TestContext t) {
+        EntityTestBird bird = t.spawn(EntityTestBird::new, -4, 0);
+        bird.setFlying(true);
+        double x = t.x(4), y = t.y(9), z = t.z(0);
+        float[] last = { Float.NaN, Float.NaN };
+        int[] flips = new int[1];
+        int[] ticks = new int[1];
+        float[] peak = new float[1];
+        t.always("tracking", () -> {
+            float pitch = bird.rotationPitch;
+            if (!Float.isNaN(last[1])) {
+                float before = last[1] - last[0], now = pitch - last[1];
+                if (Math.abs(before) > 1 && Math.abs(now) > 1 && Math.signum(before) != Math.signum(now)) flips[0]++;
+            }
+            last[0] = last[1];
+            last[1] = pitch;
+            peak[0] = Math.max(peak[0], Math.abs(pitch));
+            return true;
+        });
+        t.sequence()
+            .then(
+                () -> Hosts.drive(
+                    bird,
+                    brain(AIR.direct(), FlightMotor.of(FlightMotor.Profile.hovering(0.8F, 20F)), x, y, z, true)))
+            .waitUntil("it climbs for two seconds", () -> ++ticks[0] >= 40, 50)
+            .then(() -> {
+                t.check(flips[0] <= 2, "its pitch flicked back and forth " + flips[0] + " times");
+                t.check(peak[0] <= 1, "its pitch reached " + peak[0] + " though nothing looked up");
+                t.check(bird.posY > t.y(5), "it didn't climb");
+            })
+            .succeed();
+    }
 }
