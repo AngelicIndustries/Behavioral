@@ -417,4 +417,31 @@ public final class ModernGameTests {
             .then(() -> t.check(closest[0] < 0.5, "it stopped " + closest[0] + " from the point"))
             .succeed();
     }
+
+    /** A body shoved back off its path's last node, as by a crowd or a current, hasn't got there. */
+    @GameTest(timeout = 200, description = "a walker pushed back from the point it is going to doesn't count as there")
+    public static void shovedWalkersHaveNotArrived(TestContext t) {
+        t.player("Watcher", 0, 12)
+            .gameMode(WorldSettings.GameType.CREATIVE);
+        EntityTestGazelle gazelle = t.spawn(EntityTestGazelle::new, 0, 0);
+        t.turnOff(gazelle, "wander");
+        double x = t.x(2), z = t.z(0);
+        int[] pushed = new int[1];
+        t.sequence()
+            .waitUntil("its controls are up", () -> Controls.of(gazelle) != null, 20)
+            .then(
+                () -> Controls.of(gazelle)
+                    .navigation()
+                    .moveTo(x, t.y(0), z, 0.6D))
+            .waitUntil("it is pushed back for three seconds", () -> {
+                if (Math.hypot(gazelle.posX - x, gazelle.posZ - z) < 1.4) gazelle.motionX = -0.2;
+                t.check(
+                    !Controls.of(gazelle)
+                        .navigation()
+                        .isDone() || Math.hypot(gazelle.posX - x, gazelle.posZ - z) < 0.6,
+                    "it counted as there " + Math.hypot(gazelle.posX - x, gazelle.posZ - z) + " away");
+                return ++pushed[0] >= 60;
+            }, 80)
+            .succeed();
+    }
 }

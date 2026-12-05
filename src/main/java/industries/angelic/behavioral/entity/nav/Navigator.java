@@ -234,8 +234,8 @@ public final class Navigator {
 
     /**
      * Whether the body, on the last node of its path to a point, has run past the point within 1.5 blocks and is moving
-     * away from it. A fast body that can't turn on the spot then counts as there, as modern versions count a waypoint
-     * passed, instead of circling back to stand on it and searching again each time it misses.
+     * away from it forwards. A fast body that can't turn on the spot then counts as there, as modern versions count a
+     * waypoint passed, instead of circling back to stand on it and searching again each time it misses.
      */
     private boolean passedGoal(EntityLiving body) {
         if (followed != null || within <= 0
@@ -250,7 +250,11 @@ public final class Navigator {
             return false;
         }
         double speed = Math.sqrt(body.motionX * body.motionX + body.motionZ * body.motionZ);
-        return speed > 0.05 && body.motionX * dx + body.motionZ * dz < 0;
+        // Running past, it moves the way it faces, even while turning back; shoved back by a crowd or a current, it
+        // moves backwards.
+        double yaw = Math.toRadians(body.rotationYaw);
+        return speed > 0.05 && body.motionX * dx + body.motionZ * dz < 0
+            && -Math.sin(yaw) * body.motionX + Math.cos(yaw) * body.motionZ > 0;
     }
 
     /**
