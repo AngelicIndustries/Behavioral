@@ -64,6 +64,7 @@ public final class GameTestRunner {
     private GameTests.Definition definition;
     private TestContext context;
     private long startedNanos;
+    private static boolean detailWasEnabled;
     private final List<String> parityLines = new ArrayList<>();
     private int pause;
 
@@ -109,6 +110,7 @@ public final class GameTestRunner {
             return false;
         }
         active = new GameTestRunner(tests, reporter, headless);
+        detailWasEnabled = industries.angelic.behavioral.entity.Detail.enabled;
         active.say(
             EnumChatFormatting.YELLOW + "Running "
                 + tests.size()
@@ -180,6 +182,9 @@ public final class GameTestRunner {
 
     private void begin(GameTests.Definition next) {
         definition = next;
+        // Tests watch mobs from wherever their players stand, often far off or with none: brains think every tick
+        // unless a test turns levels of detail on.
+        industries.angelic.behavioral.entity.Detail.enabled = false;
         if (headless) {
             clearWeather();
         }
@@ -251,6 +256,7 @@ public final class GameTestRunner {
 
     private void finish() {
         active = null;
+        industries.angelic.behavioral.entity.Detail.enabled = detailWasEnabled;
         buildArena();
         int failures = 0;
         List<String> flaky = new ArrayList<>();

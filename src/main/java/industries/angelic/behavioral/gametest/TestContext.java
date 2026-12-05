@@ -164,6 +164,11 @@ public final class TestContext {
             .findKey(key) != null;
     }
 
+    /** Turns levels of detail on for this test; the runner turns them off for every other test. */
+    public void levelsOfDetail() {
+        industries.angelic.behavioral.entity.Detail.enabled = true;
+    }
+
     /** Turns an activity off for this entity, if it is on. */
     public void turnOff(Entity entity, String activity) {
         Brain<?> brain = brain(entity);

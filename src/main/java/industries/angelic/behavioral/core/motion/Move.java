@@ -138,6 +138,29 @@ public final class Move {
             arriving);
     }
 
+    /** The same request without its jump, to repeat it on later ticks without hopping each time. */
+    public Move withoutJump() {
+        if (!jump) {
+            return this;
+        }
+        return new Move(
+            towardPoint,
+            yaw,
+            pitch,
+            x,
+            y,
+            z,
+            speed,
+            strafe,
+            false,
+            facing,
+            launchX,
+            launchY,
+            launchZ,
+            forwardInput,
+            arriving);
+    }
+
     /**
      * The same request, on the tick the body gets where it was sent: a flight controller brakes rather than pushes on,
      * as Alex's Mobs' does on arrival.

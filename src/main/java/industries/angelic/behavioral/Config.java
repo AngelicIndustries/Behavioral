@@ -47,6 +47,24 @@ public class Config {
                 1000000,
                 "Path search nodes each world may expand per tick, shared by its mobs; a crowd that searches at once takes turns. 0 for no limit."));
 
+        String detail = "detail";
+        config.getCategory(detail)
+            .setComment(
+                "Levels of detail: brains far from every player think less often, keeping their mobs moving as they last decided, and stand still out of everyone's sight. Mobs with a target, hurt, ridden, led or falling always think every tick.");
+        industries.angelic.behavioral.entity.Detail.enabled = config
+            .getBoolean("enabled", detail, true, "Think less often far from players.");
+        industries.angelic.behavioral.entity.Detail.fullRange = config
+            .getInt("fullRange", detail, 24, 0, 1024, "Blocks from a player within which a brain thinks every tick.");
+        industries.angelic.behavioral.entity.Detail.nearRange = config
+            .getInt("nearRange", detail, 48, 0, 1024, "Blocks within which it thinks every other tick.");
+        industries.angelic.behavioral.entity.Detail.farRange = config.getInt(
+            "farRange",
+            detail,
+            96,
+            0,
+            1024,
+            "Blocks within which it thinks every fourth tick; past them it stands still and thinks once a second.");
+
         if (config.hasChanged()) {
             config.save();
         }

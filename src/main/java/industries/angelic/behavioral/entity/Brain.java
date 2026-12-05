@@ -67,6 +67,8 @@ public final class Brain<E extends EntityLiving> {
     private float committedYaw;
     private float committedHeadYaw;
     private float committedPitch;
+    private Detail detail = Detail.FULL;
+    private long nextDetailCheck;
 
     public Brain(E entity, Behavior<E> behavior) {
         this.entity = entity;
@@ -128,6 +130,18 @@ public final class Brain<E extends EntityLiving> {
         if (failed) {
             return;
         }
+        if (!thinksNow()) {
+            if (detail != Detail.DORMANT) {
+                checkOwnership();
+                // Steering on as last decided, without repeating a launch or a hop.
+                agent.actuation()
+                    .recommit(Walker.MOVE, move -> move.isLaunch() ? null : move.withoutJump());
+                agent.actuation()
+                    .recommit(Walker.LOOK, look -> look);
+                noteCommitted();
+            }
+            return;
+        }
         long started = System.nanoTime();
         try {
             agent.tick();
@@ -142,12 +156,48 @@ public final class Brain<E extends EntityLiving> {
             peakNanos = spent;
             peakTick = agent.currentTick();
         }
+        noteCommitted();
+        publish();
+        if (detail == Detail.DORMANT) {
+            // Thinking once a second, it would walk blind on what it decided until the next thought.
+            rest();
+        }
+    }
+
+    /** Remembers how the channels left the body, so the next tick can tell whether anything else changed it. */
+    private void noteCommitted() {
         hasCommitted = true;
         mobTurnedIt = behavior.ownsRotation(entity);
         committedYaw = entity.rotationYaw;
         committedHeadYaw = entity.rotationYawHead;
         committedPitch = entity.rotationPitch;
-        publish();
+    }
+
+    /** How often the brain thinks now. */
+    public Detail detail() {
+        return detail;
+    }
+
+    /**
+     * Whether the brain thinks this tick, by its {@link Detail}. Between thoughts its motor and look controller get
+     * their last requests again; a dormant brain clears its body's inputs instead, so its mob stands still.
+     */
+    private boolean thinksNow() {
+        if (!Detail.enabled || behavior.fullDetail() || !events.isEmpty() || Detail.engaged(entity)) {
+            detail = Detail.FULL;
+            return true;
+        }
+        long now = entity.worldObj.getTotalWorldTime();
+        if (now >= nextDetailCheck) {
+            Detail was = detail;
+            detail = Detail.byDistance(entity);
+            // Once a second; brains spawned at different times measure in different ticks.
+            nextDetailCheck = now + 20;
+            if (detail == Detail.DORMANT && was != Detail.DORMANT) {
+                rest();
+            }
+        }
+        return (now + entity.getEntityId()) % detail.interval == 0;
     }
 
     /** Queues an event, such as {@link Hurt}, for the event senses at the start of the next tick. */
@@ -466,21 +516,24 @@ public final class Brain<E extends EntityLiving> {
     }
 
     private Sensor<E> ownershipCheck() {
-        return a -> {
-            // Riding, the mount turns it; ridden by a player, the rider steers it as vanilla's horses are steered.
-            if (!hasCommitted || entity.ridingEntity != null
-                || entity.riddenByEntity instanceof net.minecraft.entity.player.EntityPlayer
-                || !behavior.checksRotation()
-                || mobTurnedIt
-                || behavior.ownsRotation(entity)) {
-                return;
-            }
-            check("rotationYaw", committedYaw, entity.rotationYaw);
-            if (behavior.checksHead()) {
-                check("rotationYawHead", committedHeadYaw, entity.rotationYawHead);
-                check("rotationPitch", committedPitch, entity.rotationPitch);
-            }
-        };
+        return a -> checkOwnership();
+    }
+
+    /** Counts a change to the body's rotation made since the channels last committed by anything but them. */
+    private void checkOwnership() {
+        // Riding, the mount turns it; ridden by a player, the rider steers it as vanilla's horses are steered.
+        if (!hasCommitted || entity.ridingEntity != null
+            || entity.riddenByEntity instanceof net.minecraft.entity.player.EntityPlayer
+            || !behavior.checksRotation()
+            || mobTurnedIt
+            || behavior.ownsRotation(entity)) {
+            return;
+        }
+        check("rotationYaw", committedYaw, entity.rotationYaw);
+        if (behavior.checksHead()) {
+            check("rotationYawHead", committedHeadYaw, entity.rotationYawHead);
+            check("rotationPitch", committedPitch, entity.rotationPitch);
+        }
     }
 
     private void check(String field, float committed, float now) {

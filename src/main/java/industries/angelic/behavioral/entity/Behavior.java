@@ -34,6 +34,7 @@ public final class Behavior<E extends EntityLiving> {
     private final boolean keepsMobTick;
     private final Motor.Factory<E> motor;
     private final boolean ownBookkeeping;
+    private final boolean fullDetail;
     private final boolean bridge;
     private final boolean checksRotation;
     private final java.util.function.Predicate<? super E> ownsRotation;
@@ -61,6 +62,7 @@ public final class Behavior<E extends EntityLiving> {
         this.keepsMobTick = builder.keepsMobTick;
         this.motor = builder.motor;
         this.ownBookkeeping = builder.ownBookkeeping;
+        this.fullDetail = builder.fullDetail;
         this.bridge = builder.bridge;
         this.checksRotation = builder.checksRotation;
         this.ownsRotation = builder.ownsRotation;
@@ -113,6 +115,14 @@ public final class Behavior<E extends EntityLiving> {
      */
     public boolean ownBookkeeping() {
         return ownBookkeeping;
+    }
+
+    /**
+     * Whether the brain thinks every tick wherever it is, as a boss or a body whose parts it places must; others think
+     * less often far from players. See {@link Detail}.
+     */
+    public boolean fullDetail() {
+        return fullDetail || bridge;
     }
 
     /**
@@ -212,6 +222,7 @@ public final class Behavior<E extends EntityLiving> {
         private boolean keepsMobTick = true;
         private Motor.Factory<E> motor = (body, behavior) -> new WalkMotor(body, behavior.walk());
         private boolean ownBookkeeping;
+        private boolean fullDetail;
         private boolean bridge;
         private boolean checksRotation = true;
         private java.util.function.Predicate<? super E> ownsRotation = mob -> false;
@@ -319,6 +330,12 @@ public final class Behavior<E extends EntityLiving> {
         /** See {@link Behavior#isBridge()}. */
         public Builder<E> bridge() {
             bridge = true;
+            return this;
+        }
+
+        /** See {@link Behavior#fullDetail()}. */
+        public Builder<E> fullDetail() {
+            fullDetail = true;
             return this;
         }
 

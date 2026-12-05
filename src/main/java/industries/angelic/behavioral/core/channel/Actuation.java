@@ -21,6 +21,7 @@ public final class Actuation {
 
     private final Map<Channel<?>, ChannelSink<?>> sinks = new LinkedHashMap<>();
     private final List<Request<?>> requests = new ArrayList<>();
+    private final Map<Channel<?>, Object> lastCommitted = new java.util.HashMap<>();
     private final Trace trace;
     private Phase phase = Phase.CLOSED;
 
@@ -130,7 +131,25 @@ public final class Actuation {
             }
         }
         trace.channelCommitted(channel, winner, candidates);
+        lastCommitted.put(channel, winner == null ? null : winner.value());
         ((ChannelSink<R>) sink).commit(winner == null ? null : winner.value());
+    }
+
+    /**
+     * Hands a channel's sink what it last committed again, adjusted, outside a tick: a body keeps steering as its
+     * agent last decided between thoughts it skips. {@code adjust} may return null to send nothing.
+     */
+    @SuppressWarnings("unchecked")
+    public <R> void recommit(Channel<R> channel, java.util.function.UnaryOperator<R> adjust) {
+        if (phase != Phase.CLOSED) {
+            throw new IllegalStateException("Recommit inside a tick");
+        }
+        ChannelSink<R> sink = (ChannelSink<R>) sinks.get(channel);
+        if (sink == null) {
+            return;
+        }
+        R last = (R) lastCommitted.get(channel);
+        sink.commit(last == null ? null : adjust.apply(last));
     }
 
     private static boolean containsSame(List<?> list, Object element) {
