@@ -74,14 +74,18 @@ public final class LookController<E extends EntityLiving> implements ChannelSink
         float wanted = clamp(Angles.difference(bodyYaw, targetYaw), limit);
         BodyPose now = clearance.pose(body)
             .withHeadYaw(offset);
-        long blocked = clearance.blocked(body, now);
+        BodyClearance.Fit blocked = clearance.measure(body, now);
         float goal = wanted;
-        int fewest = Long.bitCount(clearance.blocked(body, now.withHeadYaw(wanted)));
-        if (fewest > 0) {
+        BodyClearance.Fit best = clearance.measure(body, now.withHeadYaw(wanted));
+        if (best.count() > 0) {
             for (float turn = -limit; turn <= limit; turn += SCAN_STEP) {
-                int count = Long.bitCount(clearance.blocked(body, now.withHeadYaw(turn)));
-                if (count < fewest || count == fewest && Math.abs(turn - wanted) < Math.abs(goal - wanted)) {
-                    fewest = count;
+                BodyClearance.Fit fit = clearance.measure(body, now.withHeadYaw(turn));
+                boolean clearer = fit.count() < best.count()
+                    || fit.count() == best.count() && fit.overlap < best.overlap - 1e-9;
+                boolean asClearNearer = fit.count() == best.count() && Math.abs(fit.overlap - best.overlap) <= 1e-9
+                    && Math.abs(turn - wanted) < Math.abs(goal - wanted);
+                if (clearer || asClearNearer) {
+                    best = fit;
                     goal = turn;
                 }
             }
@@ -91,11 +95,8 @@ public final class LookController<E extends EntityLiving> implements ChannelSink
             offset = step;
         }
         body.rotationYawHead = bodyYaw + offset;
-        if (clearance.fits(
-            body,
-            now.withHeadYaw(offset)
-                .withPitch(pitch),
-            clearance.blocked(body, now.withHeadYaw(offset)))) {
+        BodyPose turned = now.withHeadYaw(offset);
+        if (clearance.fits(body, turned.withPitch(pitch), clearance.measure(body, turned))) {
             body.rotationPitch = pitch;
         }
     }

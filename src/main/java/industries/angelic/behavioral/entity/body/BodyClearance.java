@@ -1,6 +1,7 @@
 package industries.angelic.behavioral.entity.body;
 
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 
 import net.minecraft.entity.Entity;
@@ -68,65 +69,104 @@ public final class BodyClearance<E extends EntityLiving> {
             shape.lift(body));
     }
 
-    /** Which of its parts would be in blocks posed so, one bit each in the shape's order; past 64 parts, none. */
-    public long blocked(E body, BodyPose pose) {
-        if (body.noClip) {
-            return 0L;
+    /** How far a pose has its parts in blocks: which parts, one bit each in the shape's order, and how deep. */
+    public static final class Fit {
+
+        /** Past 64 parts, none count. */
+        public final long parts;
+        /** The volume of block the parts fill, cubic blocks. */
+        public final double overlap;
+
+        Fit(long parts, double overlap) {
+            this.parts = parts;
+            this.overlap = overlap;
         }
-        long[] mask = new long[1];
-        int[] index = new int[1];
-        shape.parts(body, pose, (minX, minY, minZ, maxX, maxY, maxZ) -> {
-            int i = index[0]++;
-            if (i < 64 && !body.worldObj
-                .func_147461_a(
-                    AxisAlignedBB.getBoundingBox(
-                        pose.x + minX + SKIN,
-                        pose.y + minY + SKIN,
-                        pose.z + minZ + SKIN,
-                        pose.x + maxX - SKIN,
-                        pose.y + maxY - SKIN,
-                        pose.z + maxZ - SKIN))
-                .isEmpty()) {
-                mask[0] |= 1L << i;
-            }
-        });
-        return mask[0];
+
+        public int count() {
+            return Long.bitCount(parts);
+        }
     }
 
-    /** Whether posing it so puts no part in blocks that isn't already, with {@code before} what is. */
-    public boolean fits(E body, BodyPose pose, long before) {
-        return (blocked(body, pose) & ~before) == 0L;
+    /** How far its parts would be in blocks posed so. */
+    public Fit measure(E body, BodyPose pose) {
+        if (body.noClip) {
+            return new Fit(0L, 0.0);
+        }
+        long[] mask = new long[1];
+        double[] overlap = new double[1];
+        int[] index = new int[1];
+        shape.parts(body, pose, new BodyShape.Parts() {
+
+            @Override
+            public void add(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+                int i = index[0]++;
+                AxisAlignedBB part = AxisAlignedBB.getBoundingBox(
+                    pose.x + minX + SKIN,
+                    pose.y + minY + SKIN,
+                    pose.z + minZ + SKIN,
+                    pose.x + maxX - SKIN,
+                    pose.y + maxY - SKIN,
+                    pose.z + maxZ - SKIN);
+                List<?> blocks = body.worldObj.func_147461_a(part);
+                if (blocks.isEmpty()) {
+                    return;
+                }
+                if (i < 64) {
+                    mask[0] |= 1L << i;
+                }
+                for (Object o : blocks) {
+                    AxisAlignedBB b = (AxisAlignedBB) o;
+                    overlap[0] += Math.max(0, Math.min(part.maxX, b.maxX) - Math.max(part.minX, b.minX))
+                        * Math.max(0, Math.min(part.maxY, b.maxY) - Math.max(part.minY, b.minY))
+                        * Math.max(0, Math.min(part.maxZ, b.maxZ) - Math.max(part.minZ, b.minZ));
+                }
+            }
+
+            @Override
+            public void none() {
+                index[0]++;
+            }
+        });
+        return new Fit(mask[0], overlap[0]);
+    }
+
+    /** Which of its parts would be in blocks posed so, one bit each in the shape's order. */
+    public long blocked(E body, BodyPose pose) {
+        return measure(body, pose).parts;
+    }
+
+    /**
+     * Whether posing it so keeps its parts as clear as {@code before} has them: no part in blocks that isn't already,
+     * and those that are no deeper, as a body's own box can't be pushed into a block.
+     */
+    public boolean fits(E body, BodyPose pose, Fit before) {
+        Fit after = measure(body, pose);
+        return (after.parts & ~before.parts) == 0L && after.overlap <= before.overlap + 1e-9;
     }
 
     /** Whether moving it this far as it is now would put a clear part in blocks. */
     public boolean wayBlocked(E body, double dx, double dy, double dz) {
         BodyPose now = pose(body);
-        return !fits(body, now.moved(dx, dy, dz), blocked(body, now));
+        return !fits(body, now.moved(dx, dy, dz), measure(body, now));
     }
 
     /**
      * The lift nearest {@code wanted}, within {@code min} and {@code max} in steps of {@code step}, that has the fewest
-     * parts in blocks: {@code wanted} itself while that is as clear as any.
+     * parts in blocks, least deep: {@code wanted} itself while that is as clear as any.
      */
     public float clearLift(E body, float wanted, float min, float max, float step) {
         BodyPose now = pose(body);
-        int best = Long.bitCount(blocked(body, now.withLift(wanted)));
-        if (best == 0) {
-            return wanted;
-        }
+        Fit best = measure(body, now.withLift(wanted));
         float lift = wanted;
-        for (float d = step; d <= max - min; d += step) {
+        for (float d = step; best.count() > 0 && d <= max - min; d += step) {
             for (float at : new float[] { wanted + d, wanted - d }) {
                 if (at < min || at > max) {
                     continue;
                 }
-                int count = Long.bitCount(blocked(body, now.withLift(at)));
-                if (count < best) {
-                    best = count;
+                Fit fit = measure(body, now.withLift(at));
+                if (fit.count() < best.count() || fit.count() == best.count() && fit.overlap < best.overlap - 1e-9) {
+                    best = fit;
                     lift = at;
-                    if (count == 0) {
-                        return lift;
-                    }
                 }
             }
         }
@@ -142,7 +182,7 @@ public final class BodyClearance<E extends EntityLiving> {
             return new double[] { dx, dz };
         }
         BodyPose now = pose(body);
-        long before = blocked(body, now);
+        Fit before = measure(body, now);
         double[][] tries = { { dx, dz }, { dx, 0 }, { 0, dz }, { dx / 2, dz / 2 } };
         for (double[] t : tries) {
             if ((t[0] != 0 || t[1] != 0) && fits(body, now.moved(t[0], 0, t[1]), before)) {

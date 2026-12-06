@@ -70,17 +70,24 @@ public final class BodyClearanceGameTests {
             cow.rotationPitch,
             Angles.difference(cow.rotationYaw, cow.rotationYawHead),
             0f);
-        shape.parts(cow, pose, (a, b, c, d, e, f) -> {
-            if (!cow.worldObj
-                .func_147461_a(
-                    AxisAlignedBB.getBoundingBox(
-                        pose.x + a + .01,
-                        pose.y + b + .01,
-                        pose.z + c + .01,
-                        pose.x + d - .01,
-                        pose.y + e - .01,
-                        pose.z + f - .01))
-                .isEmpty()) clear[0] = false;
+        shape.parts(cow, pose, new BodyShape.Parts() {
+
+            @Override
+            public void add(double a, double b, double c, double d, double e, double f) {
+                if (!cow.worldObj
+                    .func_147461_a(
+                        AxisAlignedBB.getBoundingBox(
+                            pose.x + a + .01,
+                            pose.y + b + .01,
+                            pose.z + c + .01,
+                            pose.x + d - .01,
+                            pose.y + e - .01,
+                            pose.z + f - .01))
+                    .isEmpty()) clear[0] = false;
+            }
+
+            @Override
+            public void none() {}
         });
         return clear[0];
     }

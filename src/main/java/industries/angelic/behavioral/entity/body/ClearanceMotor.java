@@ -48,7 +48,7 @@ public final class ClearanceMotor<E extends EntityLiving> implements Motor {
         BodyPose before = clearance.pose(body)
             .withYaw(yaw)
             .withPitch(pitch);
-        long blocked = clearance.blocked(body, before);
+        BodyClearance.Fit blocked = clearance.measure(body, before);
         float turn = Angles.difference(yaw, toYaw);
         // Going the long way round, it keeps on that way until the short way is that way too.
         if (longWay != 0 && (turn == 0 || Math.signum(turn) == longWay)) {
