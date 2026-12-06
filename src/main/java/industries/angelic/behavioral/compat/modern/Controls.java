@@ -361,8 +361,13 @@ public final class Controls {
             cooldown = HOLD;
         }
 
+        /**
+         * At the mob's own head rates, its walk profile's, as modern's {@code getHeadRotSpeed} and
+         * {@code getMaxHeadXRot}.
+         */
         public void setLookAt(double x, double y, double z) {
-            setLookAt(x, y, z, 10f, 40f);
+            wish = Look.at(x, y, z);
+            cooldown = HOLD;
         }
 
         public void setLookAt(Entity entity, float yawMax, float pitchMax) {

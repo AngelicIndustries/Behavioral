@@ -233,6 +233,48 @@ public final class ModernGameTests {
             .succeed();
     }
 
+    @GameTest(
+        timeout = 300,
+        description = "modern look goals turn a head at the mob's own head rate and limit, as getHeadRotSpeed sets")
+    public static void lookGoalsKeepTheMobsHeadRate(TestContext t) {
+        EntityPig pig = t.spawn(EntityPig::new, 0, 0);
+        TestPlayer player = t.player("Watched", 4, 0)
+            .gameMode(WorldSettings.GameType.CREATIVE);
+        Behavior<EntityPig> behavior = Behavior.builder(
+            Nodes.parallel(
+                "ai",
+                ModernGoals.<EntityPig>goalSelector()
+                    .add(8, "lookAtPlayer", p -> new LookGoals.LookAtPlayer<>(p, NAV, EntityPlayer.class, 8.0F, 1.0F))
+                    .build(),
+                ModernGoals.controls()))
+            .walk(WalkProfile.NATURAL.withHead(4f, 40f, 50f))
+            .build();
+        float[] last = new float[1];
+        boolean[] turned = new boolean[1];
+        t.always("its head turns at most 4 degrees a tick and 50 off its body", () -> {
+            float step = Math.abs(Angles.difference(last[0], pig.rotationYawHead));
+            last[0] = pig.rotationYawHead;
+            if (step > 1f) turned[0] = true;
+            return step <= 4.01f && Math.abs(Angles.difference(pig.rotationYaw, pig.rotationYawHead)) <= 50.01f;
+        });
+        t.sequence()
+            .then(() -> {
+                Hosts.drive(pig, behavior);
+                last[0] = pig.rotationYawHead;
+            })
+            .waitTicks(10)
+            .then(
+                () -> player.entity()
+                    .setPositionAndUpdate(t.x(0), t.y(0), t.z(-4)))
+            .waitTicks(40)
+            .then(
+                () -> player.entity()
+                    .setPositionAndUpdate(t.x(-4), t.y(0), t.z(0)))
+            .waitTicks(40)
+            .then(() -> t.check(turned[0], "its head never turned"))
+            .succeed();
+    }
+
     @GameTest(timeout = 200, description = "a walker launched with a heading turns toward it at its own rate")
     public static void walkersTurnTowardALaunchHeading(TestContext t) {
         t.player("Watcher", 0, 12)
