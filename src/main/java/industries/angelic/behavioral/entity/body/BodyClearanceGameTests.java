@@ -110,6 +110,29 @@ public final class BodyClearanceGameTests {
             .succeed();
     }
 
+    @GameTest(
+        timeout = 100,
+        description = "a long-tailed body can tell which points it can turn to face and go straight to")
+    public static void straightClearKnowsTheWay(TestContext t) {
+        EntityCow cow = cow(t, TAIL);
+        // North-east of it, as for the long turn; and a wall to its south.
+        t.fill(1, 0, -2, 2, 1, -1, Blocks.stone);
+        t.fill(-3, 0, 4, 3, 2, 4, Blocks.stone);
+        t.sequence()
+            .waitTicks(2)
+            .then(() -> {
+                BodyClearance<EntityCow> clearance = body(TAIL).clearance();
+                t.check(
+                    clearance.straightClear(cow, t.x(-5), t.y(0), t.z(0), 0, 1, 10),
+                    "it can't turn the long way round to go west");
+                t.check(
+                    !clearance.straightClear(cow, t.x(0), t.y(0), t.z(8), 0, 1, 10),
+                    "it thinks it can go through the wall");
+                t.check(clearance.fitsAt(cow, clearance.pose(cow)), "it doesn't fit where it stands");
+            })
+            .succeed();
+    }
+
     @GameTest(timeout = 300, description = "a body walking at a wall stops where its neck meets it")
     public static void neckStopsAtAWall(TestContext t) {
         EntityCow cow = cow(t, NECK);

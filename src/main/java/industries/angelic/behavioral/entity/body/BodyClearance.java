@@ -144,6 +144,57 @@ public final class BodyClearance<E extends EntityLiving> {
         return (after.parts & ~before.parts) == 0L && after.overlap <= before.overlap + 1e-9;
     }
 
+    /** Whether it would have no part in blocks posed so. */
+    public boolean fitsAt(E body, BodyPose pose) {
+        return measure(body, pose).count() == 0;
+    }
+
+    /**
+     * Whether it can go straight to a point: turn where it is to face it, either way round, then go there facing it at
+     * {@code pitch}, with no part going into blocks, checked every {@code step} blocks and {@code turnStep} degrees.
+     * Parts in blocks where it is now may stay so for its first {@code step} blocks, as it leaves them.
+     */
+    public boolean straightClear(E body, double x, double y, double z, float pitch, double step, float turnStep) {
+        BodyPose now = pose(body);
+        Fit before = measure(body, now);
+        double dx = x - now.x, dy = y - now.y, dz = z - now.z, distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        float heading = dx * dx + dz * dz < 1e-6 ? now.yaw : Angles.yawToward(dx, dz);
+        BodyPose facing = now.withYaw(heading)
+            .withPitch(pitch);
+        if (!turnable(body, now, facing, before, turnStep)) {
+            return false;
+        }
+        for (double d = step; d < distance + step; d += step) {
+            double f = Math.min(1, d / Math.max(distance, 1e-6));
+            BodyPose at = facing.moved(dx * f, dy * f, dz * f);
+            if (d <= step ? !fits(body, at, before) : !fitsAt(body, at)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Whether it can turn from one heading and pitch to another where it stands, either way round. */
+    private boolean turnable(E body, BodyPose from, BodyPose to, Fit before, float step) {
+        float turn = Angles.difference(from.yaw, to.yaw);
+        for (float way : new float[] { Math.signum(turn), -Math.signum(turn) }) {
+            float span = way == Math.signum(turn) ? Math.abs(turn) : 360 - Math.abs(turn);
+            boolean clear = true;
+            for (float done = step; clear && done < span + step; done += step) {
+                float f = Math.min(1, done / Math.max(span, 1e-6F));
+                clear = fits(
+                    body,
+                    from.withYaw(from.yaw + way * Math.min(done, span))
+                        .withPitch(from.pitch + (to.pitch - from.pitch) * f),
+                    before);
+            }
+            if (clear || turn == 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Whether moving it this far as it is now would put a clear part in blocks. */
     public boolean wayBlocked(E body, double dx, double dy, double dz) {
         BodyPose now = pose(body);
