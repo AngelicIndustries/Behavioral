@@ -1,0 +1,142 @@
+package industries.angelic.behavioral.entity.body;
+
+import net.minecraft.entity.passive.EntityCow;
+import net.minecraft.init.Blocks;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.MathHelper;
+import net.minecraft.world.WorldSettings;
+
+import industries.angelic.behavioral.compat.modern.Controls;
+import industries.angelic.behavioral.compat.modern.ModernGoals;
+import industries.angelic.behavioral.core.motion.Angles;
+import industries.angelic.behavioral.core.motion.WalkProfile;
+import industries.angelic.behavioral.core.node.Nodes;
+import industries.angelic.behavioral.entity.Behavior;
+import industries.angelic.behavioral.entity.nav.NavProfile;
+import industries.angelic.behavioral.gametest.GameTest;
+import industries.angelic.behavioral.gametest.TestContext;
+import industries.angelic.behavioral.host.Hosts;
+
+/** Rigid bodies keep their parts out of blocks: turns, moves and the head. */
+public final class BodyClearanceGameTests {
+
+    private BodyClearanceGameTests() {}
+
+    /** A part 0.6 blocks across, {@code reach} blocks out from the body's middle along a yaw. */
+    private static void part(BodyShape.Parts out, float yaw, double reach, double low) {
+        double x = -MathHelper.sin((float) Math.toRadians(yaw)) * reach,
+            z = MathHelper.cos((float) Math.toRadians(yaw)) * reach;
+        out.add(x - .3, low, z - .3, x + .3, low + .6, z + .3);
+    }
+
+    /** A tail 2.5 blocks behind. */
+    private static final BodyShape<EntityCow> TAIL = (body, pose, out) -> part(out, pose.yaw + 180, 2.5, .2);
+
+    /** A neck 2.5 blocks ahead, turning with the head. */
+    private static final BodyShape<EntityCow> NECK = (body, pose, out) -> part(out, pose.yaw + pose.headYaw, 2.5, .6);
+
+    private static Behavior<EntityCow> body(BodyShape<EntityCow> shape) {
+        return Behavior.builder(Nodes.parallel("ai", ModernGoals.<EntityCow>controls()))
+            .walk(WalkProfile.NATURAL)
+            .body(shape)
+            .build();
+    }
+
+    /** A cow facing south, driven by nothing but its controls, with a body of this shape from its first tick. */
+    private static EntityCow cow(TestContext t, BodyShape<EntityCow> shape) {
+        t.player("Watcher", 0, -12)
+            .gameMode(WorldSettings.GameType.CREATIVE);
+        EntityCow cow = t.spawn(EntityCow::new, 0, 0);
+        cow.rotationYaw = cow.prevRotationYaw = cow.renderYawOffset = cow.rotationYawHead = 0f;
+        Hosts.drive(cow, body(shape));
+        return cow;
+    }
+
+    private static Controls controls(EntityCow cow) {
+        return Controls.of(
+            Hosts.brainOf(cow)
+                .agent(),
+            NavProfile.WALKER);
+    }
+
+    /** Whether the shape's parts are clear of blocks with the cow as it is now. */
+    private static boolean clear(EntityCow cow, BodyShape<EntityCow> shape) {
+        boolean[] clear = { true };
+        BodyPose pose = new BodyPose(
+            cow.posX,
+            cow.posY,
+            cow.posZ,
+            cow.rotationYaw,
+            cow.rotationPitch,
+            Angles.difference(cow.rotationYaw, cow.rotationYawHead),
+            0f);
+        shape.parts(cow, pose, (a, b, c, d, e, f) -> {
+            if (!cow.worldObj
+                .func_147461_a(
+                    AxisAlignedBB.getBoundingBox(
+                        pose.x + a + .01,
+                        pose.y + b + .01,
+                        pose.z + c + .01,
+                        pose.x + d - .01,
+                        pose.y + e - .01,
+                        pose.z + f - .01))
+                .isEmpty()) clear[0] = false;
+        });
+        return clear[0];
+    }
+
+    @GameTest(
+        timeout = 300,
+        description = "a body whose tail would swing into a pillar the short way turns the long way round")
+    public static void tailTurnsTheLongWay(TestContext t) {
+        EntityCow cow = cow(t, TAIL);
+        // North-east of it: the short turn west swings its tail through here.
+        t.fill(1, 0, -2, 2, 1, -1, Blocks.stone);
+        t.always("its tail stays out of the pillar", () -> clear(cow, TAIL));
+        t.sequence()
+            .waitUntil("its brain is up", () -> Hosts.brainOf(cow) != null, 20)
+            .waitUntil("it faces west", () -> {
+                controls(cow).move()
+                    .face(90f, 0f);
+                return Math.abs(Angles.difference(cow.rotationYaw, 90f)) < 1f;
+            }, 250)
+            .succeed();
+    }
+
+    @GameTest(timeout = 300, description = "a body walking at a wall stops where its neck meets it")
+    public static void neckStopsAtAWall(TestContext t) {
+        EntityCow cow = cow(t, NECK);
+        t.fill(-3, 0, 4, 3, 2, 4, Blocks.stone);
+        t.always("its neck stays out of the wall", () -> clear(cow, NECK));
+        t.sequence()
+            .waitUntil("its brain is up", () -> Hosts.brainOf(cow) != null, 20)
+            .then(
+                () -> controls(cow).move()
+                    .setWantedPosition(t.x(0), t.y(0), t.z(8), 1.0D))
+            .waitTicks(80)
+            .then(() -> {
+                t.check(cow.posZ - t.z(0) > .3, "it never walked");
+                t.check(cow.posZ - t.z(0) < 1.2, "it walked its neck into the wall");
+            })
+            .succeed();
+    }
+
+    @GameTest(
+        timeout = 200,
+        description = "a head whose neck would turn into a pillar to look at a player looks no further than clear")
+    public static void headTurnsOnlyAsFarAsClear(TestContext t) {
+        EntityCow cow = cow(t, NECK);
+        // Between it and where it looks.
+        t.fill(1, 0, 2, 1, 2, 2, Blocks.stone);
+        t.always("its neck stays out of the pillar", () -> clear(cow, NECK));
+        int[] looked = new int[1];
+        t.sequence()
+            .waitUntil("its brain is up", () -> Hosts.brainOf(cow) != null, 20)
+            .waitUntil("it has looked a second", () -> {
+                controls(cow).look()
+                    .setLookAt(t.x(2), t.y(1), t.z(5));
+                return ++looked[0] > 20;
+            }, 40)
+            .succeed();
+    }
+}

@@ -35,6 +35,7 @@ public final class Behavior<E extends EntityLiving> {
     private final Motor.Factory<E> motor;
     private final boolean ownBookkeeping;
     private final boolean fullDetail;
+    private final industries.angelic.behavioral.entity.body.BodyClearance<E> clearance;
     private final boolean bridge;
     private final boolean checksRotation;
     private final java.util.function.Predicate<? super E> ownsRotation;
@@ -63,6 +64,7 @@ public final class Behavior<E extends EntityLiving> {
         this.motor = builder.motor;
         this.ownBookkeeping = builder.ownBookkeeping;
         this.fullDetail = builder.fullDetail;
+        this.clearance = builder.clearance;
         this.bridge = builder.bridge;
         this.checksRotation = builder.checksRotation;
         this.ownsRotation = builder.ownsRotation;
@@ -123,6 +125,13 @@ public final class Behavior<E extends EntityLiving> {
      */
     public boolean fullDetail() {
         return fullDetail || bridge;
+    }
+
+    /**
+     * How Behavioral keeps the body's parts out of blocks, or null if it declares no shape. See {@code Builder#body}.
+     */
+    public industries.angelic.behavioral.entity.body.BodyClearance<E> clearance() {
+        return clearance;
     }
 
     /**
@@ -223,6 +232,7 @@ public final class Behavior<E extends EntityLiving> {
         private Motor.Factory<E> motor = (body, behavior) -> new WalkMotor(body, behavior.walk());
         private boolean ownBookkeeping;
         private boolean fullDetail;
+        private industries.angelic.behavioral.entity.body.BodyClearance<E> clearance;
         private boolean bridge;
         private boolean checksRotation = true;
         private java.util.function.Predicate<? super E> ownsRotation = mob -> false;
@@ -336,6 +346,21 @@ public final class Behavior<E extends EntityLiving> {
         /** See {@link Behavior#fullDetail()}. */
         public Builder<E> fullDetail() {
             fullDetail = true;
+            return this;
+        }
+
+        /**
+         * Declares where a rigid body's parts sit for a pose, so Behavioral keeps them out of blocks: turns, moves and
+         * the head, or only the guards given. See {@link industries.angelic.behavioral.entity.body.BodyClearance}.
+         */
+        public Builder<E> body(industries.angelic.behavioral.entity.body.BodyShape<? super E> shape,
+            industries.angelic.behavioral.entity.body.BodyClearance.Guard... guards) {
+            java.util.Set<industries.angelic.behavioral.entity.body.BodyClearance.Guard> set = java.util.EnumSet
+                .noneOf(industries.angelic.behavioral.entity.body.BodyClearance.Guard.class);
+            java.util.Collections.addAll(set, guards);
+            clearance = new industries.angelic.behavioral.entity.body.BodyClearance<>(
+                Objects.requireNonNull(shape, "shape"),
+                set);
             return this;
         }
 

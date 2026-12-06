@@ -29,6 +29,8 @@ import industries.angelic.behavioral.core.trace.SwitchableTrace;
 import industries.angelic.behavioral.core.trace.TraceRecord;
 import industries.angelic.behavioral.core.trace.TraceRecorder;
 import industries.angelic.behavioral.core.trace.TraceSummary;
+import industries.angelic.behavioral.entity.body.BodyClearance;
+import industries.angelic.behavioral.entity.body.ClearanceMotor;
 import industries.angelic.behavioral.network.Network;
 import industries.angelic.behavioral.network.TraceLinesMessage;
 
@@ -79,14 +81,18 @@ public final class Brain<E extends EntityLiving> {
             entity.getRNG()
                 .nextLong(),
             trace);
-        this.motor = behavior.createMotor(entity);
+        Motor own = behavior.createMotor(entity);
+        BodyClearance<E> clearance = behavior.clearance();
+        this.motor = clearance != null && clearance.guards(BodyClearance.Guard.TURNS)
+            ? new ClearanceMotor<>(entity, own, clearance)
+            : own;
         agent.actuation()
             .bind(Walker.MOVE, motor);
         agent.actuation()
             .bind(
                 Walker.LOOK,
                 behavior.headAlongBody() ? look -> entity.rotationYawHead = entity.rotationYaw
-                    : new LookController(entity, behavior.walk()));
+                    : new LookController<>(entity, behavior.walk(), clearance));
         for (Behavior.Binding<E, ?> binding : behavior.channels()) {
             bind(binding);
         }
