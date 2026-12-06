@@ -43,6 +43,7 @@ public class EarlyMixinLoader implements IEarlyMixinLoader, IFMLLoadingPlugin {
             "minecraft.MixinEntityLiving",
             "minecraft.MixinEntityLivingBase",
             "minecraft.MixinEntityPartClearance",
+            "minecraft.MixinEntityTrackerEntry",
             "minecraft.MixinEntityWither",
             "minecraft.MixinWorld");
     }

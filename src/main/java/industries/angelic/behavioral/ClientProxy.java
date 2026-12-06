@@ -9,6 +9,7 @@ import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import industries.angelic.behavioral.client.BannerRenderer;
 import industries.angelic.behavioral.client.InspectKey;
 import industries.angelic.behavioral.client.RenderTestCow;
+import industries.angelic.behavioral.client.SalamanderHeads;
 import industries.angelic.behavioral.client.TraceOverlay;
 import industries.angelic.behavioral.testmob.EntityTestCow;
 
@@ -21,6 +22,7 @@ public class ClientProxy extends CommonProxy {
         MinecraftForge.EVENT_BUS.register(new TraceOverlay());
         MinecraftForge.EVENT_BUS.register(new BannerRenderer());
         ClientRegistry.registerKeyBinding(InspectKey.KEY);
+        SalamanderHeads.register();
         FMLCommonHandler.instance()
             .bus()
             .register(new InspectKey());
