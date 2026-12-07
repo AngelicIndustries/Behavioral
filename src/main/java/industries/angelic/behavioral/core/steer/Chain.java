@@ -32,6 +32,15 @@ public final class Chain {
         this.z = new double[segments + 1];
     }
 
+    /** A chain where this one is now, to try a move on without moving this one. */
+    public Chain copy() {
+        Chain copy = new Chain(segments, spacing, Math.toDegrees(Math.acos(maxBendCos)));
+        System.arraycopy(x, 0, copy.x, 0, x.length);
+        System.arraycopy(y, 0, copy.y, 0, y.length);
+        System.arraycopy(z, 0, copy.z, 0, z.length);
+        return copy;
+    }
+
     public int segments() {
         return segments;
     }
