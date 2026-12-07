@@ -24,6 +24,8 @@ public final class Tail {
     /** The longest of its segments, blocks: a jump further than twice that lays the tail out anew. */
     private final double longest;
     private final double[] radius;
+    /** How far each segment hangs below its joints' line, blocks, as a model's tail droops. */
+    private final double[] drop;
     private final Chain chain;
     private final float[] bend;
     private final float[] prevBend;
@@ -55,6 +57,7 @@ public final class Tail {
         for (double length : lengths) longest = Math.max(longest, length);
         this.longest = longest;
         this.radius = radius.clone();
+        this.drop = new double[radius.length];
         this.chain = new Chain(lengths, maxBend);
         this.bend = new float[radius.length * 2];
         this.prevBend = new float[radius.length * 2];
@@ -64,6 +67,15 @@ public final class Tail {
         double[] lengths = new double[segments];
         java.util.Arrays.fill(lengths, spacing);
         return lengths;
+    }
+
+    /** How far each segment hangs below the line through its joints, blocks, one per segment; returns this tail. */
+    public Tail drop(double... drops) {
+        if (drops.length != drop.length) {
+            throw new IllegalArgumentException("A drop for each segment");
+        }
+        System.arraycopy(drops, 0, drop, 0, drop.length);
+        return this;
     }
 
     public int segments() {
@@ -82,8 +94,8 @@ public final class Tail {
             chain.reset(ax, ay, az, body.rotationYaw);
         } else {
             chain.follow(ax, ay, az, body.rotationYaw, body.rotationPitch, (i, x0, y0, z0, x1, y1, z1) -> {
-                double r = radius[i - 1], mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2;
-                return clear(body, x0, y0, z0, mx, my, mz, r) && clear(body, mx, my, mz, x1, y1, z1, r);
+                double r = radius[i - 1], d = drop[i - 1], mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2;
+                return clear(body, x0, y0 - d, z0, mx, my - d, mz, r) && clear(body, mx, my - d, mz, x1, y1 - d, z1, r);
             });
         }
         placed = true;
@@ -153,10 +165,10 @@ public final class Tail {
                 double[] h = heights == null ? null : heights[i];
                 out.add(
                     Math.min(ax, bx) - r - pose.x,
-                    h == null ? Math.min(ay, by) - r - pose.y : h[0],
+                    h == null ? Math.min(ay, by) - r - drop[i] - pose.y : h[0],
                     Math.min(az, bz) - r - pose.z,
                     Math.max(ax, bx) + r - pose.x,
-                    h == null ? Math.max(ay, by) + r - pose.y : h[1],
+                    h == null ? Math.max(ay, by) + r - drop[i] - pose.y : h[1],
                     Math.max(az, bz) + r - pose.z);
             }
         }
