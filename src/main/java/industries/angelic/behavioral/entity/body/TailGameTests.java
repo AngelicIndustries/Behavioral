@@ -95,4 +95,56 @@ public final class TailGameTests {
             .then(() -> t.check(plainHit[0], "a plain chain never reached the pillar, so the scene tests nothing"))
             .succeed();
     }
+
+    @GameTest(
+        timeout = 260,
+        description = "a tail left bent behind a still body eases straight, except where a block stands in the way")
+    public static void straightensBehindAStillBody(TestContext t) {
+        t.player("Watcher", 0, -14)
+            .gameMode(WorldSettings.GameType.CREATIVE);
+        // Straight behind the second body, a wall its tail can't swing into.
+        t.fill(-6, 0, 3, 6, 3, 3, Blocks.stone);
+        EntityCow free = t.spawn(EntityCow::new, -8, -6), walled = t.spawn(EntityCow::new, 0, 0);
+        for (EntityCow cow : new EntityCow[] { free, walled }) Hosts.drive(
+            cow,
+            Behavior.builder(Nodes.parallel("ai", ModernGoals.<EntityCow>controls()))
+                .build());
+        Tail freeTail = new Tail(.5, .5, 1, new double[] { .3, .3, .3 }, 40),
+            walledTail = new Tail(.5, .5, 1, new double[] { .3, .3, .3 }, 40);
+        int[] tick = new int[1];
+        t.always("the walled tail stays out of the wall", () -> {
+            // Each turns on the spot from facing south to facing north, so its tail trails round to one side, then
+            // holds still.
+            int n = tick[0]++;
+            float yaw = Math.min(n, 30) * 6f;
+            for (EntityCow cow : new EntityCow[] { free, walled }) {
+                cow.setLocationAndAngles(cow.posX, cow.posY, cow.posZ, yaw, 0);
+                cow.rotationYawHead = cow.renderYawOffset = yaw;
+            }
+            freeTail.update(free);
+            walledTail.update(walled);
+            for (int i = 1; i <= 3; i++) {
+                double x = walledTail.x(i), y = walledTail.y(i), z = walledTail.z(i);
+                if (!walled.worldObj
+                    .func_147461_a(AxisAlignedBB.getBoundingBox(x - .25, y - .25, z - .25, x + .25, y + .25, z + .25))
+                    .isEmpty()) return false;
+            }
+            return true;
+        });
+        t.sequence()
+            .waitTicks(31)
+            .then(
+                () -> t.check(
+                    Math.abs(freeTail.x(3) - freeTail.x(0)) > 1,
+                    "the turn left its tail straight, so the scene tests nothing"))
+            .waitTicks(200)
+            .then(() -> {
+                // Facing north, straight behind is south: along +z from where it starts.
+                t.check(
+                    Math.abs(freeTail.x(3) - freeTail.x(0)) < .3 && freeTail.z(3) - freeTail.z(0) > 2.8,
+                    "its tail still lies " + (freeTail.x(3) - freeTail.x(0)) + " to the side");
+                t.check(walledTail.z(3) - walledTail.z(0) < 2.5, "the walled tail lies straight through the wall");
+            })
+            .succeed();
+    }
 }

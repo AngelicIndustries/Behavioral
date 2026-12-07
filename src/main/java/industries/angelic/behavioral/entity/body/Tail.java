@@ -10,8 +10,9 @@ import industries.angelic.behavioral.core.steer.Chain;
 
 /**
  * A long body's tail that follows its path: joints trailing a point behind the body, each bending at most so far from
- * the one ahead and the first from the body, steering round blocks as they go rather than swinging through them. Cheap:
- * a few box checks a joint a tick, no model. Any size, from where it starts, the joints' spacing and their thickness.
+ * the one ahead and the first from the body, steering round blocks as they go rather than swinging through them, and
+ * easing straight again behind a body that holds still. Cheap: a few box checks a joint a tick, no model. Any size,
+ * from where it starts, the joints' spacing and their thickness.
  *
  * <p>
  * Update it every tick on both sides from the mob's {@code onUpdate}, after it has moved; draw the tail by
@@ -63,12 +64,25 @@ public final class Tail {
         this.longest = longest;
         this.radius = radius.clone();
         this.drop = new double[radius.length];
-        this.chain = new Chain(lengths, maxBend);
+        this.chain = new Chain(lengths, maxBend).straightening(STRAIGHTEN);
         this.prevX = new double[radius.length + 1];
         this.prevY = new double[radius.length + 1];
         this.prevZ = new double[radius.length + 1];
         this.bend = new float[radius.length * 2];
         this.prevBend = new float[radius.length * 2];
+    }
+
+    /**
+     * How far each segment eases toward straight behind the one ahead a tick, unless told otherwise: a tail left bent,
+     * as by a dive, lies nearly straight behind its body again ten seconds after it holds still, most of the way in
+     * five.
+     */
+    public static final double STRAIGHTEN = .05;
+
+    /** How far each segment eases toward straight a tick, 0 to 1, {@link #STRAIGHTEN} by default; returns this tail. */
+    public Tail straightens(double perTick) {
+        chain.straightening(perTick);
+        return this;
     }
 
     private static double[] uniform(int segments, double spacing) {

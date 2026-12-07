@@ -12,6 +12,8 @@ public final class Chain {
     /** Each segment's length, from the joint ahead of it, blocks. */
     private final double[] lengths;
     private final double maxBendCos;
+    /** How far each segment eases toward straight a step, 0 to 1; 0 holds whatever bend it is left in. */
+    private double straighten;
     private final double[] x;
     private final double[] y;
     private final double[] z;
@@ -49,10 +51,27 @@ public final class Chain {
     /** A chain where this one is now, to try a move on without moving this one. */
     public Chain copy() {
         Chain copy = new Chain(lengths, Math.toDegrees(Math.acos(maxBendCos)));
+        copy.straighten = straighten;
         System.arraycopy(x, 0, copy.x, 0, x.length);
         System.arraycopy(y, 0, copy.y, 0, y.length);
         System.arraycopy(z, 0, copy.z, 0, z.length);
         return copy;
+    }
+
+    /**
+     * Lets every segment ease a share of the way toward straight behind the one ahead each step it follows, where the
+     * whole chain is then clear, as a tail in water straightens behind a body holding still. Without it a still head
+     * leaves the chain however bent it was.
+     *
+     * @param perStep the share of the way, 0 to 1
+     * @return this chain
+     */
+    public Chain straightening(double perStep) {
+        if (perStep < 0 || perStep > 1) {
+            throw new IllegalArgumentException("Straightening is a share of the way, 0 to 1");
+        }
+        this.straighten = perStep;
+        return this;
     }
 
     private static double[] lengths(int segments, double spacing) {
@@ -167,6 +186,45 @@ public final class Chain {
             y[i] = y[i - 1] + dy * lengths[i - 1];
             z[i] = z[i - 1] + dz * lengths[i - 1];
         }
+        if (straighten > 0) ease(backX, backY, backZ, room);
+    }
+
+    /**
+     * Eases every segment a share of the way toward straight behind the one ahead, the first behind the head when it
+     * has a heading, and keeps that only if the whole chain is then clear: easing one segment clear of a wall can drag
+     * the next into it.
+     */
+    private void ease(double backX, double backY, double backZ, Room room) {
+        double[] ex = x.clone(), ey = y.clone(), ez = z.clone();
+        for (int i = 1; i <= segments; i++) {
+            double px = i >= 2 ? ex[i - 1] - ex[i - 2] : backX;
+            double py = i >= 2 ? ey[i - 1] - ey[i - 2] : backY;
+            double pz = i >= 2 ? ez[i - 1] - ez[i - 2] : backZ;
+            double dx = ex[i] - ex[i - 1], dy = ey[i] - ey[i - 1], dz = ez[i] - ez[i - 1];
+            double pl = Math.sqrt(px * px + py * py + pz * pz), dl = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (dl < 1e-9) continue;
+            dx /= dl;
+            dy /= dl;
+            dz /= dl;
+            // Without a heading the first segment keeps its way: pl is NaN.
+            if (pl > 1e-9) {
+                dx += (px / pl - dx) * straighten;
+                dy += (py / pl - dy) * straighten;
+                dz += (pz / pl - dz) * straighten;
+                double sl = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                if (sl < 1e-9) continue;
+                dx /= sl;
+                dy /= sl;
+                dz /= sl;
+            }
+            ex[i] = ex[i - 1] + dx * lengths[i - 1];
+            ey[i] = ey[i - 1] + dy * lengths[i - 1];
+            ez[i] = ez[i - 1] + dz * lengths[i - 1];
+            if (room != null && !room.clear(i, ex[i - 1], ey[i - 1], ez[i - 1], ex[i], ey[i], ez[i])) return;
+        }
+        System.arraycopy(ex, 0, x, 0, ex.length);
+        System.arraycopy(ey, 0, y, 0, ey.length);
+        System.arraycopy(ez, 0, z, 0, ez.length);
     }
 
     /** The first clear way for segment {@code i} near straight on, or the way it was pulled, {@code dx, dy, dz}. */

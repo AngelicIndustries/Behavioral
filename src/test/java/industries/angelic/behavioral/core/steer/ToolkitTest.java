@@ -24,6 +24,30 @@ public class ToolkitTest {
     }
 
     @Test
+    public void aStraighteningChainLiesStraightBehindAStillHead() {
+        Chain chain = new Chain(3, 1.0, 35).straightening(.05);
+        Chain held = new Chain(3, 1.0, 35);
+        chain.reset(0, 64, 0, 0f);
+        held.reset(0, 64, 0, 0f);
+        // The head dives down a block a tick for ten ticks, leaving the chain trailing up behind it, then holds still,
+        // level.
+        for (int tick = 1; tick <= 10; tick++) {
+            chain.follow(0, 64 - tick, 0, 0f, 0f);
+            held.follow(0, 64 - tick, 0, 0f, 0f);
+        }
+        double rise = chain.y(3) - chain.y(0);
+        assertTrue("the dive left the chain lying flat, so it tests nothing", rise > 1);
+        for (int tick = 0; tick < 200; tick++) {
+            chain.follow(0, 54, 0, 0f, 0f);
+            held.follow(0, 54, 0, 0f, 0f);
+        }
+        assertTrue("a chain that doesn't straighten stays bent", held.y(3) - held.y(0) > rise * .9);
+        assertEquals("its tip rises " + (chain.y(3) - chain.y(0)), 0, chain.y(3) - chain.y(0), .1);
+        assertEquals("its tip is out of line", 0, chain.x(3), .1);
+        assertEquals(3.0, chain.z(0) - chain.z(3), .05);
+    }
+
+    @Test
     public void chainsKeepTheirSpacingAndDontFold() {
         Chain chain = new Chain(10, 1.0, 30);
         chain.reset(0, 64, 0, 0f);
