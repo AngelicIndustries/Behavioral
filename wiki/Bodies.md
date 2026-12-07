@@ -23,6 +23,10 @@ Behavior.builder(tree)
 * **The head** turns only as far as keeps the parts clear and, with a block where it would look, looks the nearest
   clear way past it.
 * **Lifts** stay the mob's: `clearLift` gives the nearest clear one, which the laviathan holds its head at.
+* **Pivot:** override `BodyShape.pivot` to turn and pitch a long body about a point behind its head, as the
+  colossoteus turns about its middle; its position swings round the pivot as it turns.
+* **Planning:** `fitsAt`, `turnClear` and `straightClear` tell a goal whether the body fits at a spot, can line up
+  there, and can turn and go straight to a point; the colossoteus picks only such spots to roam to.
 * **Guards:** `.body(shape, Guard.TURNS)` keeps only some. Segmented bodies that trail their head's path, such as a
   `SegmentedBody`, aren't rigid and need no shape.
 * **Animation** isn't guarded: parts an animation swings, such as a fin or a jaw, move without asking.
