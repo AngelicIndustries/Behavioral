@@ -1,0 +1,143 @@
+package industries.angelic.behavioral.entity.body;
+
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.MathHelper;
+
+import industries.angelic.behavioral.core.steer.Chain;
+
+/**
+ * A long body's tail that follows its path: joints trailing a point behind the body, each bending at most so far from
+ * the one ahead and the first from the body, steering round blocks as they go rather than swinging through them. Cheap:
+ * a few box checks a joint a tick, no model. Any size, from where it starts, the joints' spacing and their thickness.
+ *
+ * <p>
+ * Update it every tick on both sides from the mob's {@code onUpdate}, after it has moved; draw the tail by
+ * {@link #bends}; give its boxes to the body's {@link BodyShape} with {@link #parts}. The tail keeps itself out of
+ * blocks,
+ * so it never holds the body back: a body with a tail turns and moves as far as its rigid front allows.
+ */
+public final class Tail {
+
+    private final double behind;
+    private final double height;
+    private final double spacing;
+    private final double[] radius;
+    private final Chain chain;
+    private final float[] bend;
+    private final float[] prevBend;
+    private boolean placed;
+
+    /**
+     * @param behind  how far behind the body's position, along its heading, the tail starts, blocks
+     * @param height  how high above the body's feet the tail runs, blocks
+     * @param spacing the distance between its joints, blocks
+     * @param radius  each segment's half thickness, blocks, one per segment
+     * @param maxBend the most each joint bends, the first from the body too, degrees
+     */
+    public Tail(double behind, double height, double spacing, double[] radius, double maxBend) {
+        this.behind = behind;
+        this.height = height;
+        this.spacing = spacing;
+        this.radius = radius.clone();
+        this.chain = new Chain(radius.length, spacing, maxBend);
+        this.bend = new float[radius.length * 2];
+        this.prevBend = new float[radius.length * 2];
+    }
+
+    public int segments() {
+        return radius.length;
+    }
+
+    /** Follows the body to where it is now. */
+    public void update(EntityLivingBase body) {
+        double yaw = Math.toRadians(body.rotationYaw), pitch = Math.toRadians(body.rotationPitch);
+        double ax = body.posX + Math.sin(yaw) * Math.cos(pitch) * behind,
+            ay = body.posY + height + Math.sin(pitch) * behind,
+            az = body.posZ - Math.cos(yaw) * Math.cos(pitch) * behind;
+        double jump = (ax - chain.x(0)) * (ax - chain.x(0)) + (ay - chain.y(0)) * (ay - chain.y(0))
+            + (az - chain.z(0)) * (az - chain.z(0));
+        if (!placed || jump > 4 * spacing * spacing) {
+            chain.reset(ax, ay, az, body.rotationYaw);
+        } else {
+            chain.follow(ax, ay, az, body.rotationYaw, body.rotationPitch, (i, x0, y0, z0, x1, y1, z1) -> {
+                double r = radius[i - 1], mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2;
+                return clear(body, x0, y0, z0, mx, my, mz, r) && clear(body, mx, my, mz, x1, y1, z1, r);
+            });
+        }
+        placed = true;
+        System.arraycopy(bend, 0, prevBend, 0, bend.length);
+        float aheadYaw = body.rotationYaw, aheadPitch = body.rotationPitch;
+        for (int i = 1; i <= radius.length; i++) {
+            float segmentYaw = chain.yaw(i), segmentPitch = chain.pitch(i);
+            bend[2 * i - 2] = MathHelper.wrapAngleTo180_float(segmentYaw - aheadYaw);
+            bend[2 * i - 1] = segmentPitch - aheadPitch;
+            aheadYaw = segmentYaw;
+            aheadPitch = segmentPitch;
+        }
+    }
+
+    /** Whether the box round a stretch of a segment, as {@link #parts} gives it, is clear of blocks. */
+    private static boolean clear(EntityLivingBase body, double ax, double ay, double az, double bx, double by,
+        double bz, double r) {
+        return body.worldObj
+            .func_147461_a(
+                AxisAlignedBB.getBoundingBox(
+                    Math.min(ax, bx) - r,
+                    Math.min(ay, by) - r,
+                    Math.min(az, bz) - r,
+                    Math.max(ax, bx) + r,
+                    Math.max(ay, by) + r,
+                    Math.max(az, bz) + r))
+            .isEmpty();
+    }
+
+    /**
+     * Each segment's yaw and pitch from the one ahead of it, the first from the body, degrees, interpolated between
+     * ticks: yaw then pitch, segment after segment.
+     */
+    public float[] bends(float partial) {
+        float[] out = new float[bend.length];
+        for (int i = 0; i < out.length; i++) out[i] = prevBend[i] + (bend[i] - prevBend[i]) * partial;
+        return out;
+    }
+
+    public double x(int joint) {
+        return chain.x(joint);
+    }
+
+    public double y(int joint) {
+        return chain.y(joint);
+    }
+
+    public double z(int joint) {
+        return chain.z(joint);
+    }
+
+    /**
+     * Adds each segment's boxes, two a segment, where it lies now, relative to the pose: the tail stays where its path
+     * put it however the body is posed. {@code heights} gives each segment's height range above the pose, as an
+     * animated beat sweeps it, or null for its own thickness about its joints.
+     */
+    public void parts(BodyPose pose, double[][] heights, BodyShape.Parts out) {
+        for (int i = 0; i < radius.length; i++) {
+            double r = radius[i];
+            for (int k = 0; k < 2; k++) {
+                double ax = chain.x(i) + (chain.x(i + 1) - chain.x(i)) * k / 2,
+                    ay = chain.y(i) + (chain.y(i + 1) - chain.y(i)) * k / 2,
+                    az = chain.z(i) + (chain.z(i + 1) - chain.z(i)) * k / 2,
+                    bx = chain.x(i) + (chain.x(i + 1) - chain.x(i)) * (k + 1) / 2,
+                    by = chain.y(i) + (chain.y(i + 1) - chain.y(i)) * (k + 1) / 2,
+                    bz = chain.z(i) + (chain.z(i + 1) - chain.z(i)) * (k + 1) / 2;
+                double[] h = heights == null ? null : heights[i];
+                out.add(
+                    Math.min(ax, bx) - r - pose.x,
+                    h == null ? Math.min(ay, by) - r - pose.y : h[0],
+                    Math.min(az, bz) - r - pose.z,
+                    Math.max(ax, bx) + r - pose.x,
+                    h == null ? Math.max(ay, by) + r - pose.y : h[1],
+                    Math.max(az, bz) + r - pose.z);
+            }
+        }
+    }
+}

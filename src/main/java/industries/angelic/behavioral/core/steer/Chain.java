@@ -66,11 +66,31 @@ public final class Chain {
      * most the limit from straight behind the head too, as a tail can bend only so far from the body it hangs from.
      */
     public void follow(double hx, double hy, double hz, float yaw, float pitch) {
+        follow(hx, hy, hz, yaw, pitch, null);
+    }
+
+    /**
+     * As {@link #follow(double, double, double, float, float)}, with each segment steering round what {@code room}
+     * says it can't go through: where the way it is pulled is blocked it tries straighter, then to either side and up
+     * and down within its bend limit, and takes the first clear way; if none is, the way it was pulled.
+     */
+    public void follow(double hx, double hy, double hz, float yaw, float pitch, Room room) {
         double y = Math.toRadians(yaw), p = Math.toRadians(pitch);
-        follow(hx, hy, hz, Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p));
+        follow(hx, hy, hz, Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p), room);
+    }
+
+    /** Whether a segment can lie from one point to another: for chains that keep out of blocks. */
+    @FunctionalInterface
+    public interface Room {
+
+        boolean clear(int segment, double ax, double ay, double az, double bx, double by, double bz);
     }
 
     private void follow(double hx, double hy, double hz, double backX, double backY, double backZ) {
+        follow(hx, hy, hz, backX, backY, backZ, null);
+    }
+
+    private void follow(double hx, double hy, double hz, double backX, double backY, double backZ, Room room) {
         x[0] = hx;
         y[0] = hy;
         z[0] = hz;
@@ -100,10 +120,68 @@ public final class Chain {
             if (length < 1e-9) {
                 continue;
             }
-            x[i] = x[i - 1] + dx / length * spacing;
-            y[i] = y[i - 1] + dy / length * spacing;
-            z[i] = z[i - 1] + dz / length * spacing;
+            dx /= length;
+            dy /= length;
+            dz /= length;
+            if (room != null && !room.clear(
+                i,
+                x[i - 1],
+                y[i - 1],
+                z[i - 1],
+                x[i - 1] + dx * spacing,
+                y[i - 1] + dy * spacing,
+                z[i - 1] + dz * spacing)) {
+                double[] way = steer(i, dx, dy, dz, backX, backY, backZ, room);
+                dx = way[0];
+                dy = way[1];
+                dz = way[2];
+            }
+            x[i] = x[i - 1] + dx * spacing;
+            y[i] = y[i - 1] + dy * spacing;
+            z[i] = z[i - 1] + dz * spacing;
         }
+    }
+
+    /** The first clear way for segment {@code i} near straight on, or the way it was pulled, {@code dx, dy, dz}. */
+    private double[] steer(int i, double dx, double dy, double dz, double backX, double backY, double backZ,
+        Room room) {
+        double px = i >= 2 ? x[i - 1] - x[i - 2] : backX, py = i >= 2 ? y[i - 1] - y[i - 2] : backY,
+            pz = i >= 2 ? z[i - 1] - z[i - 2] : backZ;
+        double pl = Math.sqrt(px * px + py * py + pz * pz);
+        if (Double.isNaN(pl) || pl < 1e-9) {
+            return new double[] { dx, dy, dz };
+        }
+        px /= pl;
+        py /= pl;
+        pz /= pl;
+        double bend = Math.acos(maxBendCos), half = bend / 2;
+        double[][] ways = { unit(dx + px, dy + py, dz + pz), { px, py, pz }, turned(px, py, pz, half),
+            turned(px, py, pz, -half), turned(px, py, pz, bend), turned(px, py, pz, -bend),
+            unit(px, py + Math.sin(half), pz), unit(px, py - Math.sin(half), pz) };
+        for (double[] way : ways) {
+            if (way != null && room.clear(
+                i,
+                x[i - 1],
+                y[i - 1],
+                z[i - 1],
+                x[i - 1] + way[0] * spacing,
+                y[i - 1] + way[1] * spacing,
+                z[i - 1] + way[2] * spacing)) {
+                return way;
+            }
+        }
+        return new double[] { dx, dy, dz };
+    }
+
+    /** A direction turned about the vertical by an angle, radians. */
+    private static double[] turned(double x, double y, double z, double angle) {
+        double cos = Math.cos(angle), sin = Math.sin(angle);
+        return new double[] { x * cos - z * sin, y, x * sin + z * cos };
+    }
+
+    private static double[] unit(double x, double y, double z) {
+        double length = Math.sqrt(x * x + y * y + z * z);
+        return length < 1e-9 ? null : new double[] { x / length, y / length, z / length };
     }
 
     /** The direction at most the bend limit away from {@code along}, in the plane toward {@code wanted}. */

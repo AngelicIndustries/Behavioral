@@ -79,6 +79,7 @@ public class CommonProxy {
         GameTests.register(InteractionGameTests.class);
         GameTests.register(industries.angelic.behavioral.entity.DetailGameTests.class);
         GameTests.register(industries.angelic.behavioral.entity.body.BodyClearanceGameTests.class);
+        GameTests.register(industries.angelic.behavioral.entity.body.TailGameTests.class);
         GameTests.register(industries.angelic.behavioral.compat.alexsmobs.AlexsMobsGameTests.class);
         GameTests.register(industries.angelic.behavioral.compat.alexsmobs.AlexsMobsWaterGameTests.class);
         GameTests.register(industries.angelic.behavioral.compat.alexsmobs.AlexsMobsFlightGameTests.class);
