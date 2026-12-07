@@ -28,6 +28,8 @@ public final class Tail {
     private final Chain chain;
     private final float[] bend;
     private final float[] prevBend;
+    /** Its joints last tick, for drawing between ticks. */
+    private final double[] prevX, prevY, prevZ;
     private boolean placed;
 
     /**
@@ -58,6 +60,9 @@ public final class Tail {
         this.radius = radius.clone();
         this.drop = new double[radius.length];
         this.chain = new Chain(lengths, maxBend);
+        this.prevX = new double[radius.length + 1];
+        this.prevY = new double[radius.length + 1];
+        this.prevZ = new double[radius.length + 1];
         this.bend = new float[radius.length * 2];
         this.prevBend = new float[radius.length * 2];
     }
@@ -81,12 +86,26 @@ public final class Tail {
         return radius.length;
     }
 
-    /** Follows the body to where it is now. */
+    /** Follows the body to where it is now, its root where its offsets put it. */
     public void update(EntityLivingBase body) {
         double yaw = Math.toRadians(body.rotationYaw), pitch = Math.toRadians(body.rotationPitch);
-        double ax = body.posX + Math.sin(yaw) * Math.cos(pitch) * behind,
-            ay = body.posY + height + Math.sin(pitch) * behind,
-            az = body.posZ - Math.cos(yaw) * Math.cos(pitch) * behind;
+        update(
+            body,
+            body.posX + Math.sin(yaw) * Math.cos(pitch) * behind,
+            body.posY + height + Math.sin(pitch) * behind,
+            body.posZ - Math.cos(yaw) * Math.cos(pitch) * behind);
+    }
+
+    /**
+     * Follows the body to where it is now, its root at a point the mob gives: where its model's tail starts, which its
+     * animation moves.
+     */
+    public void update(EntityLivingBase body, double ax, double ay, double az) {
+        for (int i = 0; i <= radius.length; i++) {
+            prevX[i] = chain.x(i);
+            prevY[i] = chain.y(i);
+            prevZ[i] = chain.z(i);
+        }
         double jump = (ax - chain.x(0)) * (ax - chain.x(0)) + (ay - chain.y(0)) * (ay - chain.y(0))
             + (az - chain.z(0)) * (az - chain.z(0));
         if (!placed || jump > 4 * longest * longest) {
@@ -96,6 +115,13 @@ public final class Tail {
                 double r = radius[i - 1], d = drop[i - 1], mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2;
                 return clear(body, x0, y0 - d, z0, mx, my - d, mz, r) && clear(body, mx, my - d, mz, x1, y1 - d, z1, r);
             });
+        }
+        if (!placed) {
+            for (int i = 0; i <= radius.length; i++) {
+                prevX[i] = chain.x(i);
+                prevY[i] = chain.y(i);
+                prevZ[i] = chain.z(i);
+            }
         }
         placed = true;
         System.arraycopy(bend, 0, prevBend, 0, bend.length);
@@ -158,6 +184,19 @@ public final class Tail {
         float[] out = new float[bend.length];
         for (int i = 0; i < out.length; i++) out[i] = prevBend[i] + (bend[i] - prevBend[i]) * partial;
         return out;
+    }
+
+    /** Joint {@code joint}'s position between last tick and this, for drawing; joint 0 is the root. */
+    public double x(int joint, float partial) {
+        return prevX[joint] + (chain.x(joint) - prevX[joint]) * partial;
+    }
+
+    public double y(int joint, float partial) {
+        return prevY[joint] + (chain.y(joint) - prevY[joint]) * partial;
+    }
+
+    public double z(int joint, float partial) {
+        return prevZ[joint] + (chain.z(joint) - prevZ[joint]) * partial;
     }
 
     public double x(int joint) {
