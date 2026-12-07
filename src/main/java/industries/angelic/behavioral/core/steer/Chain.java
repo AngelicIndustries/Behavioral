@@ -9,7 +9,8 @@ package industries.angelic.behavioral.core.steer;
 public final class Chain {
 
     private final int segments;
-    private final double spacing;
+    /** Each segment's length, from the joint ahead of it, blocks. */
+    private final double[] lengths;
     private final double maxBendCos;
     private final double[] x;
     private final double[] y;
@@ -21,11 +22,24 @@ public final class Chain {
      * @param maxBend  the most a joint may bend, degrees; 180 for no limit
      */
     public Chain(int segments, double spacing, double maxBend) {
-        if (segments < 1 || spacing <= 0 || maxBend <= 0 || maxBend > 180) {
+        this(lengths(segments, spacing), maxBend);
+    }
+
+    /**
+     * A chain whose segments each have a length of their own, as a tail that tapers.
+     *
+     * @param lengths each segment's length, from the joint ahead of it, blocks
+     * @param maxBend the most a joint may bend, degrees; 180 for no limit
+     */
+    public Chain(double[] lengths, double maxBend) {
+        int segments = lengths.length;
+        boolean positive = true;
+        for (double length : lengths) positive &= length > 0;
+        if (segments < 1 || !positive || maxBend <= 0 || maxBend > 180) {
             throw new IllegalArgumentException("Invalid chain");
         }
         this.segments = segments;
-        this.spacing = spacing;
+        this.lengths = lengths.clone();
         this.maxBendCos = Math.cos(Math.toRadians(maxBend));
         this.x = new double[segments + 1];
         this.y = new double[segments + 1];
@@ -34,11 +48,24 @@ public final class Chain {
 
     /** A chain where this one is now, to try a move on without moving this one. */
     public Chain copy() {
-        Chain copy = new Chain(segments, spacing, Math.toDegrees(Math.acos(maxBendCos)));
+        Chain copy = new Chain(lengths, Math.toDegrees(Math.acos(maxBendCos)));
         System.arraycopy(x, 0, copy.x, 0, x.length);
         System.arraycopy(y, 0, copy.y, 0, y.length);
         System.arraycopy(z, 0, copy.z, 0, z.length);
         return copy;
+    }
+
+    private static double[] lengths(int segments, double spacing) {
+        double[] lengths = new double[Math.max(segments, 0)];
+        java.util.Arrays.fill(lengths, spacing);
+        return lengths;
+    }
+
+    /** How far joint {@code i} lies from the head along a straight chain. */
+    private double reach(int i) {
+        double reach = 0;
+        for (int k = 0; k < i; k++) reach += lengths[k];
+        return reach;
     }
 
     public int segments() {
@@ -50,9 +77,9 @@ public final class Chain {
         double dx = Math.sin(Math.toRadians(yaw));
         double dz = -Math.cos(Math.toRadians(yaw));
         for (int i = 0; i <= segments; i++) {
-            x[i] = hx + dx * spacing * i;
+            x[i] = hx + dx * reach(i);
             y[i] = hy;
-            z[i] = hz + dz * spacing * i;
+            z[i] = hz + dz * reach(i);
         }
     }
 
@@ -128,17 +155,17 @@ public final class Chain {
                 x[i - 1],
                 y[i - 1],
                 z[i - 1],
-                x[i - 1] + dx * spacing,
-                y[i - 1] + dy * spacing,
-                z[i - 1] + dz * spacing)) {
+                x[i - 1] + dx * lengths[i - 1],
+                y[i - 1] + dy * lengths[i - 1],
+                z[i - 1] + dz * lengths[i - 1])) {
                 double[] way = steer(i, dx, dy, dz, backX, backY, backZ, room);
                 dx = way[0];
                 dy = way[1];
                 dz = way[2];
             }
-            x[i] = x[i - 1] + dx * spacing;
-            y[i] = y[i - 1] + dy * spacing;
-            z[i] = z[i - 1] + dz * spacing;
+            x[i] = x[i - 1] + dx * lengths[i - 1];
+            y[i] = y[i - 1] + dy * lengths[i - 1];
+            z[i] = z[i - 1] + dz * lengths[i - 1];
         }
     }
 
@@ -164,9 +191,9 @@ public final class Chain {
                 x[i - 1],
                 y[i - 1],
                 z[i - 1],
-                x[i - 1] + way[0] * spacing,
-                y[i - 1] + way[1] * spacing,
-                z[i - 1] + way[2] * spacing)) {
+                x[i - 1] + way[0] * lengths[i - 1],
+                y[i - 1] + way[1] * lengths[i - 1],
+                z[i - 1] + way[2] * lengths[i - 1])) {
                 return way;
             }
         }

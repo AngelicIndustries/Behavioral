@@ -21,7 +21,8 @@ public final class Tail {
 
     private final double behind;
     private final double height;
-    private final double spacing;
+    /** The longest of its segments, blocks: a jump further than twice that lays the tail out anew. */
+    private final double longest;
     private final double[] radius;
     private final Chain chain;
     private final float[] bend;
@@ -36,13 +37,33 @@ public final class Tail {
      * @param maxBend the most each joint bends, the first from the body too, degrees
      */
     public Tail(double behind, double height, double spacing, double[] radius, double maxBend) {
+        this(behind, height, uniform(radius.length, spacing), radius, maxBend);
+    }
+
+    /**
+     * A tail whose segments each have a length of their own, as the bones of a model that tapers.
+     *
+     * @param lengths each segment's length, from the joint ahead of it, blocks, one per segment as {@code radius}
+     */
+    public Tail(double behind, double height, double[] lengths, double[] radius, double maxBend) {
+        if (lengths.length != radius.length) {
+            throw new IllegalArgumentException("A length and a radius for each segment");
+        }
         this.behind = behind;
         this.height = height;
-        this.spacing = spacing;
+        double longest = 0;
+        for (double length : lengths) longest = Math.max(longest, length);
+        this.longest = longest;
         this.radius = radius.clone();
-        this.chain = new Chain(radius.length, spacing, maxBend);
+        this.chain = new Chain(lengths, maxBend);
         this.bend = new float[radius.length * 2];
         this.prevBend = new float[radius.length * 2];
+    }
+
+    private static double[] uniform(int segments, double spacing) {
+        double[] lengths = new double[segments];
+        java.util.Arrays.fill(lengths, spacing);
+        return lengths;
     }
 
     public int segments() {
@@ -57,7 +78,7 @@ public final class Tail {
             az = body.posZ - Math.cos(yaw) * Math.cos(pitch) * behind;
         double jump = (ax - chain.x(0)) * (ax - chain.x(0)) + (ay - chain.y(0)) * (ay - chain.y(0))
             + (az - chain.z(0)) * (az - chain.z(0));
-        if (!placed || jump > 4 * spacing * spacing) {
+        if (!placed || jump > 4 * longest * longest) {
             chain.reset(ax, ay, az, body.rotationYaw);
         } else {
             chain.follow(ax, ay, az, body.rotationYaw, body.rotationPitch, (i, x0, y0, z0, x1, y1, z1) -> {
