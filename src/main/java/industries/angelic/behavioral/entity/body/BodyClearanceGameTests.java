@@ -1,9 +1,15 @@
 package industries.angelic.behavioral.entity.body;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+import net.minecraft.block.Block;
 import net.minecraft.entity.passive.EntityCow;
 import net.minecraft.init.Blocks;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
+import net.minecraft.world.World;
 import net.minecraft.world.WorldSettings;
 
 import industries.angelic.behavioral.compat.modern.Controls;
@@ -90,6 +96,58 @@ public final class BodyClearanceGameTests {
             public void none() {}
         });
         return clear[0];
+    }
+
+    @GameTest(timeout = 20, description = "the block scan bodies use finds the boxes vanilla's does, across chunks")
+    public static void blockBoxesMatchVanilla(TestContext t) {
+        World world = t.world();
+        int ox = MathHelper.floor_double(t.x(0)), oy = MathHelper.floor_double(t.y(0)),
+            oz = MathHelper.floor_double(t.z(0));
+        // Full, partial, taller than a block, empty and liquid: placed without updates, so nothing pops off or flows.
+        Block[] kinds = { Blocks.air, Blocks.air, Blocks.stone, Blocks.water, Blocks.fence, Blocks.stone_slab,
+            Blocks.oak_stairs, Blocks.glass_pane, Blocks.cobblestone_wall, Blocks.cactus, Blocks.soul_sand,
+            Blocks.tallgrass, Blocks.torch };
+        Random random = new Random(7);
+        for (int x = -10; x < 10; x++) for (int y = 0; y < 6; y++) for (int z = -10; z < 10; z++)
+            world.setBlock(ox + x, oy + y, oz + z, kinds[random.nextInt(kinds.length)], 0, 2);
+        t.onEnd(() -> {
+            for (int x = -10; x < 10; x++) for (int y = 0; y < 6; y++)
+                for (int z = -10; z < 10; z++) world.setBlock(ox + x, oy + y, oz + z, Blocks.air, 0, 2);
+        });
+        t.sequence()
+            .then(() -> {
+                List<AxisAlignedBB> ours = new ArrayList<>();
+                for (int i = 0; i < 300; i++) {
+                    double x = t.x(-11 + random.nextDouble() * 18), y = t.y(-1.5 + random.nextDouble() * 6),
+                        z = t.z(-11 + random.nextDouble() * 18);
+                    AxisAlignedBB box = AxisAlignedBB.getBoundingBox(
+                        x,
+                        y,
+                        z,
+                        x + .1 + random.nextDouble() * 6,
+                        y + .1 + random.nextDouble() * 4,
+                        z + .1 + random.nextDouble() * 6);
+                    List<String> vanilla = described(world.func_147461_a(box));
+                    ours.clear();
+                    boolean any = BlockBoxes.collect(world, box, ours, false);
+                    t.check(
+                        vanilla.equals(described(ours)),
+                        "in " + box + " vanilla finds " + vanilla + ", the scan " + described(ours));
+                    t.check(any == !vanilla.isEmpty(), "the scan says " + any + " in " + box);
+                    ours.clear();
+                    t.check(
+                        BlockBoxes.collect(world, box, ours, true) == any,
+                        "stopping at the first, the scan differs in " + box);
+                }
+            })
+            .succeed();
+    }
+
+    private static List<String> described(List<?> boxes) {
+        List<String> out = new ArrayList<>();
+        for (Object o : boxes) out.add(o.toString());
+        out.sort(null);
+        return out;
     }
 
     @GameTest(

@@ -1,5 +1,6 @@
 package industries.angelic.behavioral.entity.body;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -95,6 +96,7 @@ public final class BodyClearance<E extends EntityLiving> {
         long[] mask = new long[1];
         double[] overlap = new double[1];
         int[] index = new int[1];
+        List<AxisAlignedBB> blocks = new ArrayList<>();
         shape.parts(body, pose, new BodyShape.Parts() {
 
             @Override
@@ -107,15 +109,14 @@ public final class BodyClearance<E extends EntityLiving> {
                     pose.x + maxX - SKIN,
                     pose.y + maxY - SKIN,
                     pose.z + maxZ - SKIN);
-                List<?> blocks = body.worldObj.func_147461_a(part);
-                if (blocks.isEmpty()) {
+                blocks.clear();
+                if (!BlockBoxes.collect(body.worldObj, part, blocks, false)) {
                     return;
                 }
                 if (i < 64) {
                     mask[0] |= 1L << i;
                 }
-                for (Object o : blocks) {
-                    AxisAlignedBB b = (AxisAlignedBB) o;
+                for (AxisAlignedBB b : blocks) {
                     overlap[0] += Math.max(0, Math.min(part.maxX, b.maxX) - Math.max(part.minX, b.minX))
                         * Math.max(0, Math.min(part.maxY, b.maxY) - Math.max(part.minY, b.minY))
                         * Math.max(0, Math.min(part.maxZ, b.maxZ) - Math.max(part.minZ, b.minZ));

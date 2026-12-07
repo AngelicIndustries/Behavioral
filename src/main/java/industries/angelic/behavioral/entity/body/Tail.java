@@ -1,5 +1,8 @@
 package industries.angelic.behavioral.entity.body;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.AxisAlignedBB;
 
@@ -31,6 +34,7 @@ public final class Tail {
     /** Its joints last tick, for drawing between ticks. */
     private final double[] prevX, prevY, prevZ;
     private boolean placed;
+    private final List<AxisAlignedBB> hits = new ArrayList<>();
 
     /**
      * @param behind  how far behind the body's position, along its heading, the tail starts, blocks
@@ -162,18 +166,20 @@ public final class Tail {
     }
 
     /** Whether the box round a stretch of a segment, as {@link #parts} gives it, is clear of blocks. */
-    private static boolean clear(EntityLivingBase body, double ax, double ay, double az, double bx, double by,
-        double bz, double r) {
-        return body.worldObj
-            .func_147461_a(
-                AxisAlignedBB.getBoundingBox(
-                    Math.min(ax, bx) - r,
-                    Math.min(ay, by) - r,
-                    Math.min(az, bz) - r,
-                    Math.max(ax, bx) + r,
-                    Math.max(ay, by) + r,
-                    Math.max(az, bz) + r))
-            .isEmpty();
+    private boolean clear(EntityLivingBase body, double ax, double ay, double az, double bx, double by, double bz,
+        double r) {
+        hits.clear();
+        return !BlockBoxes.collect(
+            body.worldObj,
+            AxisAlignedBB.getBoundingBox(
+                Math.min(ax, bx) - r,
+                Math.min(ay, by) - r,
+                Math.min(az, bz) - r,
+                Math.max(ax, bx) + r,
+                Math.max(ay, by) + r,
+                Math.max(az, bz) + r),
+            hits,
+            true);
     }
 
     /**
