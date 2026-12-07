@@ -55,9 +55,7 @@ public final class ClearanceMotor<E extends EntityLiving> implements Motor {
             longWay = 0;
         }
         if (longWay != 0) {
-            float round = yaw + longWay * Math.abs(turn);
-            if (clearance.fits(body, before.withYaw(round), blocked)) {
-                set(round, pitch);
+            if (take(before, blocked, yaw + longWay * Math.abs(turn), pitch)) {
                 return;
             }
             longWay = 0;
@@ -65,25 +63,38 @@ public final class ClearanceMotor<E extends EntityLiving> implements Motor {
         float[][] tries = { { toYaw, toPitch }, { yaw + turn / 2, pitch + (toPitch - pitch) / 2 }, { toYaw, pitch },
             { yaw, toPitch } };
         for (float[] t : tries) {
-            if ((t[0] != yaw || t[1] != pitch) && clearance.fits(
-                body,
-                before.withYaw(t[0])
-                    .withPitch(t[1]),
-                blocked)) {
-                set(t[0], t[1]);
+            if ((t[0] != yaw || t[1] != pitch) && take(before, blocked, t[0], t[1])) {
                 heldUp = 0;
                 return;
             }
         }
         set(yaw, pitch);
-        if (turn != 0 && ++heldUp > LONG_WAY_AFTER) {
-            float round = yaw - turn;
-            if (clearance.fits(body, before.withYaw(round), blocked)) {
-                body.rotationYaw = round;
-                longWay = (int) -Math.signum(turn);
-                heldUp = 0;
-            }
+        if (turn != 0 && ++heldUp > LONG_WAY_AFTER && take(before, blocked, yaw - turn, pitch)) {
+            longWay = (int) -Math.signum(turn);
+            heldUp = 0;
         }
+    }
+
+    /**
+     * Turns and pitches it so about its pivot, if that keeps its parts as clear and its own box out of blocks; its
+     * position moves with the pivot.
+     */
+    private boolean take(BodyPose before, BodyClearance.Fit blocked, float yaw, float pitch) {
+        BodyPose to = clearance.turned(body, before, yaw, pitch);
+        double dx = to.x - before.x, dy = to.y - before.y, dz = to.z - before.z;
+        if (!clearance.fits(body, to, blocked)) {
+            return false;
+        }
+        if ((dx != 0 || dy != 0 || dz != 0)
+            && !body.worldObj.func_147461_a(body.boundingBox.getOffsetBoundingBox(dx, dy, dz))
+                .isEmpty()) {
+            return false;
+        }
+        set(yaw, pitch);
+        if (dx != 0 || dy != 0 || dz != 0) {
+            body.setPosition(to.x, to.y, to.z);
+        }
+        return true;
     }
 
     private void set(float yaw, float pitch) {

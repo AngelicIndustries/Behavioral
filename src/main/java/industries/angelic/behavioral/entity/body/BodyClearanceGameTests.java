@@ -133,6 +133,46 @@ public final class BodyClearanceGameTests {
             .succeed();
     }
 
+    /** A tail 2.5 blocks behind, turning about a point halfway to it. */
+    private static final BodyShape<EntityCow> PIVOTED_TAIL = new BodyShape<EntityCow>() {
+
+        @Override
+        public void parts(EntityCow body, BodyPose pose, Parts out) {
+            TAIL.parts(body, pose, out);
+        }
+
+        @Override
+        public double pivot(EntityCow body) {
+            return 1.25;
+        }
+    };
+
+    @GameTest(timeout = 200, description = "a body with a pivot turns about it, its position swinging round it")
+    public static void turnsAboutItsPivot(TestContext t) {
+        EntityCow cow = cow(t, PIVOTED_TAIL);
+        double[] pivot = new double[2];
+        t.sequence()
+            .waitUntil("its brain is up", () -> Hosts.brainOf(cow) != null, 20)
+            .then(() -> {
+                pivot[0] = cow.posX + MathHelper.sin((float) Math.toRadians(cow.rotationYaw)) * 1.25;
+                pivot[1] = cow.posZ - MathHelper.cos((float) Math.toRadians(cow.rotationYaw)) * 1.25;
+            })
+            .waitUntil("it faces west", () -> {
+                controls(cow).move()
+                    .face(90f, 0f);
+                return Math.abs(Angles.difference(cow.rotationYaw, 90f)) < 1f;
+            }, 150)
+            .then(() -> {
+                double x = cow.posX + MathHelper.sin((float) Math.toRadians(cow.rotationYaw)) * 1.25;
+                double z = cow.posZ - MathHelper.cos((float) Math.toRadians(cow.rotationYaw)) * 1.25;
+                t.check(
+                    Math.hypot(x - pivot[0], z - pivot[1]) < .2,
+                    "its pivot moved " + Math.hypot(x - pivot[0], z - pivot[1]));
+                t.check(Math.hypot(cow.posX - t.x(0), cow.posZ - t.z(0)) > 1, "it turned about its position");
+            })
+            .succeed();
+    }
+
     @GameTest(timeout = 300, description = "a body walking at a wall stops where its neck meets it")
     public static void neckStopsAtAWall(TestContext t) {
         EntityCow cow = cow(t, NECK);

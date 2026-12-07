@@ -17,6 +17,16 @@ public interface BodyShape<E extends EntityLiving> {
     /** Adds the box of each part posed so, relative to the pose's position. */
     void parts(E body, BodyPose pose, Parts out);
 
+    /**
+     * How far behind its position, along its heading, the body turns and pitches about: a long body turns about its
+     * middle, its head swinging out as its tail swings in, rather than sweeping its whole length round its head. 0
+     * turns
+     * it about its position.
+     */
+    default double pivot(E body) {
+        return 0;
+    }
+
     /** The body's lift now; see {@link BodyPose#lift}. */
     default float lift(E body) {
         return 0f;

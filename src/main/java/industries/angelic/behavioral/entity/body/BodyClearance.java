@@ -130,6 +130,27 @@ public final class BodyClearance<E extends EntityLiving> {
         return new Fit(mask[0], overlap[0]);
     }
 
+    /**
+     * The pose turned and pitched about its pivot: its position moved so the pivot stays put. See
+     * {@link BodyShape#pivot}.
+     */
+    public BodyPose turned(E body, BodyPose from, float yaw, float pitch) {
+        double pivot = shape.pivot(body);
+        BodyPose to = from.withYaw(yaw)
+            .withPitch(pitch);
+        if (pivot == 0) {
+            return to;
+        }
+        double[] a = ahead(from.yaw, from.pitch), b = ahead(yaw, pitch);
+        return to.moved((b[0] - a[0]) * pivot, (b[1] - a[1]) * pivot, (b[2] - a[2]) * pivot);
+    }
+
+    /** The way a yaw and pitch face, a unit vector. */
+    private static double[] ahead(float yaw, float pitch) {
+        double y = Math.toRadians(yaw), p = Math.toRadians(pitch);
+        return new double[] { -Math.sin(y) * Math.cos(p), -Math.sin(p), Math.cos(y) * Math.cos(p) };
+    }
+
     /** Which of its parts would be in blocks posed so, one bit each in the shape's order. */
     public long blocked(E body, BodyPose pose) {
         return measure(body, pose).parts;
@@ -157,13 +178,14 @@ public final class BodyClearance<E extends EntityLiving> {
     public boolean straightClear(E body, double x, double y, double z, float pitch, double step, float turnStep) {
         BodyPose now = pose(body);
         Fit before = measure(body, now);
-        double dx = x - now.x, dy = y - now.y, dz = z - now.z, distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        float heading = dx * dx + dz * dz < 1e-6 ? now.yaw : Angles.yawToward(dx, dz);
-        BodyPose facing = now.withYaw(heading)
-            .withPitch(pitch);
+        float heading = (x - now.x) * (x - now.x) + (z - now.z) * (z - now.z) < 1e-6 ? now.yaw
+            : Angles.yawToward(x - now.x, z - now.z);
+        BodyPose facing = turned(body, now, heading, pitch);
         if (!turnable(body, now, facing, before, turnStep)) {
             return false;
         }
+        double dx = x - facing.x, dy = y - facing.y, dz = z - facing.z,
+            distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
         for (double d = step; d < distance + step; d += step) {
             double f = Math.min(1, d / Math.max(distance, 1e-6));
             BodyPose at = facing.moved(dx * f, dy * f, dz * f);
@@ -184,8 +206,7 @@ public final class BodyClearance<E extends EntityLiving> {
                 float f = Math.min(1, done / Math.max(span, 1e-6F));
                 clear = fits(
                     body,
-                    from.withYaw(from.yaw + way * Math.min(done, span))
-                        .withPitch(from.pitch + (to.pitch - from.pitch) * f),
+                    turned(body, from, from.yaw + way * Math.min(done, span), from.pitch + (to.pitch - from.pitch) * f),
                     before);
             }
             if (clear || turn == 0) {
