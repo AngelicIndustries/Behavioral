@@ -9,6 +9,21 @@ import org.junit.Test;
 public class ToolkitTest {
 
     @Test
+    public void aHeadingKeepsTheFirstSegmentFromFolding() {
+        Chain chain = new Chain(3, 1.0, 30);
+        chain.reset(0, 64, 0, 0f);
+        // The head turns on the spot; given its heading, the first segment stays within the limit of straight behind.
+        for (int tick = 1; tick <= 120; tick++) {
+            float yaw = tick * 3f;
+            chain.follow(0, 64, 0, yaw, 0f);
+            double bx = Math.sin(Math.toRadians(yaw)), bz = -Math.cos(Math.toRadians(yaw));
+            double sx = chain.x(1) - chain.x(0), sz = chain.z(1) - chain.z(0);
+            double cos = (bx * sx + bz * sz) / Math.sqrt(sx * sx + sz * sz);
+            assertTrue("the first segment folded at tick " + tick, cos >= Math.cos(Math.toRadians(30)) - 1e-6);
+        }
+    }
+
+    @Test
     public void chainsKeepTheirSpacingAndDontFold() {
         Chain chain = new Chain(10, 1.0, 30);
         chain.reset(0, 64, 0, 0f);

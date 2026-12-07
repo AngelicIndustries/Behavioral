@@ -49,6 +49,19 @@ public final class Chain {
 
     /** Moves the head and lets every segment follow. */
     public void follow(double hx, double hy, double hz) {
+        follow(hx, hy, hz, Double.NaN, Double.NaN, Double.NaN);
+    }
+
+    /**
+     * Moves the head, facing a yaw and pitch (Minecraft's, degrees), and lets every segment follow: the first bends at
+     * most the limit from straight behind the head too, as a tail can bend only so far from the body it hangs from.
+     */
+    public void follow(double hx, double hy, double hz, float yaw, float pitch) {
+        double y = Math.toRadians(yaw), p = Math.toRadians(pitch);
+        follow(hx, hy, hz, Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p));
+    }
+
+    private void follow(double hx, double hy, double hz, double backX, double backY, double backZ) {
         x[0] = hx;
         y[0] = hy;
         z[0] = hz;
@@ -56,11 +69,12 @@ public final class Chain {
             double dx = x[i] - x[i - 1];
             double dy = y[i] - y[i - 1];
             double dz = z[i] - z[i - 1];
-            if (i >= 2) {
-                // Keep the joint at i - 1 from folding: the bent direction is pulled toward the straight one.
-                double px = x[i - 1] - x[i - 2];
-                double py = y[i - 1] - y[i - 2];
-                double pz = z[i - 1] - z[i - 2];
+            if (i >= 2 || !Double.isNaN(backX)) {
+                // Keep the joint at i - 1 from folding: the bent direction is pulled toward the straight one, which
+                // for the first segment is straight behind the head.
+                double px = i >= 2 ? x[i - 1] - x[i - 2] : backX;
+                double py = i >= 2 ? y[i - 1] - y[i - 2] : backY;
+                double pz = i >= 2 ? z[i - 1] - z[i - 2] : backZ;
                 double pl = Math.sqrt(px * px + py * py + pz * pz);
                 double dl = Math.sqrt(dx * dx + dy * dy + dz * dz);
                 if (pl > 1e-9 && dl > 1e-9) {
