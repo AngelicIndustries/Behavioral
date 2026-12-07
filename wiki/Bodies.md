@@ -32,6 +32,23 @@ Behavior.builder(tree)
 * **Animation** isn't guarded: parts an animation swings, such as a fin or a jaw, move without asking.
 * **Tests:** `-PgameTests=bodyclearance`.
 
+## Tails
+
+A long body's tail is best not rigid: `Tail` (in `entity/body`) trails a point behind the body, joint after joint, each
+bending at most so far from the one ahead, and steers each segment round blocks with a few box checks a tick.
+
+```java
+Tail tail = new Tail(behind, height, new double[] { 5.6, 5.6, 6.6 }, new double[] { 2.4, 1.9, .8 }, 35);
+tail.update(mob);            // every tick, both sides, after the mob moves; or update(mob, x, y, z) from its model's root
+tail.parts(pose, null, out); // its boxes, for the body's shape: where its path put it, so it never holds the body back
+```
+
+* **Any size:** where it starts, each segment's length and thickness, how far each hangs below its joints (`drop`)
+  and the bend limit.
+* **Drawing:** `bends(partial)` gives each segment's yaw and pitch in the frame of the one ahead, for a simple model;
+  `x/y/z(joint, partial)` give the joints, to fit a model's bones to exactly, as the colossoteus does.
+* **The rigid front** still declares a shape, and with a pivot near its middle needs little room to turn.
+
 ## Turns and moves on clients
 
 1.7.10's tracker sends a move only once a mob has gone an eighth of a block and a turn only past 5.6 degrees, and the
