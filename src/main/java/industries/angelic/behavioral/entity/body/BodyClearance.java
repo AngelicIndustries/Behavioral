@@ -196,6 +196,21 @@ public final class BodyClearance<E extends EntityLiving> {
         return true;
     }
 
+    /**
+     * Whether, posed so, it could turn to face a heading and pitch, either way round, about its pivot, with no part
+     * going
+     * into blocks or deeper in, checked every {@code step} degrees: whether it can line up there.
+     */
+    public boolean turnClear(E body, BodyPose from, float yaw, float pitch, float step) {
+        return turnable(
+            body,
+            from,
+            from.withYaw(yaw)
+                .withPitch(pitch),
+            measure(body, from),
+            step);
+    }
+
     /** Whether it can turn from one heading and pitch to another where it stands, either way round. */
     private boolean turnable(E body, BodyPose from, BodyPose to, Fit before, float step) {
         float turn = Angles.difference(from.yaw, to.yaw);
