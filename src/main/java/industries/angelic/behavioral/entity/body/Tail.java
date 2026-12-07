@@ -2,7 +2,6 @@ package industries.angelic.behavioral.entity.body;
 
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.AxisAlignedBB;
-import net.minecraft.util.MathHelper;
 
 import industries.angelic.behavioral.core.steer.Chain;
 
@@ -100,13 +99,39 @@ public final class Tail {
         }
         placed = true;
         System.arraycopy(bend, 0, prevBend, 0, bend.length);
-        float aheadYaw = body.rotationYaw, aheadPitch = body.rotationPitch;
+        // Each segment's turn in the frame of the one ahead of it, the first in the body's: a yaw about that frame's
+        // up, then a pitch, as a model's bone turns from its parent. Right as world angles' differences only while
+        // level.
+        double by = Math.toRadians(body.rotationYaw), bp = Math.toRadians(body.rotationPitch);
+        double fx = -Math.sin(by) * Math.cos(bp), fy = -Math.sin(bp), fz = Math.cos(by) * Math.cos(bp);
         for (int i = 1; i <= radius.length; i++) {
-            float segmentYaw = chain.yaw(i), segmentPitch = chain.pitch(i);
-            bend[2 * i - 2] = MathHelper.wrapAngleTo180_float(segmentYaw - aheadYaw);
-            bend[2 * i - 1] = segmentPitch - aheadPitch;
-            aheadYaw = segmentYaw;
-            aheadPitch = segmentPitch;
+            double dx = chain.x(i - 1) - chain.x(i), dy = chain.y(i - 1) - chain.y(i), dz = chain.z(i - 1) - chain.z(i);
+            double dl = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (dl < 1e-9) {
+                bend[2 * i - 2] = bend[2 * i - 1] = 0;
+                continue;
+            }
+            dx /= dl;
+            dy /= dl;
+            dz /= dl;
+            // Right is forward crossed with up; for a frame facing straight up or down, any level right.
+            double rx = -fz, rz = fx, rl = Math.sqrt(rx * rx + rz * rz);
+            if (rl < 1e-6) {
+                rx = 1;
+                rz = 0;
+                rl = 1;
+            }
+            rx /= rl;
+            rz /= rl;
+            double ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
+            double alongRight = dx * rx + dz * rz, alongUp = dx * ux + dy * uy + dz * uz,
+                alongForward = dx * fx + dy * fy + dz * fz;
+            bend[2 * i - 2] = (float) Math.toDegrees(Math.atan2(alongRight, alongForward));
+            bend[2 * i - 1] = (float) -Math
+                .toDegrees(Math.atan2(alongUp, Math.sqrt(alongRight * alongRight + alongForward * alongForward)));
+            fx = dx;
+            fy = dy;
+            fz = dz;
         }
     }
 
