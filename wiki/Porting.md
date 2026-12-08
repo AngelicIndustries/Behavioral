@@ -245,6 +245,8 @@ The navigator a mob follows a path with is in its `following` memory, for goals 
 villagers shut themselves in at night. `PathMover`
 gives goals vanilla's `PathNavigate` semantics ("no path" once the end is reached). Sun avoidance is shared through
 the `avoidSun` memory key, as `EntityAIRestrictSun` shares it through the navigator.
+Long bodies that turn wide plan with `turning`, `rigid` and `roomy`, and big swimmers that hold their depth with
+`Level`; see [Bodies and blocks](Bodies.md).
 
 ## Replacing a mob's AI
 

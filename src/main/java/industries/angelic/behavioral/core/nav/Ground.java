@@ -308,7 +308,8 @@ public final class Ground implements Mobility {
         return false;
     }
 
-    private boolean passable(Cell cell) {
+    @Override
+    public boolean passable(Cell cell) {
         switch (cell) {
             case OPEN:
             case CLIMBABLE:

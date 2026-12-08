@@ -4,7 +4,9 @@ package industries.angelic.behavioral.core.nav;
  * Follows a {@link Path}: advances past the nodes the body has reached, cuts straight to the farthest node within
  * {@link #LOOKAHEAD} that it can reach in a straight line, and notices when the body stops making progress. The
  * caller moves the body toward {@link #targetX()}, {@link #targetY()}, {@link #targetZ()}. A wall climber heading
- * for a node above it aims into the wall beside that node instead, since it climbs only what it walks into.
+ * for a node above it aims into the wall beside that node instead, since it climbs only what it walks into. A path of
+ * poses is followed node by node instead, as its turns are ones the body has room for, and a path kept off walls by
+ * {@link Roomy} cuts straight only within {@link #LOOKAHEAD} of the last node reached, so it can't slide along a wall.
  */
 public final class PathFollower {
 
@@ -26,6 +28,8 @@ public final class PathFollower {
     private int reachedAtCheck;
     /** Nodes reached by walking, not skipped by straight lines; the measure of progress. */
     private int reached;
+    /** The node after the last one reached, where a roomy path's lookahead counts from. */
+    private int anchor;
     private double checkX;
     private double checkY;
     private double checkZ;
@@ -80,12 +84,23 @@ public final class PathFollower {
             if (path.length() > 1) {
                 index = 1;
             }
+            anchor = index;
             mark(x, y, z);
         }
         ticks++;
+        if (path.hasPoses()) {
+            // Node by node, never past where it turns from ahead to astern: nodes beyond lie near ones before it.
+            int cusp = path.nextCusp(index);
+            while (index <= cusp && (reached(index, x, y, z) || passed(index, x, y, z))) {
+                index++;
+                reached++;
+            }
+            return index < path.length() && progressing(x, y, z);
+        }
         for (int j = Math.min(path.length() - 1, index + 2); j >= index; j--) {
             if (reached(j, x, y, z)) {
                 index = j + 1;
+                anchor = index;
                 reached++;
                 break;
             }
@@ -93,13 +108,19 @@ public final class PathFollower {
         if (index >= path.length()) {
             return false;
         }
-        for (int j = Math.min(path.length() - 1, index + LOOKAHEAD); j > index; j--) {
+        int from = mobility instanceof Roomy ? anchor : index;
+        for (int j = Math.min(path.length() - 1, from + LOOKAHEAD); j > index; j--) {
             if (straight(terrain, x, y, z, j)) {
                 index = j;
                 break;
             }
         }
         lean(terrain, x, y, z);
+        return progressing(x, y, z);
+    }
+
+    /** False once the body has gone too long without reaching a node or moving far: stuck. */
+    private boolean progressing(double x, double y, double z) {
         if (ticks - lastCheck >= stuckInterval) {
             double dx = x - checkX;
             double dy = y - checkY;
@@ -177,14 +198,31 @@ public final class PathFollower {
         }
     }
 
+    /**
+     * Whether the body has gone past pose {@code i} the way the path goes there, within a step of it: a long body
+     * that passes a node wide goes on rather than circling back to it.
+     */
+    private boolean passed(int i, double x, double y, double z) {
+        if (i == 0 || Math.abs(path.centerY(i) - y) > 1.5) {
+            return false;
+        }
+        double sx = path.centerX(i) - path.centerX(i - 1);
+        double sz = path.centerZ(i) - path.centerZ(i - 1);
+        double dx = x - path.centerX(i);
+        double dz = z - path.centerZ(i);
+        double step = Math.sqrt(sx * sx + sz * sz) + reach;
+        return dx * sx + dz * sz > 0 && dx * dx + dz * dz < step * step;
+    }
+
     private boolean reached(int i, double x, double y, double z) {
         double dx = path.centerX(i) - x;
         double dz = path.centerZ(i) - z;
         double dy = path.centerY(i) - y;
         double vertical = mobility.threeDimensional() ? 0.6 : 1.0;
         // A wide body passes nodes on the way loosely, but has to get to the last one: a block off it, it could
-        // stand out of reach of what it went for.
-        double within = i == path.length() - 1 ? Math.min(reach, FINAL_REACH) : reach;
+        // stand out of reach of what it went for. A path of poses ends anywhere near its goal, which its navigator
+        // judges, and a body that turns wide comes no nearer than its turns let it.
+        double within = i == path.length() - 1 && !path.hasPoses() ? Math.min(reach, FINAL_REACH) : reach;
         return dx * dx + dz * dz < within * within && Math.abs(dy) < vertical;
     }
 

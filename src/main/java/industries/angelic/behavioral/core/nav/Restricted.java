@@ -38,6 +38,11 @@ public final class Restricted implements Mobility {
     }
 
     @Override
+    public boolean climbsFreely() {
+        return inner.climbsFreely();
+    }
+
+    @Override
     public boolean costsExtra(Terrain terrain, int x, int y, int z) {
         return inner.costsExtra(terrain, x, y, z);
     }
@@ -72,6 +77,11 @@ public final class Restricted implements Mobility {
     @Override
     public boolean threeDimensional() {
         return inner.threeDimensional();
+    }
+
+    @Override
+    public boolean passable(Cell cell) {
+        return inner.passable(cell);
     }
 
     @Override

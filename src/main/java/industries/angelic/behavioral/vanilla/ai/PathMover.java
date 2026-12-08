@@ -35,6 +35,14 @@ public final class PathMover {
         return navigator.searchNow(agent, source) && !noPath();
     }
 
+    /** Paths to a point, arriving facing a way (Minecraft yaw) if the profile {@link NavProfile#turning turns}. */
+    public boolean tryMoveTo(Agent<? extends EntityLiving> agent, String source, double x, double y, double z,
+        double speed, float yaw) {
+        this.speed = (float) speed;
+        navigator.goTo(x, y, z, ARRIVAL, yaw);
+        return navigator.searchNow(agent, source) && !noPath();
+    }
+
     /** Paths to where the entity is now; like vanilla, it doesn't follow it as it moves. */
     public boolean tryMoveTo(Agent<? extends EntityLiving> agent, String source, Entity target, double speed) {
         return tryMoveTo(agent, source, target.posX, target.boundingBox.minY, target.posZ, speed);

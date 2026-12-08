@@ -80,6 +80,11 @@ public final class Free implements Mobility {
     }
 
     @Override
+    public boolean passable(Cell cell) {
+        return medium.contains(cell);
+    }
+
+    @Override
     public boolean valid(Terrain terrain, int x, int y, int z) {
         if (y < terrain.minY() || y + height - 1 > terrain.maxY()) {
             return false;

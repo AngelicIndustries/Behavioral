@@ -2,20 +2,77 @@ package industries.angelic.behavioral.core.nav;
 
 import java.util.Locale;
 
-/** A found path: the nodes from start to end, for a body of the given footprint. Immutable. */
+/**
+ * A found path: the nodes from start to end, for a body of the given footprint. A path of poses, from
+ * {@link TurningSearch}, also keeps where exactly the body's feet are centred at each node and which way it faces,
+ * so following it keeps to its turns. Immutable.
+ */
 public final class Path {
 
     private final long[] nodes;
     private final int footprint;
     private final boolean complete;
+    /** Exact feet centres and headings (radians, as {@link TurningSearch}), or null for a path of cells. */
+    private final double[] px, pz, heading;
 
     Path(long[] nodes, int footprint, boolean complete) {
+        this(nodes, footprint, complete, null, null, null);
+    }
+
+    private Path(long[] nodes, int footprint, boolean complete, double[] px, double[] pz, double[] heading) {
         if (nodes.length == 0) {
             throw new IllegalArgumentException("A path has at least its start");
         }
         this.nodes = nodes;
         this.footprint = footprint;
         this.complete = complete;
+        this.px = px;
+        this.pz = pz;
+        this.heading = heading;
+    }
+
+    /** A path of poses: exact feet centres and headings, with the nodes they fall in. */
+    static Path ofPoses(double[] px, int[] y, double[] pz, double[] heading, int footprint, boolean complete) {
+        long[] nodes = new long[px.length];
+        for (int i = 0; i < nodes.length; i++) {
+            nodes[i] = Voxel
+                .pack(Voxel.block(px[i] - footprint / 2.0 + 0.5), y[i], Voxel.block(pz[i] - footprint / 2.0 + 0.5));
+        }
+        return new Path(nodes, footprint, complete, px, pz, heading);
+    }
+
+    /** Whether this is a path of poses, whose turns its follower keeps to rather than cutting across. */
+    public boolean hasPoses() {
+        return px != null;
+    }
+
+    /** Which way the body faces at node {@code i}, Minecraft yaw in degrees, or NaN for a path of cells. */
+    public float yaw(int i) {
+        return heading == null ? Float.NaN : TurningSearch.yawOf(heading[i]);
+    }
+
+    /** Whether the body backs into node {@code i} from the one before it, on a path of poses. */
+    public boolean astern(int i) {
+        if (heading == null || i <= 0 || i >= nodes.length) {
+            return false;
+        }
+        return (px[i] - px[i - 1]) * Math.cos(heading[i]) + (pz[i] - pz[i - 1]) * Math.sin(heading[i]) < 0;
+    }
+
+    /**
+     * The first node from {@code i} on where the body changes between going ahead and astern, which it has to reach
+     * before going on, or the last node.
+     */
+    public int nextCusp(int i) {
+        if (heading == null) {
+            return nodes.length - 1;
+        }
+        for (int c = Math.max(1, i); c < nodes.length - 1; c++) {
+            if (astern(c) != astern(c + 1)) {
+                return c;
+            }
+        }
+        return nodes.length - 1;
     }
 
     public int length() {
@@ -45,7 +102,7 @@ public final class Path {
 
     /** Where the body's feet are centred at node {@code i}. */
     public double centerX(int i) {
-        return x(i) + footprint / 2.0;
+        return px != null ? px[i] : x(i) + footprint / 2.0;
     }
 
     public double centerY(int i) {
@@ -53,7 +110,7 @@ public final class Path {
     }
 
     public double centerZ(int i) {
-        return z(i) + footprint / 2.0;
+        return pz != null ? pz[i] : z(i) + footprint / 2.0;
     }
 
     public int endX() {

@@ -7,8 +7,10 @@ import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.attributes.IAttributeInstance;
 import net.minecraft.util.MathHelper;
 
+import industries.angelic.behavioral.core.nav.Footprint;
 import industries.angelic.behavioral.core.nav.Ground;
 import industries.angelic.behavioral.core.nav.Mobility;
+import industries.angelic.behavioral.core.nav.Roomy;
 
 /**
  * How a kind of body finds paths: its mobility, sized to the body when a search starts, and the search limits.
@@ -44,14 +46,15 @@ public final class NavProfile {
     private final boolean direct;
     private final Predicate<? super EntityLiving> when;
     private final NavProfile other;
+    private final Body body;
 
     private NavProfile(Mobility mobility, boolean avoidSun, double range, int maxNodes, int nodesPerTick,
         double weight) {
-        this(mobility, avoidSun, range, maxNodes, nodesPerTick, weight, false, null, null);
+        this(mobility, avoidSun, range, maxNodes, nodesPerTick, weight, false, null, null, Body.NONE);
     }
 
     private NavProfile(Mobility mobility, boolean avoidSun, double range, int maxNodes, int nodesPerTick, double weight,
-        boolean direct, Predicate<? super EntityLiving> when, NavProfile other) {
+        boolean direct, Predicate<? super EntityLiving> when, NavProfile other, Body body) {
         this.mobility = mobility;
         this.avoidSun = avoidSun;
         this.range = range;
@@ -61,6 +64,7 @@ public final class NavProfile {
         this.direct = direct;
         this.when = when;
         this.other = other;
+        this.body = body;
     }
 
     public static NavProfile of(Mobility mobility) {
@@ -68,17 +72,17 @@ public final class NavProfile {
     }
 
     public NavProfile with(Mobility mobility) {
-        return new NavProfile(mobility, avoidSun, range, maxNodes, nodesPerTick, weight, direct, when, other);
+        return new NavProfile(mobility, avoidSun, range, maxNodes, nodesPerTick, weight, direct, when, other, body);
     }
 
     /** Like vanilla's {@code setAvoidSun}: a walker that starts in shade only paths through shade. */
     public NavProfile avoidingSun(boolean avoid) {
-        return new NavProfile(mobility, avoid, range, maxNodes, nodesPerTick, weight, direct, when, other);
+        return new NavProfile(mobility, avoid, range, maxNodes, nodesPerTick, weight, direct, when, other, body);
     }
 
     /** A fixed search range in blocks; 0 uses the body's follow range attribute, like vanilla. */
     public NavProfile withRange(double blocks) {
-        return new NavProfile(mobility, avoidSun, blocks, maxNodes, nodesPerTick, weight, direct, when, other);
+        return new NavProfile(mobility, avoidSun, blocks, maxNodes, nodesPerTick, weight, direct, when, other, body);
     }
 
     /** The same profile with a walker's water avoidance changed, e.g. while following an owner. */
@@ -92,7 +96,7 @@ public final class NavProfile {
     }
 
     public NavProfile withBudget(int maxNodes, int nodesPerTick) {
-        return new NavProfile(mobility, avoidSun, range, maxNodes, nodesPerTick, weight, direct, when, other);
+        return new NavProfile(mobility, avoidSun, range, maxNodes, nodesPerTick, weight, direct, when, other, body);
     }
 
     /**
@@ -101,7 +105,58 @@ public final class NavProfile {
      * random positions.
      */
     public NavProfile direct() {
-        return new NavProfile(mobility, avoidSun, range, maxNodes, nodesPerTick, weight, true, when, other);
+        return new NavProfile(mobility, avoidSun, range, maxNodes, nodesPerTick, weight, true, when, other, body);
+    }
+
+    /**
+     * The same profile, for a long body that can't turn on the spot: its paths are planned over poses with turns no
+     * tighter than {@code radius} blocks, backing up where it has to if {@code reverses}, so it isn't sent round bends
+     * it has no room for (Hybrid A*, Dolgov et al. 2010). Fish and whales turn within about a fifth of their length.
+     */
+    public NavProfile turning(double radius, boolean reverses) {
+        return withBody(new Body(radius, reverses, body.footprint, body.wanted, body.minimum, body.weight));
+    }
+
+    /**
+     * The same profile, checking the rigid part of a long body near walls as it plans: blocks ahead of the body's
+     * position, behind it and to either side. Parts that trail its path, such as a tail, are left out. Only with
+     * {@link #turning}.
+     */
+    public NavProfile rigid(double ahead, double behind, double halfWidth) {
+        return rigid(Footprint.of(ahead, behind, halfWidth));
+    }
+
+    /** As {@link #rigid(double, double, double)}, with a footprint of several rectangles, e.g. a body and its fins. */
+    public NavProfile rigid(Footprint footprint) {
+        return withBody(new Body(body.radius, body.reverses, footprint, body.wanted, body.minimum, body.weight));
+    }
+
+    /**
+     * The same profile, keeping paths off walls where it can: a step costs up to {@code weight} times more the less
+     * room it leaves under {@code wanted} cells, so paths keep to the middle of rivers and corridors, and nodes with
+     * less than {@code minimum} cells of room are out. See {@link Roomy}.
+     */
+    public NavProfile roomy(int wanted, int minimum, double weight) {
+        return withBody(new Body(body.radius, body.reverses, body.footprint, wanted, minimum, weight));
+    }
+
+    private NavProfile withBody(Body body) {
+        return new NavProfile(mobility, avoidSun, range, maxNodes, nodesPerTick, weight, direct, when, other, body);
+    }
+
+    /** Its turning radius in blocks, or 0 for a body that turns on the spot. */
+    public double turningRadius() {
+        return body.radius;
+    }
+
+    /** Whether, turning, it backs up where it has to. */
+    public boolean reverses() {
+        return body.reverses;
+    }
+
+    /** Its rigid part, checked near walls while it plans, or null. */
+    public Footprint footprint() {
+        return body.footprint;
     }
 
     /** Whether the navigation goes straight rather than by path; see {@link #direct()}. */
@@ -124,7 +179,8 @@ public final class NavProfile {
             weight,
             direct,
             body -> ((Predicate<EntityLiving>) (Predicate<?>) condition).test(body),
-            other);
+            other,
+            this.body);
     }
 
     /** The profile that applies to the body as it is now: this one, or the one it switches to. */
@@ -173,8 +229,35 @@ public final class NavProfile {
                 MathHelper.floor_double(body.posX),
                 (int) (body.boundingBox.minY + 0.5),
                 MathHelper.floor_double(body.posZ))) {
-            return ((Ground) sized).avoidingSky(true);
+            sized = ((Ground) sized).avoidingSky(true);
         }
-        return sized;
+        return roomy(sized);
+    }
+
+    /** A mobility kept off walls as this profile asks, or as it is. */
+    public Mobility roomy(Mobility sized) {
+        return body.wanted > 0 ? Roomy.of(sized, body.wanted, body.minimum, body.weight) : sized;
+    }
+
+    /** How a long or big body plans: its turning, its rigid part and the room it keeps. Immutable. */
+    private static final class Body {
+
+        static final Body NONE = new Body(0, false, null, 0, 0, 0);
+
+        final double radius;
+        final boolean reverses;
+        final Footprint footprint;
+        final int wanted;
+        final int minimum;
+        final double weight;
+
+        Body(double radius, boolean reverses, Footprint footprint, int wanted, int minimum, double weight) {
+            this.radius = radius;
+            this.reverses = reverses;
+            this.footprint = footprint;
+            this.wanted = wanted;
+            this.minimum = minimum;
+            this.weight = weight;
+        }
     }
 }

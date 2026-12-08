@@ -8,7 +8,7 @@ import java.util.List;
  * A* over a mobility's nodes, run in slices so a long search can spread over several ticks. If the goal can't be
  * reached within the limits, the result leads to the node that came closest, as vanilla's path finder does.
  */
-public final class PathSearch {
+public final class PathSearch implements Search {
 
     public enum State {
         SEARCHING,
@@ -70,24 +70,22 @@ public final class PathSearch {
         push(first);
     }
 
+    @Override
     public State state() {
         return state;
     }
 
-    public boolean isDone() {
-        return state != State.SEARCHING;
-    }
-
-    /** The result once done, or null if it failed. */
+    @Override
     public Path path() {
         return path;
     }
 
+    @Override
     public int expanded() {
         return expanded;
     }
 
-    /** Expands up to {@code budget} nodes. */
+    @Override
     public State step(int budget) {
         for (int i = 0; i < budget && state == State.SEARCHING; i++) {
             expandOne();
@@ -95,7 +93,7 @@ public final class PathSearch {
         return state;
     }
 
-    /** Runs to the end. */
+    @Override
     public State run() {
         while (state == State.SEARCHING) {
             expandOne();

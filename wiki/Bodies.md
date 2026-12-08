@@ -53,6 +53,39 @@ tail.parts(pose, null, out); // its boxes, for the body's shape: where its path 
   `x/y/z(joint, partial)` give the joints, to fit a model's bones to exactly, as the colossoteus does.
 * **The rigid front** still declares a shape, and with a pivot near its middle needs little room to turn.
 
+## Long bodies on paths
+
+A path of cells suits a body that turns on the spot. A long body that turns wide gets sent round bends it has no room
+for, and sticks there. Give its profile the way it turns, and its paths are planned over poses with Hybrid A* (Dolgov
+et al. 2010) in `core/nav/TurningSearch.java`:
+
+```java
+NavProfile.of(Level.of(Free.swimmer()))                     // holds its depth: planned in layers
+    .turning(8, true)                                       // turning radius in blocks; backs up where it has to
+    .rigid(Footprint.of(3.4, 11.9, 3.2).and(-3.4, 11, 8.7)) // head and body, then fins: ahead, behind, half width
+    .roomy(6, 0, 1);                                        // keeps 6 blocks off banks where it can
+```
+
+* **Turning:** arcs no tighter than the radius, ahead and, with `reverses`, astern. A goal past a bend too tight is out
+  of reach rather than a corner it sticks at. Take the radius the motor turns at a cruise: speed over turn rate.
+* **Guide:** the cell path the body's box would take is found first and steers the pose search round obstacles. A goal
+  the box can't reach at all, the body heads for where the box gets nearest instead of searching every pose.
+* **Layers:** `Level.of(Free.swimmer())` plans a swimmer or flyer that holds its depth: across at its height, a block
+  up or down where the way is blocked. A big body then searches the layer it swims in, not all the water around it.
+* **Following:** the path is followed pose by pose, never cut across. Astern legs come as moves that face the path's
+  way (`Move.facing`), so a motor backs up rather than turning round.
+* **Rigid part:** rectangles along the heading, their outlines checked at each pose. A body that starts with them in
+  blocks may move no further in for its own reach to get out. Parts that trail the path, such as a `Tail`, are left
+  out.
+* **Arriving facing a way:** `Navigator.goTo(x, y, z, within, yaw)`, `PathMover.tryMoveTo(..., yaw)` or modern
+  navigation's `moveTo(x, y, z, speed, yaw)`. Arrival counts once the body faces within 35 degrees.
+* **Room:** `roomy(wanted, minimum, weight)` works for any profile. Steps cost more the less room they leave, nodes
+  under the minimum are out, and the follower's shortcuts stay near the last node reached, so a body keeps to the
+  middle instead of sliding along a wall.
+* **Cost:** a node of a pose search costs more than one of a cell search; give the profile a budget to suit. The
+  colossoteus, 6 wide with fins 17 across, plans a river bend in 2 to 5 ms.
+* **Tests:** `-PgameTests=longbody`, `TurningSearchTest` and `RoomyTest`.
+
 ## Turns and moves on clients
 
 1.7.10's tracker sends a move only once a mob has gone an eighth of a block and a turn only past 5.6 degrees, and the

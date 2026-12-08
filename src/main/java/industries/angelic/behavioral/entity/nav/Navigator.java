@@ -4,6 +4,7 @@ import java.util.Locale;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
+import net.minecraft.util.MathHelper;
 
 import industries.angelic.behavioral.core.Agent;
 import industries.angelic.behavioral.core.memory.Key;
@@ -15,7 +16,10 @@ import industries.angelic.behavioral.core.nav.Mobility;
 import industries.angelic.behavioral.core.nav.Path;
 import industries.angelic.behavioral.core.nav.PathFollower;
 import industries.angelic.behavioral.core.nav.PathSearch;
+import industries.angelic.behavioral.core.nav.Roomy;
+import industries.angelic.behavioral.core.nav.Search;
 import industries.angelic.behavioral.core.nav.SearchBudget;
+import industries.angelic.behavioral.core.nav.TurningSearch;
 
 /**
  * Gets a body to a goal: searches for a path in slices, follows it, and searches again when the body gets stuck or a
@@ -58,6 +62,8 @@ public final class Navigator {
     private static final int MAX_ATTEMPTS = 3;
     private static final int REPATH_INTERVAL = 10;
     private static final double REPATH_DISTANCE = 1.5;
+    /** Degrees off the heading asked that still count as facing it at the goal. */
+    private static final float FACING_SLACK = 35;
 
     private final NavProfile profile;
     private State state = State.IDLE;
@@ -76,7 +82,9 @@ public final class Navigator {
     private static final double CELL_SLACK = 0.87;
     /** The height the search aims for, which a sinking body takes down to the floor. */
     private double searchY;
-    private PathSearch search;
+    private Search search;
+    /** Which way the body should face at the goal, Minecraft yaw, or NaN for any way; for turning profiles. */
+    private float goalYaw = Float.NaN;
     private Mobility searchMobility;
     private PathFollower follower;
     private int attempts;
@@ -104,7 +112,8 @@ public final class Navigator {
 
     /** Whether the path being followed may go through closed wooden doors. */
     public boolean passesClosedDoors() {
-        return searchMobility instanceof Ground && ((Ground) searchMobility).passesClosedDoors();
+        Mobility mobility = searchMobility instanceof Roomy ? ((Roomy) searchMobility).inner() : searchMobility;
+        return mobility instanceof Ground && ((Ground) mobility).passesClosedDoors();
     }
 
     /** The navigator the mob is following a path with now, or null. */
@@ -116,18 +125,31 @@ public final class Navigator {
     /** Heads for within {@code within} blocks of a point. */
     public void goTo(double x, double y, double z, double within) {
         this.followed = null;
+        this.goalYaw = Float.NaN;
+        start(x, y, z, within);
+    }
+
+    /**
+     * Heads for within {@code within} blocks of a point, arriving facing a way (Minecraft yaw), as a long body lines up
+     * on something; the heading counts for profiles that {@link NavProfile#turning turn}, and is ignored otherwise.
+     */
+    public void goTo(double x, double y, double z, double within, float yaw) {
+        this.followed = null;
+        this.goalYaw = yaw;
         start(x, y, z, within);
     }
 
     /** Heads for an entity and keeps up with it as it moves. */
     public void follow(Entity target, double within) {
         this.followed = target;
+        this.goalYaw = Float.NaN;
         start(target.posX, target.boundingBox.minY, target.posZ, within);
     }
 
     /** Heads for wherever the goal is reached, e.g. {@link Goal#awayFrom}. */
     public void go(Goal goal) {
         this.followed = null;
+        this.goalYaw = Float.NaN;
         this.goal = goal;
         this.within = 0;
         begin();
@@ -194,7 +216,7 @@ public final class Navigator {
         if (followed != null && !retarget(agent)) {
             return state;
         }
-        if (goal.reached(body.posX, body.boundingBox.minY, body.posZ) || passedGoal(body)) {
+        if ((goal.reached(body.posX, body.boundingBox.minY, body.posZ) || passedGoal(body)) && facesGoal(body)) {
             follower = null;
             search = null;
             state = State.ARRIVED;
@@ -230,6 +252,16 @@ public final class Navigator {
                 .set(FOLLOWING, this);
         }
         return state;
+    }
+
+    /**
+     * Whether the body faces the way asked at the goal, within a little more than the search allows, as its turns lag
+     * the path's; any way does when none was asked or the profile doesn't plan turns.
+     */
+    private boolean facesGoal(EntityLiving body) {
+        return Float.isNaN(goalYaw) || profile.active(body)
+            .turningRadius() <= 0
+            || Math.abs(MathHelper.wrapAngleTo180_float(body.rotationYaw - goalYaw)) <= FACING_SLACK;
     }
 
     /**
@@ -315,23 +347,44 @@ public final class Navigator {
         boolean avoidSun = agent.memory()
             .get(AVOID_SUN, false);
         searchMobility = avoidSun ? profile.forBody(body, true) : profile.forBody(body);
-        if (searchMobility instanceof Ground && agent.memory()
+        Mobility inner = searchMobility instanceof Roomy ? ((Roomy) searchMobility).inner() : searchMobility;
+        if (inner instanceof Ground && agent.memory()
             .get(DOORS_SHUT, false)) {
-            searchMobility = ((Ground) searchMobility).withDoors(false, false);
+            Mobility shut = ((Ground) inner).withDoors(false, false);
+            searchMobility = searchMobility instanceof Roomy ? ((Roomy) searchMobility).around(shut) : shut;
         }
         if (followed != null || within > 0) {
             searchY = searchMobility.settle(terrain, goalX, goalY, goalZ);
-            goal = Goal.near(goalX, searchY, goalZ, arrival(searchMobility));
+            goal = Goal.near(goalX, searchY, goalZ, Math.max(arrival(searchMobility), turningSlack(active)));
         }
-        long start = searchMobility.snap(terrain, body.posX, body.boundingBox.minY, body.posZ);
-        search = new PathSearch(
-            terrain,
-            searchMobility,
-            start,
-            evenFootprintGoal(searchMobility),
-            active.maxNodes(),
-            active.range(body),
-            active.weight());
+        if (active.turningRadius() > 0) {
+            // A long body plans over poses, with turns it has room for.
+            search = new TurningSearch(
+                terrain,
+                searchMobility,
+                body.posX,
+                body.boundingBox.minY,
+                body.posZ,
+                body.rotationYaw,
+                evenFootprintGoal(searchMobility, turningSlack(active)),
+                goalYaw,
+                active.turningRadius(),
+                active.reverses(),
+                active.footprint(),
+                active.maxNodes(),
+                active.range(body),
+                active.weight());
+        } else {
+            long start = searchMobility.snap(terrain, body.posX, body.boundingBox.minY, body.posZ);
+            search = new PathSearch(
+                terrain,
+                searchMobility,
+                start,
+                evenFootprintGoal(searchMobility, 0),
+                active.maxNodes(),
+                active.range(body),
+                active.weight());
+        }
         searchedAt = ticks;
         waited = 0;
     }
@@ -342,11 +395,11 @@ public final class Navigator {
      * footprints stand centred on block corners and need some slack. Goals that aren't points, such as fleeing, are
      * searched as they are.
      */
-    private Goal evenFootprintGoal(Mobility mobility) {
+    private Goal evenFootprintGoal(Mobility mobility, double slack) {
         if (followed == null && within == 0) {
             return goal;
         }
-        double radius = Math.min(within, 0.5);
+        double radius = Math.max(Math.min(within, 0.5), slack);
         if (mobility.footprint() % 2 == 0) {
             radius = Math.max(radius, EVEN_SLACK);
         }
@@ -360,6 +413,11 @@ public final class Navigator {
         return Goal.near(goalX, searchY, goalZ, radius);
     }
 
+    /** The slack a turning profile's poses need to land on a point: half a step, as they land anywhere. */
+    private static double turningSlack(NavProfile active) {
+        return active.turningRadius() > 0 ? TurningSearch.step(active.turningRadius()) / 2 : 0;
+    }
+
     /**
      * How close counts as there. A body with an even footprint stands centred on block corners, at least 0.71 from
      * any block's centre, so a point there is never within half a block of it.
@@ -369,7 +427,7 @@ public final class Navigator {
     }
 
     private void finishSearch(Agent<? extends EntityLiving> agent, String source, EntityLiving body) {
-        PathSearch done = search;
+        Search done = search;
         search = null;
         Path found = done.path();
         agent.trace()
@@ -395,7 +453,11 @@ public final class Navigator {
         if (follower == null) {
             return null;
         }
-        return Move.toward(follower.targetX(), follower.targetY(), follower.targetZ(), speed);
+        Move move = Move.toward(follower.targetX(), follower.targetY(), follower.targetZ(), speed);
+        Path path = follower.path();
+        int i = Math.min(follower.index(), path.length() - 1);
+        // Backing up a path of poses, the body keeps facing the way the path does.
+        return path.astern(i) ? move.facing(path.yaw(i)) : move;
     }
 
     @Override

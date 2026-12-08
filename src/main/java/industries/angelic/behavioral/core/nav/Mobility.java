@@ -36,8 +36,24 @@ public interface Mobility {
         return y;
     }
 
+    /**
+     * Whether the body can be inside one cell of this kind, for measuring how much room it has: open cells for most
+     * bodies, water for swimmers.
+     */
+    default boolean passable(Cell cell) {
+        return cell.isOpen();
+    }
+
     /** True for swimmers and flyers, which move freely in three dimensions. */
     boolean threeDimensional();
+
+    /**
+     * Whether it may rise or sink where it likes, as a swimmer or flyer does, rather than only where the ground does:
+     * true for one planned in {@link Level layers} too.
+     */
+    default boolean climbsFreely() {
+        return threeDimensional();
+    }
 
     /** Whether the body climbs the walls it walks into, as vanilla spiders do. */
     default boolean climbsWalls() {

@@ -2,6 +2,7 @@ package industries.angelic.behavioral.compat.modern;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
+import net.minecraft.util.MathHelper;
 
 import industries.angelic.behavioral.core.Agent;
 import industries.angelic.behavioral.core.memory.Key;
@@ -90,6 +91,7 @@ public final class Controls {
         private Agent<? extends EntityLiving> agent;
         private NavProfile active;
         private long target = Long.MIN_VALUE;
+        private float targetYaw = Float.NaN;
         private Move last;
 
         Navigation(NavProfile nav, MoveControl move) {
@@ -117,12 +119,33 @@ public final class Controls {
                 return true;
             }
             long block = Voxel.pack(Voxel.block(x), Voxel.block(y), Voxel.block(z));
-            if (block == target && isInProgress()) {
+            if (block == target && Float.isNaN(targetYaw) && isInProgress()) {
                 mover.setSpeed(speed);
                 return true;
             }
             target = block;
+            targetYaw = Float.NaN;
             return mover.tryMoveTo(agent, "modern/navigation", x, y, z, speed);
+        }
+
+        /**
+         * Moves to a point and arrives facing a way (Minecraft yaw), for a long body lining up on something; only
+         * profiles that {@link NavProfile#turning turn} plan the heading. Like {@link #moveTo(double, double, double,
+         * double)} it keeps the path while the block and heading stay the same.
+         */
+        public boolean moveTo(double x, double y, double z, double speed, float yaw) {
+            if (direct()) {
+                move.setWantedPosition(x, y, z, speed);
+                return true;
+            }
+            long block = Voxel.pack(Voxel.block(x), Voxel.block(y), Voxel.block(z));
+            if (block == target && Math.abs(MathHelper.wrapAngleTo180_float(yaw - targetYaw)) < 10 && isInProgress()) {
+                mover.setSpeed(speed);
+                return true;
+            }
+            target = block;
+            targetYaw = yaw;
+            return mover.tryMoveTo(agent, "modern/navigation", x, y, z, speed, yaw);
         }
 
         public boolean moveTo(Entity target, double speed) {

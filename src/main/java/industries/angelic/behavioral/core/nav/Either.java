@@ -59,6 +59,11 @@ public final class Either implements Mobility {
     }
 
     @Override
+    public boolean passable(Cell cell) {
+        return first.passable(cell) || second.passable(cell);
+    }
+
+    @Override
     public void neighbors(Terrain terrain, int x, int y, int z, Neighbors out) {
         boolean inFirst = first.valid(terrain, x, y, z);
         boolean inSecond = second.valid(terrain, x, y, z);

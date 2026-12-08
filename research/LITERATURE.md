@@ -406,9 +406,101 @@ Incremental replanning that reuses previous search effort when the map or the st
 **Takeaway:** use it when a target keeps moving, or when blocks change near the path. It's an option; plain
 replanning with time-slicing may be enough.
 
+### 6.1 Long and turn-limited bodies
+
+A grid search that knows only a mob's box plans paths its body can't follow: the Colossoteus (a 12-block rigid
+front with a 6-block-wide jaw, turning about a point behind its head) is sent down channels and round bends it can't
+turn in, then rocks or sticks. The same holds at small scale for anything longer than it is wide or unable to turn on
+the spot: crocodiles, horses, centipedes, boats, big flyers. The literature's answer is to plan over the body's
+*pose* (position and heading) with motions the body can make, and to check the whole body, not a box, along them.
+
+**Lozano-Perez, T. (1983). Spatial planning: a configuration space approach. *IEEE Transactions on Computers*
+32(2), 108-120.** [doi:10.1109/TC.1983.1676196](https://doi.org/10.1109/TC.1983.1676196)
+Position and orientation together are one point in configuration space; blocked poses form configuration-space
+obstacles, computed from the body's shape.
+**Takeaway:** a long body's "where can it be" is a set of (x, z, heading) poses, which a `BodyShape` already lets us
+test (`BodyClearance.fitsAt`). Precomputing the footprint per heading bin makes that test cheap enough for search.
+
+**Reeds, J. A., & Shepp, L. A. (1990). Optimal paths for a car that goes both forwards and backwards. *Pacific
+Journal of Mathematics* 145(2), 367-393.**
+[Project Euclid](https://projecteuclid.org/journals/pacific-journal-of-mathematics/volume-145/issue-2/Optimal-paths-for-a-car-that-goes-both-forwards-and/pjm/1102645450.full)
+With a minimum turning radius and reversing allowed, the shortest path between two poses is one of 48 families of
+at most five arcs and straights, with cusps where it reverses. Dubins (section 5) is the forward-only case.
+**Takeaway:** mobs that can back up (the Colossoteus swims astern) get Reeds-Shepp; those that can't get Dubins. Both
+give closed-form pose-to-pose connections and the obstacle-free distance used as a heuristic.
+
+**Dolgov, D., Thrun, S., Montemerlo, M., & Diebel, J. (2010). Path planning for autonomous vehicles in unknown
+semi-structured environments. *International Journal of Robotics Research* 29(5), 485-501.**
+[doi:10.1177/0278364909359210](https://dl.acm.org/doi/10.1177/0278364909359210) (conference version: *Practical search
+techniques in path planning for autonomous driving*, AAAI workshop 2008,
+[PDF](https://cdn.aaai.org/Workshops/2008/WS-08-10/WS08-10-006.pdf))
+Hybrid A*: A* over grid cells that each keep one continuous pose (x, y, heading), expanded by short arcs at the
+vehicle's turning limits; the heuristic is the larger of the obstacle-free Reeds-Shepp distance and a plain grid
+distance around obstacles; every few expansions it tries a direct Reeds-Shepp shot to the goal; a *Voronoi field*
+cost keeps the path near the middle of free space. Its edge over plain lattices shows most in tight manoeuvres.
+**Takeaway:** the core planner for long bodies. It plans to a goal *pose*, so "arrive square to the ledge, facing the
+prey" is a goal, not a separate lining-up behaviour; dead ends resolve into reversing manoeuvres or fail cleanly as
+unreachable, which is the honest answer the Colossoteus lacked.
+
+**Pivtoraiko, M., Knepper, R. A., & Kelly, A. (2009). Differentially constrained mobile robot motion planning in
+state lattices. *Journal of Field Robotics* 26(3), 308-333.**
+[doi:10.1002/rob.20285](https://onlinelibrary.wiley.com/doi/abs/10.1002/rob.20285)
+Discretise poses into a regular lattice and precompute a small set of feasible motions (primitives) connecting each
+pose to its reachable neighbours; then any graph search works.
+**Takeaway:** the cheaper, fully discrete alternative to Hybrid A*. Primitives and their swept footprints can be
+precomputed per body shape and turning radius once, which suits a voxel world and a tick budget.
+
+**Laumond, J.-P., Sekhavat, S., & Vaisset, M. (1994). Collision-free motion planning for a nonholonomic mobile robot
+with trailers. *4th IFAC Symposium on Robot Control*, 171-177.**
+[ScienceDirect](https://www.sciencedirect.com/science/article/pii/S1474667017473113)
+**Laumond, J.-P., Sekhavat, S., & Lamiraux, F. (1998). Guidelines in nonholonomic motion planning for mobile robots.
+In *Robot Motion Planning and Control*, LNCIS 229.** [Springer](https://link.springer.com/chapter/10.1007/BFb0036070)
+Plan first as if the body could move anywhere, then replace the path piece by piece with feasible (Reeds-Shepp)
+connections, subdividing where they collide, then smooth. Works for robots towing trailers.
+**Takeaway:** the incremental route for Behavioral: keep today's grid search for the corridor, then make its path
+feasible for the body with the mob's turning radius, and call the goal unreachable where it can't be. Trailers are
+our tails and segmented bodies; their joints follow the path (as `Tail` already does).
+
+**Harabor & Botea (2008), section 6 above,** and **Wein, R., van den Berg, J. P., & Halperin, D. (2007). The
+visibility-Voronoi complex and its applications. *Computational Geometry* 36, 66-87.**
+[ScienceDirect](https://www.sciencedirect.com/science/article/pii/S0925772106000496)
+**Choset, H., & Burdick, J. (2000). Sensor-based exploration: the hierarchical generalized Voronoi graph.
+*International Journal of Robotics Research* 19(2), 96-125.**
+[doi:10.1177/02783640022066770](https://journals.sagepub.com/doi/10.1177/02783640022066770)
+Paths that keep a chosen clearance from walls where they can, between the shortest (visibility) path and the
+safest (Voronoi, the middle of the free space) one.
+**Takeaway:** a per-cell clearance field (distance to the nearest wall) gives both a cheap test (a channel narrower
+than the body's turning room is out) and a cost that centres the path in rivers and corridors.
+
+**Quinlan, S., & Khatib, O. (1993). Elastic bands: connecting path planning and control. *Proc. IEEE ICRA 1993*,
+802-807.** [doi:10.1109/robot.1993.291936](https://doi.org/10.1109/robot.1993.291936)
+A planned path deforms in real time to stay short, smooth and clear of obstacles as things move.
+**Takeaway:** a cheap way to keep a long body's path smooth and centred between replans.
+
+**Chitsaz, H., & LaValle, S. M. (2007). Time-optimal paths for a Dubins airplane. *Proc. 46th IEEE CDC*,
+2379-2384.** [doi:10.1109/CDC.2007.4434966](https://doi.org/10.1109/CDC.2007.4434966)
+Dubins curves with a climb-rate limit, for 3D.
+**Takeaway:** the 3D extension for big swimmers and flyers whose pitch is limited.
+
+*(practitioner)* **Pinter, M. (2001). Toward more realistic pathfinding. *Game Developer*, April 2001.**
+[gamedeveloper.com](https://www.gamedeveloper.com/programming/toward-more-realistic-pathfinding)
+"Directional A*": nodes carry an orientation, and each step checks the curve between parent and child against the
+unit's size and turning radius; units turning more tightly when slow.
+**Takeaway:** the game-industry version of the same idea, shipped in RTS games for vehicles.
+
+**Domenici, P. (2001). The scaling of locomotor performance in predator-prey encounters: from fish to killer
+whales. *Comparative Biochemistry and Physiology A* 131, 169-182.**
+**Fish, F. E. (2002). Balancing requirements for stability and maneuverability in cetaceans. *Integrative and
+Comparative Biology* 42(1), 85-93.** [doi:10.1093/icb/42.1.85](https://doi.org/10.1093/icb/42.1.85)
+Across fish and cetaceans the turning radius grows with length (about 0.17 body lengths plus a constant; 5-20% of
+body length is typical) while turning rate falls; flexible, slow animals turn tight, stiff fast ones trade radius
+for rate.
+**Takeaway:** realistic turning radii per mob from its size and build, rather than tuned by eye; a flexible
+28-block monster turns within roughly 5 blocks, a stiff one needs much more.
+
 *(practitioner)* **Brewer, D. (2017). 3D flight navigation using sparse voxel octrees. *Game AI Pro 3*, ch. 21.**
 **Brewer, D., & Sturtevant, N. R. (2018). Benchmarks for pathfinding in 3D voxel space. *Proc. SoCS 2018*,
-143–147.** [AAAI OJS](https://ojs.aaai.org/index.php/SOCS/article/view/18464)
+143-147.** [AAAI OJS](https://ojs.aaai.org/index.php/SOCS/article/view/18464)
 The flying navigation system from Warframe, and a public benchmark of 3D voxel maps built from that game.
 **Takeaway:** use it as the reference for flyers and swimmers. The benchmark lets us test our 3D planner
 against published numbers.
