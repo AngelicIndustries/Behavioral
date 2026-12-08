@@ -46,7 +46,9 @@ tail.parts(pose, null, out); // its boxes, for the body's shape: where its path 
 * **Any size:** where it starts, each segment's length and thickness, how far each hangs below its joints (`drop`)
   and the bend limit.
 * **Straightening:** a still body's tail eases straight behind it, 5% of the way a tick by default, where the whole tail
-  is then clear; `straightens(perTick)` changes that.
+  is then clear; `straightens(perTick)` changes that. `update(mob, joints)`, with the joints the mob's model has its tail
+  at now, root first, eases it toward that shape instead, so it lies as the model does at rest and beats as its
+  animation does.
 * **Drawing:** `bends(partial)` gives each segment's yaw and pitch in the frame of the one ahead, for a simple model;
   `x/y/z(joint, partial)` give the joints, to fit a model's bones to exactly, as the colossoteus does.
 * **The rigid front** still declares a shape, and with a pivot near its middle needs little room to turn.

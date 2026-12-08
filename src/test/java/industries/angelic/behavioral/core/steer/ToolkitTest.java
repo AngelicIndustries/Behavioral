@@ -48,6 +48,20 @@ public class ToolkitTest {
     }
 
     @Test
+    public void aRestingChainLiesAlongTheWaysItIsGiven() {
+        Chain chain = new Chain(2, 1.0, 60).straightening(.1);
+        chain.reset(0, 64, 0, 0f);
+        // At rest its first segment slopes down behind the head, its second lies level: as a model's tail might.
+        double s = Math.sqrt(.5);
+        chain.restingAlong(new double[] { 0, 0 }, new double[] { -s, 0 }, new double[] { -s, -1 });
+        for (int tick = 0; tick < 200; tick++) chain.follow(0, 64, 0, 0f, 0f);
+        assertEquals(64 - s, chain.y(1), .02);
+        assertEquals(-s, chain.z(1), .02);
+        assertEquals(64 - s, chain.y(2), .02);
+        assertEquals(-s - 1, chain.z(2), .02);
+    }
+
+    @Test
     public void chainsKeepTheirSpacingAndDontFold() {
         Chain chain = new Chain(10, 1.0, 30);
         chain.reset(0, 64, 0, 0f);

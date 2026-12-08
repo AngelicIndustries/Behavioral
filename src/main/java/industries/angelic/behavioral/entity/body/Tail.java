@@ -115,6 +115,31 @@ public final class Tail {
     }
 
     /**
+     * Follows the body to where it is now, from the joints the mob's model has its tail at now, root first: its root
+     * there, and each segment easing toward the way the model has it rather than straight. The tail then lies as the
+     * model does at rest and beats as its animation does, eased, while it still trails the body's path round turns.
+     */
+    public void update(EntityLivingBase body, double[][] joints) {
+        if (joints.length != radius.length + 1) {
+            throw new IllegalArgumentException("A root and a joint for each segment");
+        }
+        double[] rx = new double[radius.length], ry = new double[radius.length], rz = new double[radius.length];
+        for (int i = 0; i < radius.length; i++) {
+            double dx = joints[i + 1][0] - joints[i][0], dy = joints[i + 1][1] - joints[i][1],
+                dz = joints[i + 1][2] - joints[i][2], l = Math.max(1e-9, Math.sqrt(dx * dx + dy * dy + dz * dz));
+            rx[i] = dx / l;
+            ry[i] = dy / l;
+            rz[i] = dz / l;
+        }
+        chain.restingAlong(rx, ry, rz);
+        try {
+            update(body, joints[0][0], joints[0][1], joints[0][2]);
+        } finally {
+            chain.restingAlong(null, null, null);
+        }
+    }
+
+    /**
      * Follows the body to where it is now, its root at a point the mob gives: where its model's tail starts, which its
      * animation moves.
      */

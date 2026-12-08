@@ -14,6 +14,8 @@ public final class Chain {
     private final double maxBendCos;
     /** How far each segment eases toward straight a step, 0 to 1; 0 holds whatever bend it is left in. */
     private double straighten;
+    /** The ways its segments ease toward, unit vectors in the world, or null for straight behind the one ahead. */
+    private double[] restX, restY, restZ;
     private final double[] x;
     private final double[] y;
     private final double[] z;
@@ -72,6 +74,19 @@ public final class Chain {
         }
         this.straighten = perStep;
         return this;
+    }
+
+    /**
+     * The way each segment eases toward from now on, a unit vector in the world for each, as the pose a model's
+     * animation gives its tail; null for straight behind the one ahead. Only with {@link #straightening}.
+     */
+    public void restingAlong(double[] x, double[] y, double[] z) {
+        if (x != null && (x.length != segments || y.length != segments || z.length != segments)) {
+            throw new IllegalArgumentException("A way for each segment");
+        }
+        restX = x;
+        restY = y;
+        restZ = z;
     }
 
     private static double[] lengths(int segments, double spacing) {
@@ -191,15 +206,16 @@ public final class Chain {
 
     /**
      * Eases every segment a share of the way toward straight behind the one ahead, the first behind the head when it
-     * has a heading, and keeps that only if the whole chain is then clear: easing one segment clear of a wall can drag
-     * the next into it.
+     * has a heading, or toward the ways it rests along, and keeps that only if the whole chain is then clear: easing
+     * one
+     * segment clear of a wall can drag the next into it.
      */
     private void ease(double backX, double backY, double backZ, Room room) {
         double[] ex = x.clone(), ey = y.clone(), ez = z.clone();
         for (int i = 1; i <= segments; i++) {
-            double px = i >= 2 ? ex[i - 1] - ex[i - 2] : backX;
-            double py = i >= 2 ? ey[i - 1] - ey[i - 2] : backY;
-            double pz = i >= 2 ? ez[i - 1] - ez[i - 2] : backZ;
+            double px = restX != null ? restX[i - 1] : i >= 2 ? ex[i - 1] - ex[i - 2] : backX;
+            double py = restX != null ? restY[i - 1] : i >= 2 ? ey[i - 1] - ey[i - 2] : backY;
+            double pz = restX != null ? restZ[i - 1] : i >= 2 ? ez[i - 1] - ez[i - 2] : backZ;
             double dx = ex[i] - ex[i - 1], dy = ey[i] - ey[i - 1], dz = ez[i] - ez[i - 1];
             double pl = Math.sqrt(px * px + py * py + pz * pz), dl = Math.sqrt(dx * dx + dy * dy + dz * dz);
             if (dl < 1e-9) continue;
