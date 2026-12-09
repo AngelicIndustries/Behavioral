@@ -1,0 +1,5 @@
+behavioral.configgui.title=行为系统
+entity.behavioral.TestCow.name=测试牛
+entity.behavioral.TestSerpent.name=测试蛇
+key.categories.behavioral=行为系统
+key.behavioral.inspect=检查生物
