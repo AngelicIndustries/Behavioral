@@ -11,7 +11,9 @@ import industries.angelic.behavioral.entity.nav.Navigator;
 
 /**
  * Vanilla's {@code PathNavigate} for a goal: searches at once like {@code tryMoveToXYZ}, "has no path" once the end
- * is reached or nothing was found, and turns the path into move requests at the speed given.
+ * is reached or nothing was found, and turns the path into move requests at the speed given. A long body's search,
+ * which checks its whole outline at every pose, runs in slices instead, as the world's budget grants: it counts as a
+ * path while it lasts, and {@link #failed} tells once it found none.
  */
 public final class PathMover {
 
@@ -32,7 +34,7 @@ public final class PathMover {
         double speed) {
         this.speed = (float) speed;
         navigator.goTo(x, y, z, ARRIVAL);
-        return navigator.searchNow(agent, source) && !noPath();
+        return search(agent, source);
     }
 
     /** Paths to a point, arriving facing a way (Minecraft yaw) if the profile {@link NavProfile#turning turns}. */
@@ -40,7 +42,23 @@ public final class PathMover {
         double speed, float yaw) {
         this.speed = (float) speed;
         navigator.goTo(x, y, z, ARRIVAL, yaw);
-        return navigator.searchNow(agent, source) && !noPath();
+        return search(agent, source);
+    }
+
+    /** The path to a point, searched for at once however long the body, or null; for {@code createPath}. */
+    public Path pathNow(Agent<? extends EntityLiving> agent, String source, double x, double y, double z) {
+        navigator.goTo(x, y, z, ARRIVAL);
+        navigator.searchNow(agent, source);
+        return navigator.path();
+    }
+
+    private boolean search(Agent<? extends EntityLiving> agent, String source) {
+        return navigator.slices(agent.host()) || navigator.searchNow(agent, source) && !noPath();
+    }
+
+    /** Whether its last search found no path at all. */
+    public boolean failed() {
+        return navigator.state() == Navigator.State.FAILED;
     }
 
     /** Paths to where the entity is now; like vanilla, it doesn't follow it as it moves. */

@@ -9,6 +9,21 @@ shows every activity with an on/off switch, its rank, score and the running one'
 and memory with editable values: click a value, type, press Enter. `x` clears an entry. The bottom row toggles the
 HUD trace, banners and NoAI, and dumps the trace. `I` or Esc closes it. Ops only.
 
+## Posing a mob
+
+To show where a mob should end up, as the end of a lunge, freeze it and pose it by hand. Look at it and press numpad
+Enter: its brain stops, it holds still and the pose editor opens over the world. Drag its arrows to move it ahead, to
+its right and up, the flat ring to turn it and the upright ring to pitch it. For a mob whose model has bones
+(`PosableBones`), each bone has a dot and the list at the right names them: click one, then drag its three rings to
+turn it. A second click on dots on top of each other picks the next one. The camera moves as in a CAD: right-drag
+looks round, middle-drag (or ctrl and right-drag) pans, the wheel zooms along the view, and the movement keys fly it,
+faster with sprint.
+
+Save pose writes `config/behavioral/poses/`: where it is and how it faces, how far that is from where it was frozen,
+its bones' turns, which of its parts are in blocks, and where the entities nearest it are, in its own frame. Done
+closes the editor with the mob still frozen, and numpad Enter opens it again; Let it go puts the mob back where it was
+frozen and starts its brain. Op only. A mob frozen when the server stops is let go first, so no save keeps it frozen.
+
 ## Spawning
 
 Spawn test cows around you (at most 32):
@@ -170,8 +185,10 @@ its AI tick, its parts and a suggested route, written to `behavioral-survey.csv`
 
 ## Tuning
 
-Behaviour numbers live in `config/behavioral/<mod>/<mob>.json`; every load writes `<mob>.defaults.json` beside it
-with each parameter's default, range and unit. Reapply the files on a running server:
+Behaviour numbers, and what a mob hunts, flees and so on, live in `config/behavioral/<mod>/<mob>.json`: numbers, and
+lists of selectors (`player`, entity names, `#monster`, `#animal`, `#water`, ...; `!` leaves one out), which replace a
+mob's own, or with `"hunts+"` and `"hunts-"` add to it and take from it. Every load writes `<mob>.defaults.json` beside
+it with each parameter's default, range and unit and each relation's selectors. Reapply the files on a running server:
 
 ```
 /behavioral reload
@@ -237,6 +254,11 @@ VERSION=0.1.0 ./gradlew runServer -PgameTests=testcow
 ```
 VERSION=0.1.0 ./gradlew runServer -PgameTests=zombie,spider
 ```
+
+A headless run ticks as fast as the machine does, not twenty times a second: the server's loop is told 51 ms pass
+each time round and doesn't sleep, so the whole suite takes about 20 seconds where it took 40 minutes. Tests count
+ticks, so they run the same. `-PgameTestRealtime` keeps twenty ticks a second, as for watching a run from a client.
+A cost measured in wall time reads high while other servers share the machine.
 
 The groups: `testcow`, `zombie`, `spider`, `legacy`, `flyandswim`, `petandfarm`, `monster`, `farmandvillage`, `herd`,
 `toolkit`, `modern`, `serpent`, `tuning`, `interaction`, `alexsmobs`, `alexsmobswater`. Parity results go to

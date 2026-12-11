@@ -60,10 +60,20 @@ public final class Navigator {
         .forgetAfter(2);
 
     private static final int MAX_ATTEMPTS = 3;
+    /**
+     * Searches a long body gets for a path it sticks on: its search finds near enough the same path again, so after
+     * the second it gives the goal up and its goal picks another.
+     */
+    private static final int MAX_POSE_ATTEMPTS = 2;
     private static final int REPATH_INTERVAL = 10;
     private static final double REPATH_DISTANCE = 1.5;
     /** Degrees off the heading asked that still count as facing it at the goal. */
     private static final float FACING_SLACK = 35;
+    /**
+     * Ticks a turn at the goal may go on without coming two degrees nearer the way asked before it is given up, as
+     * where a bank holds its body from swinging round.
+     */
+    private static final int TURN_STALL = 40;
 
     private final NavProfile profile;
     private State state = State.IDLE;
@@ -85,6 +95,13 @@ public final class Navigator {
     private Search search;
     /** Which way the body should face at the goal, Minecraft yaw, or NaN for any way; for turning profiles. */
     private float goalYaw = Float.NaN;
+    /** At the goal at the end of its path but not yet facing the way asked: it turns there. */
+    private boolean turningToFace;
+    /** The nearest it has turned to the way asked at the goal, degrees off, and the ticks since it came nearer. */
+    private float turnOff;
+    private int turnStalled;
+    /** A new search is to start while the old path is still followed. */
+    private boolean searchPending;
     private Mobility searchMobility;
     private PathFollower follower;
     private int attempts;
@@ -159,6 +176,8 @@ public final class Navigator {
         state = State.IDLE;
         search = null;
         follower = null;
+        searchPending = false;
+        turningToFace = false;
         goal = null;
         followed = null;
     }
@@ -171,7 +190,8 @@ public final class Navigator {
      */
     public boolean searchNow(Agent<? extends EntityLiving> agent, String source) {
         EntityLiving body = agent.host();
-        if (state == State.SEARCHING && search == null && follower == null) {
+        if (state == State.SEARCHING && search == null && (follower == null || searchPending)) {
+            searchPending = false;
             startSearch(agent);
         }
         if (search != null) {
@@ -189,6 +209,15 @@ public final class Navigator {
         return state == State.SEARCHING || state == State.MOVING;
     }
 
+    /**
+     * Whether its searches run in slices even when asked for at once: a long body's, which checks its whole outline at
+     * every pose, costs too much to finish in one tick.
+     */
+    public boolean slices(EntityLiving body) {
+        return profile.active(body)
+            .turningRadius() > 0;
+    }
+
     private void start(double x, double y, double z, double within) {
         this.goalX = x;
         this.goalY = y;
@@ -202,7 +231,14 @@ public final class Navigator {
     private void begin() {
         attempts = 0;
         search = null;
-        follower = null;
+        // A long body goes on along the path it has until the new one is found, over the ticks its search takes,
+        // rather than stopping at every new goal.
+        searchPending = follower != null && follower.path()
+            .hasPoses();
+        if (!searchPending) {
+            follower = null;
+        }
+        turningToFace = false;
         state = State.SEARCHING;
     }
 
@@ -216,33 +252,65 @@ public final class Navigator {
         if (followed != null && !retarget(agent)) {
             return state;
         }
-        if ((goal.reached(body.posX, body.boundingBox.minY, body.posZ) || passedGoal(body)) && facesGoal(body)) {
+        boolean there = goal.reached(body.posX, body.boundingBox.minY, body.posZ);
+        if ((there || passedGoal(body)) && facesGoal(body)) {
             follower = null;
             search = null;
+            turningToFace = false;
             state = State.ARRIVED;
             return state;
+        }
+        if (turningToFace) {
+            if (!there) {
+                // Drifted off the goal as it turned: it goes back by a path.
+                turningToFace = false;
+            } else if (turnHeldUp(body)) {
+                // Held from turning there, as by a bank its body can't swing past: it gives the heading up.
+                turningToFace = false;
+                agent.trace()
+                    .decision(source, "can't turn to face the way asked");
+                state = State.UNREACHABLE;
+                return state;
+            } else {
+                return state;
+            }
         }
         if (state == State.ARRIVED || state == State.UNREACHABLE) {
             // Only an entity moving away makes these search again, through retarget.
             return state;
         }
-        if (search == null && follower == null) {
+        if (search == null && (follower == null || searchPending)) {
+            searchPending = false;
             startSearch(agent);
         }
         if (search != null && step(body) != PathSearch.State.SEARCHING) {
             finishSearch(agent, source, body);
         }
-        if (follower != null
-            && !follower.update(new WorldTerrain(body.worldObj), body.posX, body.boundingBox.minY, body.posZ)) {
+        if (follower != null && !follower
+            .update(new WorldTerrain(body.worldObj), body.posX, body.boundingBox.minY, body.posZ, body.rotationYaw)) {
             boolean stuck = follower.isStuck();
             boolean complete = follower.path()
                 .isComplete();
+            int most = follower.path()
+                .hasPoses() ? MAX_POSE_ATTEMPTS : MAX_ATTEMPTS;
             follower = null;
+            if (search != null) {
+                // The old path, followed while the new one is searched for, ran out: the new search decides.
+                return state;
+            }
+            if (!stuck && complete && there) {
+                // At the goal at the end of its path, its turns lagging the path's: it turns there to face the way
+                // asked, rather than searching again for a path it is already at the end of.
+                turningToFace = true;
+                turnOff = 180;
+                turnStalled = 0;
+                return state;
+            }
             if (stuck || complete) {
                 // Stuck, or at the end of a full path without being at the goal: search again, a few times.
                 agent.trace()
                     .decision(source, stuck ? "stuck, searching again" : "path ended short, searching again");
-                state = ++attempts >= MAX_ATTEMPTS ? stuck ? State.FAILED : State.UNREACHABLE : State.SEARCHING;
+                state = ++attempts >= most ? stuck ? State.FAILED : State.UNREACHABLE : State.SEARCHING;
             } else {
                 state = State.UNREACHABLE;
             }
@@ -252,6 +320,17 @@ public final class Navigator {
                 .set(FOLLOWING, this);
         }
         return state;
+    }
+
+    /** Whether its turn at the goal has gone {@link #TURN_STALL} ticks without coming nearer the way asked. */
+    private boolean turnHeldUp(EntityLiving body) {
+        float off = Math.abs(MathHelper.wrapAngleTo180_float(body.rotationYaw - goalYaw));
+        if (off < turnOff - 2) {
+            turnOff = off;
+            turnStalled = 0;
+            return false;
+        }
+        return ++turnStalled >= TURN_STALL;
     }
 
     /**
@@ -336,7 +415,13 @@ public final class Navigator {
         waited = 0;
         int before = search.expanded();
         PathSearch.State result = search.step(granted);
-        budget.giveBack(now, granted - (search.expanded() - before));
+        int used = search.expanded() - before;
+        // A step may run a little over what it was granted, as a turning search's last pose does: that is charged.
+        if (used > granted) {
+            budget.charge(now, used - granted);
+        } else {
+            budget.giveBack(now, granted - used);
+        }
         return result;
     }
 
@@ -355,7 +440,8 @@ public final class Navigator {
         }
         if (followed != null || within > 0) {
             searchY = searchMobility.settle(terrain, goalX, goalY, goalZ);
-            goal = Goal.near(goalX, searchY, goalZ, Math.max(arrival(searchMobility), turningSlack(active)));
+            // A path of poses ends within half a step of the goal, and the body within half a step of its end.
+            goal = Goal.near(goalX, searchY, goalZ, Math.max(arrival(searchMobility), 2 * turningSlack(active)));
         }
         if (active.turningRadius() > 0) {
             // A long body plans over poses, with turns it has room for.
@@ -370,6 +456,7 @@ public final class Navigator {
                 goalYaw,
                 active.turningRadius(),
                 active.reverses(),
+                active.spins(),
                 active.footprint(),
                 active.maxNodes(),
                 active.range(body),
@@ -445,17 +532,27 @@ public final class Navigator {
             return;
         }
         follower = new PathFollower(found, searchMobility, body.width);
+        if (found.hasPoses()) {
+            follower.withFinalReach(turningSlack(profile.active(body)));
+        }
         state = State.MOVING;
     }
 
     /** The movement request for this tick, or null when the body should stand. */
     public Move move(float speed) {
+        if (turningToFace) {
+            return Move.face(goalYaw);
+        }
         if (follower == null) {
             return null;
         }
-        Move move = Move.toward(follower.targetX(), follower.targetY(), follower.targetZ(), speed);
         Path path = follower.path();
         int i = Math.min(follower.index(), path.length() - 1);
+        if (path.spin(i)) {
+            // Turning on the spot, about its middle, to the way the path goes on.
+            return Move.face(path.yaw(i));
+        }
+        Move move = Move.toward(follower.targetX(), follower.targetY(), follower.targetZ(), speed);
         // Backing up a path of poses, the body keeps facing the way the path does.
         return path.astern(i) ? move.facing(path.yaw(i)) : move;
     }

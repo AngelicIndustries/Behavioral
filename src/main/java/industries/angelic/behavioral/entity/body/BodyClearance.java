@@ -97,37 +97,78 @@ public final class BodyClearance<E extends EntityLiving> {
         double[] overlap = new double[1];
         int[] index = new int[1];
         List<AxisAlignedBB> blocks = new ArrayList<>();
+        // A part's boxes, gathered till the next part: its whole outline is looked up once, and its boxes are checked
+        // against the blocks in that.
+        List<AxisAlignedBB> boxes = new ArrayList<>();
+        int[] current = { -1 };
+        Runnable flush = () -> {
+            if (boxes.isEmpty()) {
+                return;
+            }
+            AxisAlignedBB outline = boxes.get(0);
+            for (int k = 1; k < boxes.size(); k++) {
+                AxisAlignedBB b = boxes.get(k);
+                outline = AxisAlignedBB.getBoundingBox(
+                    Math.min(outline.minX, b.minX),
+                    Math.min(outline.minY, b.minY),
+                    Math.min(outline.minZ, b.minZ),
+                    Math.max(outline.maxX, b.maxX),
+                    Math.max(outline.maxY, b.maxY),
+                    Math.max(outline.maxZ, b.maxZ));
+            }
+            blocks.clear();
+            if (BlockBoxes.collect(body.worldObj, outline, blocks, false)) {
+                boolean in = false;
+                for (AxisAlignedBB part : boxes) for (AxisAlignedBB b : blocks) {
+                    double volume = Math.max(0, Math.min(part.maxX, b.maxX) - Math.max(part.minX, b.minX))
+                        * Math.max(0, Math.min(part.maxY, b.maxY) - Math.max(part.minY, b.minY))
+                        * Math.max(0, Math.min(part.maxZ, b.maxZ) - Math.max(part.minZ, b.minZ));
+                    if (volume > 0 || boxes.size() == 1) {
+                        in = true;
+                        overlap[0] += volume;
+                    }
+                }
+                if (in && current[0] < 64) {
+                    mask[0] |= 1L << current[0];
+                }
+            }
+            boxes.clear();
+        };
         shape.parts(body, pose, new BodyShape.Parts() {
 
             @Override
             public void add(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
-                int i = index[0]++;
-                AxisAlignedBB part = AxisAlignedBB.getBoundingBox(
-                    pose.x + minX + SKIN,
-                    pose.y + minY + SKIN,
-                    pose.z + minZ + SKIN,
-                    pose.x + maxX - SKIN,
-                    pose.y + maxY - SKIN,
-                    pose.z + maxZ - SKIN);
-                blocks.clear();
-                if (!BlockBoxes.collect(body.worldObj, part, blocks, false)) {
-                    return;
+                flush.run();
+                current[0] = index[0]++;
+                box(minX, minY, minZ, maxX, maxY, maxZ);
+            }
+
+            @Override
+            public void also(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+                if (current[0] < 0) {
+                    current[0] = index[0]++;
                 }
-                if (i < 64) {
-                    mask[0] |= 1L << i;
-                }
-                for (AxisAlignedBB b : blocks) {
-                    overlap[0] += Math.max(0, Math.min(part.maxX, b.maxX) - Math.max(part.minX, b.minX))
-                        * Math.max(0, Math.min(part.maxY, b.maxY) - Math.max(part.minY, b.minY))
-                        * Math.max(0, Math.min(part.maxZ, b.maxZ) - Math.max(part.minZ, b.minZ));
-                }
+                box(minX, minY, minZ, maxX, maxY, maxZ);
+            }
+
+            private void box(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+                boxes.add(
+                    AxisAlignedBB.getBoundingBox(
+                        pose.x + minX + SKIN,
+                        pose.y + minY + SKIN,
+                        pose.z + minZ + SKIN,
+                        pose.x + maxX - SKIN,
+                        pose.y + maxY - SKIN,
+                        pose.z + maxZ - SKIN));
             }
 
             @Override
             public void none() {
-                index[0]++;
+                flush.run();
+                current[0] = index[0]++;
             }
         });
+        flush.run();
         return new Fit(mask[0], overlap[0]);
     }
 

@@ -112,6 +112,34 @@ public final class LongBodyGameTests {
             .succeed();
     }
 
+    @GameTest(
+        timeout = 400,
+        description = "a body that turns wide but can turn on the spot turns round in a dead end too narrow to loop in")
+    public static void turnsOnTheSpotInADeadEnd(TestContext t) {
+        t.player("Watcher", 0, 20)
+            .gameMode(WorldSettings.GameType.CREATIVE);
+        // A corridor three wide along +x, closed at x 8.
+        t.fill(-8, 0, -2, 8, 1, -2, Blocks.stonebrick);
+        t.fill(-8, 0, 2, 8, 1, 2, Blocks.stonebrick);
+        t.fill(8, 0, -1, 8, 1, 1, Blocks.stonebrick);
+        int[] arrived = new int[1];
+        EntityPigZombie mob = walker(
+            t,
+            NavProfile.WALKER.turning(4, false)
+                .spinning(),
+            5,
+            0,
+            EAST,
+            -5,
+            0,
+            Float.NaN,
+            arrived);
+        t.sequence()
+            .waitUntil("it arrived", () -> arrived[0] > 0, 380)
+            .then(() -> t.check(off(mob.rotationYaw, 90) <= 45, "it came out facing " + mob.rotationYaw))
+            .succeed();
+    }
+
     @GameTest(timeout = 400, description = "a body that turns wide arrives facing the way it was asked to")
     public static void arrivesFacingTheWayAsked(TestContext t) {
         t.player("Watcher", 0, 20)

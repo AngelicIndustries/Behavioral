@@ -202,9 +202,30 @@ static final Param FLEE_SPEED = TUNING.number("flee.speed", 1.6, 0.5, 3, "x spee
 ```
 
 Code reads `FLEE_SPEED.get()` each time; activities take parameters for inertia, minimum run time, retry wait and
-cooldown. Overrides go in `config/behavioral/<mod>/<mob>.json`, a flat object of names to numbers. Each load writes
-`<mob>.defaults.json` beside it listing every parameter. Unknown names, wrong types and values out of range are
-reported and keep the default. Reload on a running server:
+cooldown.
+
+Which entities a goal is about, such as what a mob hunts or flees, become `Relation`s of the same tuning, lists of
+selectors, so a pack maker can change them without code:
+
+```java
+static final Relation HUNTS = TUNING.relation("hunts", "player", "Villager");
+// in a target goal's predicate
+target -> Selectors.in(HUNTS, target)
+```
+
+A selector is `player`, an entity's name as `/summon` takes it (`Villager`, `Squid`, `mymod.deer`), or a group:
+`#monster`, `#animal`, `#water`, `#ambient`, `#golem`, `#tamed`, `#boss`, `#living`. `!` before one leaves it out:
+`["#animal", "!Cow"]`.
+
+Overrides go in `config/behavioral/<mod>/<mob>.json`: names to numbers, and relation names to lists. A list replaces
+the mob's own; `"hunts+"` and `"hunts-"` add to it and take from it, so a pack needn't copy what it keeps:
+
+```json
+{ "flee.speed": 2.0, "hunts+": ["#water"], "hunts-": ["Villager"] }
+```
+
+Each load writes `<mob>.defaults.json` beside it listing every parameter and relation. Unknown names, wrong types,
+values out of range and selectors that take nothing are reported, and keep the default. Reload on a running server:
 
 ```
 /behavioral reload

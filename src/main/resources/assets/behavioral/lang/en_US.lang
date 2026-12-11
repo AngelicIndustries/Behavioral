@@ -3,3 +3,4 @@ entity.behavioral.TestCow.name=Test Cow
 entity.behavioral.TestSerpent.name=Test Serpent
 key.categories.behavioral=Behavioral
 key.behavioral.inspect=Inspect mob
+key.behavioral.pose=Pose mob

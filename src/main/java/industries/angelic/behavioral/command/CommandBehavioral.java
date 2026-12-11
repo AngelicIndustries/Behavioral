@@ -26,6 +26,7 @@ import net.minecraft.world.WorldServer;
 import cpw.mods.fml.common.Loader;
 import industries.angelic.behavioral.Behavioral;
 import industries.angelic.behavioral.core.tune.Param;
+import industries.angelic.behavioral.core.tune.Relation;
 import industries.angelic.behavioral.core.tune.Tuning;
 import industries.angelic.behavioral.entity.Brain;
 import industries.angelic.behavioral.entity.tune.TuningFiles;
@@ -171,7 +172,7 @@ public final class CommandBehavioral extends CommandBase {
         return names.toArray(new String[0]);
     }
 
-    /** Lists the tunings, or one tuning's parameters and their values now. */
+    /** Lists the tunings, or one tuning's parameters and relations and their values now. */
     private static void tuning(ICommandSender sender, String[] args) {
         for (Tuning tuning : Tuning.all()) {
             if (args.length > 1 && !tuning.id()
@@ -184,6 +185,11 @@ public final class CommandBehavioral extends CommandBase {
                     send(
                         sender,
                         (param.isDefault() ? EnumChatFormatting.GRAY : EnumChatFormatting.WHITE) + "  " + param);
+                }
+                for (Relation relation : tuning.relations()) {
+                    send(
+                        sender,
+                        (relation.isDefault() ? EnumChatFormatting.GRAY : EnumChatFormatting.WHITE) + "  " + relation);
                 }
             }
         }

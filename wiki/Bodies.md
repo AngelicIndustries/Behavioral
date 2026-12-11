@@ -13,6 +13,12 @@ Behavior.builder(tree)
 * **The shape** gives each part's box relative to a `BodyPose`: the body's position, heading, pitch, head turn and
   lift, a pose of the mob's own such as how high a neck holds its head (override `BodyShape.lift`). Give every part
   every time, in the same order; `Parts.none()` keeps a part's place when it has no box in a pose.
+* **Several boxes a part:** `Parts.also(...)` adds another box to the part added last; the part is in blocks if any of
+  them is. One box round a long part pitched up takes in all the space over and under it: the colossoteus' jaw, a
+  block thick, is 7 tall pitched 30 degrees. `PartSlabs` cuts a model's faces into block-long slabs along the body, a
+  box each, so the jaw is a staircase of boxes under 2 tall. Feed it four corners a face in the model's frame, as a
+  model renderer gives them; the slabs are fixed along the body, so one pose's slabs can take their height from a
+  sweep's.
 * **The heading poses it:** place and draw the parts by `rotationYaw`, and keep the body's drawn yaw
   (`renderYawOffset`) with it, or Behavioral checks parts where they aren't.
 * **Turns:** the motor never turns or pitches the body so a part goes into blocks, or further into them. It takes half
@@ -60,31 +66,53 @@ for, and sticks there. Give its profile the way it turns, and its paths are plan
 et al. 2010) in `core/nav/TurningSearch.java`:
 
 ```java
-NavProfile.of(Level.of(Free.swimmer()))                     // holds its depth: planned in layers
+NavProfile.of(Level.of(Free.swimmer()).under(4))            // holds its depth, 4 cells under the surface
     .turning(8, true)                                       // turning radius in blocks; backs up where it has to
+    .spinning()                                             // turns on the spot about its middle where it has room
     .rigid(Footprint.of(3.4, 11.9, 3.2).and(-3.4, 11, 8.7)) // head and body, then fins: ahead, behind, half width
     .roomy(6, 0, 1);                                        // keeps 6 blocks off banks where it can
 ```
 
 * **Turning:** arcs no tighter than the radius, ahead and, with `reverses`, astern. A goal past a bend too tight is out
-  of reach rather than a corner it sticks at. Take the radius the motor turns at a cruise: speed over turn rate.
+  of reach rather than a corner it sticks at. Take the radius the motor turns at a cruise: speed over turn rate. With
+  `spinning()` it turns on the spot, about its middle, where an arc doesn't fit, and backs up only where it can't
+  turn even so, as with its nose in a dead end.
 * **Guide:** the cell path the body's box would take is found first and steers the pose search round obstacles. A goal
   the box can't reach at all, the body heads for where the box gets nearest instead of searching every pose.
 * **Layers:** `Level.of(Free.swimmer())` plans a swimmer or flyer that holds its depth: across at its height, a block
   up or down where the way is blocked. A big body then searches the layer it swims in, not all the water around it.
+  `.under(cells)` keeps that many cells of water over its box, or rests it on the bottom where it is shallower, for a
+  body whose motor holds it out of sight: it is planned only where it swims, not wherever it fits. Count cells as the
+  box does: a body 9 tall spans 10, so a root held 14 under the surface leaves 4. A goal above that depth is aimed at
+  it, and a body above it starts its path where it sinks to. Nearing a step up in the bed, as from a lake into a
+  river, its path rises above its depth onto the higher bed, from up to twice its headroom and two blocks off. Every
+  point of a path reaches the motor as a move that `isPlanned()`: a motor that keeps its own depth takes such a
+  point's height, as the planner found the body fits there, and keeps to its depth for any other move.
+* **Box:** make the mob's own box cover its body, the lowest thing that hangs from it at the bottom: the box is what
+  paths, collisions and beds all go by. A model drawn hanging below its box lies sunk into every bed, and each fix
+  for that (resting it higher, a pose for planning) moves the mismatch somewhere else. Raise the model onto the box
+  instead, and leave only what adapts, as a tail or spread fins, to the parts' clearance.
+* **Searching:** a pose search runs in slices on the world's budget, even when asked for at once: modern navigation's
+  `moveTo` is true while it lasts, and `failed()` tells its goal, a tick or more later, that it found no way. The body
+  goes on along its old path meanwhile.
 * **Following:** the path is followed pose by pose, never cut across. Astern legs come as moves that face the path's
-  way (`Move.facing`), so a motor backs up rather than turning round.
+  way (`Move.facing`), so a motor backs up rather than turning round. A body that gets no nearer the pose it heads for
+  in 3 seconds is stuck, however far it moves, as one backing off a bank and swimming at it again; after its second
+  search for a path it sticks on, the goal is given up, so its goal picks another.
 * **Rigid part:** rectangles along the heading, their outlines checked at each pose. A body that starts with them in
   blocks may move no further in for its own reach to get out. Parts that trail the path, such as a `Tail`, are left
   out.
 * **Arriving facing a way:** `Navigator.goTo(x, y, z, within, yaw)`, `PathMover.tryMoveTo(..., yaw)` or modern
-  navigation's `moveTo(x, y, z, speed, yaw)`. Arrival counts once the body faces within 35 degrees.
+  navigation's `moveTo(x, y, z, speed, yaw)`. Arrival counts once the body faces within 35 degrees; a path that ends at
+  the goal before it does, its turns lagging the path's, leaves it turning there, for as long as the turn gets nearer
+  the way asked: held up 2 seconds, it gives the heading up and the goal is unreachable.
 * **Room:** `roomy(wanted, minimum, weight)` works for any profile. Steps cost more the less room they leave, nodes
   under the minimum are out, and the follower's shortcuts stay near the last node reached, so a body keeps to the
   middle instead of sliding along a wall.
 * **Cost:** a node of a pose search costs more than one of a cell search; give the profile a budget to suit. The
-  colossoteus, 6 wide with fins 17 across, plans a river bend in 2 to 5 ms.
-* **Tests:** `-PgameTests=longbody`, `TurningSearchTest` and `RoomyTest`.
+  colossoteus, 6 wide and 28 long, plans a river bend in 2 to 5 ms and a way across open water in 1 to 4; a search that
+  spends its whole budget of 600 poses costs about 10 ms, in slices of 300 nodes a tick.
+* **Tests:** `-PgameTests=longbody`, `TurningSearchTest`, `LevelTest` and `RoomyTest`.
 
 ## Turns and moves on clients
 

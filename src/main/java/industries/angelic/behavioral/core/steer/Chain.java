@@ -133,7 +133,8 @@ public final class Chain {
     /**
      * As {@link #follow(double, double, double, float, float)}, with each segment steering round what {@code room}
      * says it can't go through: where the way it is pulled is blocked it tries straighter, then to either side and up
-     * and down within its bend limit, and takes the first clear way; if none is, the way it was pulled.
+     * and down within its bend limit, then curled harder, up to three times its limit, then any way at all, and takes
+     * the first clear one; if none is, the way it was pulled.
      */
     public void follow(double hx, double hy, double hz, float yaw, float pitch, Room room) {
         double y = Math.toRadians(yaw), p = Math.toRadians(pitch);
@@ -271,7 +272,49 @@ public final class Chain {
                 return way;
             }
         }
+        // None within its bend limit, as a long body turning on the spot by a wall swings its tail at it: it curls
+        // harder, up to three times its limit, the way it is pulled first, rather than lie through the wall. Its limit
+        // straightens it again once it has room.
+        double side = px * dz - pz * dx < 0 ? -1 : 1;
+        for (double more = bend * 1.5; more <= Math.min(bend * 3, Math.PI * .85) + 1e-9; more += bend / 2) {
+            for (double s : new double[] { side, -side }) {
+                double[] way = turned(px, py, pz, s * more);
+                if (clear(i, way, room)) {
+                    return way;
+                }
+            }
+        }
+        // Still none, as with its root backed into a corner: any way that is clear at all, the nearest to straight on
+        // first, doubled back along itself if it must, then slanted up or down.
+        for (double more = Math.min(bend * 3, Math.PI * .85) + bend / 2; more < Math.PI + bend / 2; more += bend / 2) {
+            for (double s : new double[] { side, -side }) {
+                double[] way = turned(px, py, pz, s * Math.min(more, Math.PI));
+                if (clear(i, way, room)) {
+                    return way;
+                }
+            }
+        }
+        for (double rise : new double[] { 1, -1 }) {
+            for (int eighth = 0; eighth < 8; eighth++) {
+                double[] level = turned(px, 0, pz, side * eighth * Math.PI / 4);
+                double[] way = unit(level[0], rise * Math.hypot(level[0], level[2]), level[2]);
+                if (way != null && clear(i, way, room)) {
+                    return way;
+                }
+            }
+        }
         return new double[] { dx, dy, dz };
+    }
+
+    private boolean clear(int i, double[] way, Room room) {
+        return room.clear(
+            i,
+            x[i - 1],
+            y[i - 1],
+            z[i - 1],
+            x[i - 1] + way[0] * lengths[i - 1],
+            y[i - 1] + way[1] * lengths[i - 1],
+            z[i - 1] + way[2] * lengths[i - 1]);
     }
 
     /** A direction turned about the vertical by an angle, radians. */

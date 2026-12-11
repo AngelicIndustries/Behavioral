@@ -31,6 +31,13 @@ public final class TurningSearch implements Search {
     private static final double TAU = Math.PI * 2;
     /** How much more a block driven astern costs than one ahead, and a change of direction on top. */
     private static final double ASTERN = 2.0, CUSP = 3.0;
+    /**
+     * The same for a body that can turn on the spot: it backs up only where it has no room to turn, as when its nose
+     * is in a corner, rather than backing and filling to turn round.
+     */
+    private static final double ASTERN_SPINNING = 15, CUSP_SPINNING = 15;
+    /** What turning on the spot costs, against turning as far on an arc of its radius. */
+    private static final double SPIN = 1.5;
     /** What turning costs on top of going straight, per block, so paths don't weave. */
     private static final double TURNING = 0.1;
     /** How near the goal's heading the body has to end up, radians. */
@@ -51,6 +58,8 @@ public final class TurningSearch implements Search {
     private final double curvature;
     private final double step;
     private final boolean reverses;
+    /** Whether it can turn on the spot, about its middle, as a fish can, where it has room. */
+    private final boolean spins;
     private final Footprint footprint;
     /** How many arcs a body that starts in blocks may take to get out: its rigid part's reach. */
     private final int unfitDepth;
@@ -65,9 +74,9 @@ public final class TurningSearch implements Search {
     private double[] guideX, guideY, guideZ, toGo;
     private boolean guided;
     private int guideExpanded;
+    /** The search for the guiding path while it runs, in slices on the same budget as the poses. */
+    private PathSearch guideSearch;
     private final LongObjectMap<Node> nodes = new LongObjectMap<>();
-    /** Whether the footprint fits, per cell and band of headings: near enough the same pose for a body this big. */
-    private final LongObjectMap<Boolean> fits = new LongObjectMap<>();
     private Node[] heap = new Node[256];
     private int heapSize;
     private Node best;
@@ -83,14 +92,15 @@ public final class TurningSearch implements Search {
      * @param goalYaw     which way it should face at the goal, Minecraft yaw in degrees, or NaN for any way
      * @param radius      its turning radius in blocks
      * @param reverses    whether it can back up
+     * @param spins       whether it can turn on the spot where its rigid part has room to
      * @param footprint   its rigid part, checked near walls, or null to check its box only
      * @param maxNodes    how many poses to expand at most
      * @param maxDistance how far from the start any pose may be
      * @param weight      1 for shortest paths; more expands fewer poses for paths up to that factor longer
      */
     public TurningSearch(Terrain terrain, Mobility mobility, double x, double y, double z, float yaw, Goal goal,
-        float goalYaw, double radius, boolean reverses, Footprint footprint, int maxNodes, double maxDistance,
-        double weight) {
+        float goalYaw, double radius, boolean reverses, boolean spins, Footprint footprint, int maxNodes,
+        double maxDistance, double weight) {
         if (radius <= 0) {
             throw new IllegalArgumentException("A turning radius is positive");
         }
@@ -101,6 +111,7 @@ public final class TurningSearch implements Search {
         this.curvature = 1 / radius;
         this.step = step(radius);
         this.reverses = reverses;
+        this.spins = spins;
         this.footprint = footprint;
         this.unfitDepth = footprint == null ? 0 : (int) Math.ceil(footprint.radius() / step) + 1;
         this.maxNodes = maxNodes;
@@ -168,8 +179,7 @@ public final class TurningSearch implements Search {
     @Override
     public PathSearch.State step(int budget) {
         if (!guided && state == PathSearch.State.SEARCHING) {
-            guide();
-            budget -= guideExpanded;
+            budget -= guide(budget);
         }
         for (int i = 0; i < budget && state == PathSearch.State.SEARCHING; i++) {
             expandOne();
@@ -180,7 +190,7 @@ public final class TurningSearch implements Search {
     @Override
     public PathSearch.State run() {
         if (!guided && state == PathSearch.State.SEARCHING) {
-            guide();
+            guide(Integer.MAX_VALUE);
         }
         while (state == PathSearch.State.SEARCHING) {
             expandOne();
@@ -188,23 +198,40 @@ public final class TurningSearch implements Search {
         return state;
     }
 
-    /** Finds the path of cells its box would take, and heads for its end if the box can't reach the goal. */
-    private void guide() {
-        guided = true;
-        // Only a guide: a longer way than the shortest is good enough, for far fewer cells, and the room a roomy body
-        // wants only shapes its costs, which its poses pay.
-        Mobility box = mobility instanceof Roomy && ((Roomy) mobility).minimum() == 0 ? ((Roomy) mobility).inner()
-            : mobility;
-        PathSearch cells = new PathSearch(
-            terrain,
-            box,
-            startCell,
-            goal,
-            maxNodes,
-            Math.sqrt(maxDistanceSq),
-            Math.max(weight, GUIDE_WEIGHT));
-        cells.run();
-        guideExpanded = cells.expanded();
+    /**
+     * Searches on, up to {@code budget} cells, for the path of cells its box would take; once found, heads for its end
+     * if the box can't reach the goal.
+     *
+     * @return the cells it expanded
+     */
+    private int guide(int budget) {
+        if (guideSearch == null) {
+            // Only a guide: a longer way than the shortest is good enough, for far fewer cells, and the room a roomy
+            // body wants only shapes its costs, which its poses pay.
+            Mobility box = mobility instanceof Roomy && ((Roomy) mobility).minimum() == 0 ? ((Roomy) mobility).inner()
+                : mobility;
+            guideSearch = new PathSearch(
+                terrain,
+                box,
+                startCell,
+                goal,
+                maxNodes,
+                Math.sqrt(maxDistanceSq),
+                Math.max(weight, GUIDE_WEIGHT));
+        }
+        int before = guideSearch.expanded();
+        PathSearch.State done = budget == Integer.MAX_VALUE ? guideSearch.run() : guideSearch.step(budget);
+        guideExpanded = guideSearch.expanded();
+        if (done != PathSearch.State.SEARCHING) {
+            guided = true;
+            useGuide(guideSearch);
+            guideSearch = null;
+        }
+        return guideExpanded - before;
+    }
+
+    /** Takes the guiding path, and heads for its end if the box can't reach the goal. */
+    private void useGuide(PathSearch cells) {
         Path found = cells.path();
         if (found == null) {
             state = PathSearch.State.FAILED;
@@ -285,6 +312,10 @@ public final class TurningSearch implements Search {
         }
         // A 3D body climbs or sinks toward the guiding path's height, or where a level arc is blocked.
         int toward = toGo == null ? 0 : (int) Math.signum(Math.round(guideY[node.guide] - node.y));
+        if (spins) {
+            spin(node, 1);
+            spin(node, -1);
+        }
         for (int direction = 1; direction >= (reverses ? -1 : 1); direction -= 2) {
             for (int steer = -1; steer <= 1; steer++) {
                 boolean level = move(node, direction, steer, 0);
@@ -338,11 +369,37 @@ public final class TurningSearch implements Search {
             return false;
         }
         double length = Math.sqrt(step * step + (y - from.y) * (y - from.y));
-        double cost = length * (direction < 0 ? ASTERN : 1) + (steer != 0 ? TURNING * step : 0)
-            + (from.direction != 0 && from.direction != direction ? CUSP : 0);
+        double cost = length * (direction < 0 ? spins ? ASTERN_SPINNING : ASTERN : 1)
+            + (steer != 0 ? TURNING * step : 0)
+            + (from.direction != 0 && from.direction != direction ? spins ? CUSP_SPINNING : CUSP : 0);
         if (mobility instanceof Roomy) {
             cost *= ((Roomy) mobility).costFactor(terrain, cx, y, cz);
         }
+        offer(from, x, y, z, heading, direction, overlap, cost);
+        return true;
+    }
+
+    /**
+     * A turn on the spot by a band of headings, about its middle, where its rigid part fits at the new heading: slower
+     * than turning as far on an arc, so it does so only where it has no room for the arc.
+     */
+    private void spin(Node from, int side) {
+        double heading = normalize(from.heading + side * TAU / HEADINGS);
+        int overlap = footprint == null || fits(from.x, from.y, from.z, heading) ? 0
+            : from.overlap == 0 || from.depth >= unfitDepth ? -1
+                : footprint.blocked(mobility, terrain, from.x, from.y, from.z, heading, from.overlap + 1);
+        if (overlap < 0 || overlap > from.overlap) {
+            return;
+        }
+        double cost = SPIN / curvature * TAU / HEADINGS;
+        if (mobility instanceof Roomy) {
+            cost *= ((Roomy) mobility).costFactor(terrain, cell(from.x), from.y, cell(from.z));
+        }
+        offer(from, from.x, from.y, from.z, heading, from.direction, overlap, cost);
+    }
+
+    /** A pose reached from {@code from} at {@code cost}, kept if it is the cheapest way there yet. */
+    private void offer(Node from, double x, int y, double z, double heading, int direction, int overlap, double cost) {
         Node probe = new Node(x, y, z, normalize(heading));
         long key = key(probe);
         Node next = nodes.get(key);
@@ -350,11 +407,11 @@ public final class TurningSearch implements Search {
             next = probe;
             nodes.put(key, next);
         } else if (next.closed) {
-            return true;
+            return;
         }
         double g = from.g + cost;
         if (g >= next.g) {
-            return true;
+            return;
         }
         next.x = x;
         next.y = y;
@@ -373,17 +430,15 @@ public final class TurningSearch implements Search {
         } else {
             siftUp(next.heapIndex);
         }
-        return true;
     }
 
+    /**
+     * Whether the footprint fits at this exact pose. Not remembered per cell and band of headings: a long body's stern
+     * swings blocks across within a band, and its cells are remembered for the search anyway, so checking each pose
+     * costs no more and is never wrong.
+     */
     private boolean fits(double x, int y, double z, double heading) {
-        long key = Voxel.pack(cell(x), y, cell(z)) ^ ((long) band(heading) << 59);
-        Boolean known = fits.get(key);
-        if (known == null) {
-            known = footprint.fits(mobility, terrain, x, y, z, heading);
-            fits.put(key, known);
-        }
-        return known;
+        return footprint.fits(mobility, terrain, x, y, z, heading);
     }
 
     /**

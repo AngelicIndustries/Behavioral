@@ -104,6 +104,16 @@ public final class GameTestRunner {
         return active != null;
     }
 
+    /**
+     * Whether the server should tick as fast as it can: during a headless run, unless
+     * {@code -Dbehavioral.gametest.realtime=true} asks for twenty ticks a second, as for watching one from a client.
+     */
+    public static boolean warps() {
+        return active != null && active.headless && !REALTIME;
+    }
+
+    private static final boolean REALTIME = Boolean.getBoolean("behavioral.gametest.realtime");
+
     /** Starts a run; returns false if one is already running. */
     public static boolean start(List<GameTests.Definition> tests, ICommandSender reporter, boolean headless) {
         if (active != null) {

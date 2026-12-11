@@ -25,15 +25,32 @@ public final class Move {
     private final double launchZ;
     private final float forwardInput;
     private final boolean arriving;
+    private final boolean planned;
 
     private Move(boolean towardPoint, float yaw, float pitch, double x, double y, double z, float speed, float strafe,
         boolean jump) {
-        this(towardPoint, yaw, pitch, x, y, z, speed, strafe, jump, Float.NaN, Double.NaN, 0, 0, Float.NaN, false);
+        this(
+            towardPoint,
+            yaw,
+            pitch,
+            x,
+            y,
+            z,
+            speed,
+            strafe,
+            jump,
+            Float.NaN,
+            Double.NaN,
+            0,
+            0,
+            Float.NaN,
+            false,
+            false);
     }
 
     private Move(boolean towardPoint, float yaw, float pitch, double x, double y, double z, float speed, float strafe,
         boolean jump, float facing, double launchX, double launchY, double launchZ, float forwardInput,
-        boolean arriving) {
+        boolean arriving, boolean planned) {
         if (speed < 0f || Float.isNaN(speed) || Float.isNaN(strafe)) {
             throw new IllegalArgumentException("Speed must be zero or positive: " + speed);
         }
@@ -52,6 +69,7 @@ public final class Move {
         this.launchZ = launchZ;
         this.forwardInput = forwardInput;
         this.arriving = arriving;
+        this.planned = planned;
     }
 
     public static Move heading(float yaw, float speed) {
@@ -78,7 +96,23 @@ public final class Move {
 
     /** A launch that also turns the body toward {@code facing}; see {@link #facing}. */
     public static Move launch(double motionX, double motionY, double motionZ, float facing) {
-        return new Move(false, 0f, 0f, 0, 0, 0, 0f, 0f, false, facing, motionX, motionY, motionZ, Float.NaN, false);
+        return new Move(
+            false,
+            0f,
+            0f,
+            0,
+            0,
+            0,
+            0f,
+            0f,
+            false,
+            facing,
+            motionX,
+            motionY,
+            motionZ,
+            Float.NaN,
+            false,
+            false);
     }
 
     /**
@@ -87,7 +121,23 @@ public final class Move {
      * it turns to face {@code facing}.
      */
     public static Move inputs(float forward, float left, float speed, float facing) {
-        return new Move(false, facing, 0f, 0, 0, 0, speed, left, false, facing, Double.NaN, 0, 0, forward, false);
+        return new Move(
+            false,
+            facing,
+            0f,
+            0,
+            0,
+            0,
+            speed,
+            left,
+            false,
+            facing,
+            Double.NaN,
+            0,
+            0,
+            forward,
+            false,
+            false);
     }
 
     public static Move face(float yaw) {
@@ -115,7 +165,8 @@ public final class Move {
             launchY,
             launchZ,
             forwardInput,
-            arriving);
+            arriving,
+            planned);
     }
 
     /** The same request, also jumping this tick, e.g. a slime's hop or a leap. */
@@ -135,7 +186,8 @@ public final class Move {
             launchY,
             launchZ,
             forwardInput,
-            arriving);
+            arriving,
+            planned);
     }
 
     /** The same request without its jump, to repeat it on later ticks without hopping each time. */
@@ -158,7 +210,8 @@ public final class Move {
             launchY,
             launchZ,
             forwardInput,
-            arriving);
+            arriving,
+            planned);
     }
 
     /**
@@ -181,7 +234,38 @@ public final class Move {
             launchY,
             launchZ,
             forwardInput,
+            true,
+            planned);
+    }
+
+    /**
+     * The same request, as a point of a planned path: the planner found the body fits there, at that height, so a motor
+     * that otherwise keeps its own depth or height, as one that keeps a swimmer hidden under the surface, may take the
+     * point's.
+     */
+    public Move planned() {
+        return new Move(
+            towardPoint,
+            yaw,
+            pitch,
+            x,
+            y,
+            z,
+            speed,
+            strafe,
+            jump,
+            facing,
+            launchX,
+            launchY,
+            launchZ,
+            forwardInput,
+            arriving,
             true);
+    }
+
+    /** Whether the point is one of a planned path; see {@link #planned()}. */
+    public boolean isPlanned() {
+        return planned;
     }
 
     /** Whether the body gets where it was sent this tick; see {@link #arriving()}. */
@@ -236,7 +320,8 @@ public final class Move {
             launchY,
             launchZ,
             forwardInput,
-            arriving);
+            arriving,
+            planned);
     }
 
     /** Whether {@link #facing} was set. */

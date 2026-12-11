@@ -163,6 +163,24 @@ public final class TestPlayer {
         entity.attackTargetEntityWithCurrentItem(target);
     }
 
+    /**
+     * Hits the target as a client aiming at it does: with the packet a click sends, so the server decides whether
+     * the target is in reach. {@link #attack} skips that.
+     */
+    public void strike(Entity target) {
+        io.netty.buffer.ByteBuf bytes = io.netty.buffer.Unpooled.buffer();
+        bytes.writeInt(target.getEntityId());
+        bytes.writeByte(1);
+        net.minecraft.network.play.client.C02PacketUseEntity click = new net.minecraft.network.play.client.C02PacketUseEntity();
+        try {
+            click.readPacketData(new net.minecraft.network.PacketBuffer(bytes));
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+        entity.swingItem();
+        entity.playerNetServerHandler.processUseEntity(click);
+    }
+
     public double distanceTo(Entity target) {
         return entity.getDistanceToEntity(target);
     }

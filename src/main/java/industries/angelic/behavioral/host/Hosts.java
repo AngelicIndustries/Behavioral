@@ -12,6 +12,7 @@ import industries.angelic.behavioral.entity.Behavior;
 import industries.angelic.behavioral.entity.BehavioralCreature;
 import industries.angelic.behavioral.entity.BehavioralHost;
 import industries.angelic.behavioral.entity.Brain;
+import industries.angelic.behavioral.inspect.PoseService;
 import industries.angelic.behavioral.mixins.early.minecraft.AccessorEntityLiving;
 import industries.angelic.behavioral.mixins.early.minecraft.AccessorEntityLivingBase;
 
@@ -196,7 +197,7 @@ public final class Hosts {
         }
         Brain<?> brain = resolve(entity);
         if (brain != null) {
-            tag.setBoolean(NO_AI, isNoAI(entity));
+            tag.setBoolean(NO_AI, PoseService.savedNoAI(entity, isNoAI(entity)));
             brain.writeToNBT(tag);
         }
     }

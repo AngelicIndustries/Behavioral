@@ -1,5 +1,6 @@
 package industries.angelic.behavioral.coremod;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -21,31 +22,39 @@ public class EarlyMixinLoader implements IEarlyMixinLoader, IFMLLoadingPlugin {
 
     @Override
     public List<String> getMixins(Set<String> loadedCoreMods) {
-        return Arrays.asList(
-            "minecraft.AccessorEntityAIControlledByPlayer",
-            "minecraft.AccessorEntityAISit",
-            "minecraft.AccessorEntityAITasks",
-            "minecraft.AccessorEntityCreature",
-            "minecraft.AccessorEntityGhast",
-            "minecraft.AccessorEntityJumpHelper",
-            "minecraft.AccessorEntityLiving",
-            "minecraft.AccessorEntityLivingBase",
-            "minecraft.AccessorEntityLookHelper",
-            "minecraft.AccessorEntityMoveHelper",
-            "minecraft.AccessorEntitySilverfish",
-            "minecraft.AccessorEntitySlime",
-            "minecraft.AccessorEntitySquid",
-            "minecraft.AccessorEntityTameable",
-            "minecraft.AccessorEntityWither",
-            "minecraft.MixinChunk",
-            "minecraft.MixinEntity",
-            "minecraft.MixinEntityEnderman",
-            "minecraft.MixinEntityLiving",
-            "minecraft.MixinEntityLivingBase",
-            "minecraft.MixinEntityPartClearance",
-            "minecraft.MixinEntityTrackerEntry",
-            "minecraft.MixinEntityWither",
-            "minecraft.MixinWorld");
+        List<String> mixins = new ArrayList<>(
+            Arrays.asList(
+                "minecraft.AccessorEntityAIControlledByPlayer",
+                "minecraft.AccessorEntityAISit",
+                "minecraft.AccessorEntityAITasks",
+                "minecraft.AccessorEntityCreature",
+                "minecraft.AccessorEntityGhast",
+                "minecraft.AccessorEntityJumpHelper",
+                "minecraft.AccessorEntityLiving",
+                "minecraft.AccessorEntityLivingBase",
+                "minecraft.AccessorEntityLookHelper",
+                "minecraft.AccessorEntityMoveHelper",
+                "minecraft.AccessorEntitySilverfish",
+                "minecraft.AccessorEntitySlime",
+                "minecraft.AccessorEntitySquid",
+                "minecraft.AccessorEntityTameable",
+                "minecraft.AccessorEntityWither",
+                "minecraft.MixinChunk",
+                "minecraft.MixinEntity",
+                "minecraft.MixinEntityEnderman",
+                "minecraft.MixinEntityLiving",
+                "minecraft.MixinEntityLivingBase",
+                "minecraft.MixinEntityPartClearance",
+                "minecraft.MixinEntityTrackerEntry",
+                "minecraft.MixinEntityWither",
+                "minecraft.MixinNetHandlerPlayServer",
+                "minecraft.MixinWorld"));
+        // Only in a game test run: its clock redirect would clash with other mods' on the same server loop, as
+        // ServerUtilities' tick time, and a dedicated server with both wouldn't start.
+        if (System.getProperty("behavioral.gametest") != null) {
+            mixins.add("minecraft.MixinMinecraftServer");
+        }
+        return mixins;
     }
 
     @Override

@@ -36,6 +36,16 @@ public interface BodyShape<E extends EntityLiving> {
 
         void add(double minX, double minY, double minZ, double maxX, double maxY, double maxZ);
 
+        /**
+         * Another box of the part added last: a part may be several boxes, as a long jaw pitched up is better a row of
+         * small boxes along it than one round it, which takes in the space over and under it too; see
+         * {@link PartSlabs}. It is in blocks if any of its boxes is. Collectors that don't number parts may take it as
+         * one more box.
+         */
+        default void also(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+            add(minX, minY, minZ, maxX, maxY, maxZ);
+        }
+
         /** A part with no box in this pose: it keeps its place in the order, never in blocks. */
         void none();
     }

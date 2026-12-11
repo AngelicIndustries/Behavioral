@@ -13,6 +13,11 @@ public final class PathFollower {
     /** How many nodes ahead a straight line may skip. */
     public static final int LOOKAHEAD = 8;
     private static final double SAMPLE_STEP = 0.25;
+    /**
+     * Degrees off the way a pose faces that count as having turned to it on the spot: under half a search's band of
+     * headings, so it doesn't swim on before its turn reaches the band the next pose was planned in.
+     */
+    private static final float SPIN_TOLERANCE = 10;
 
     private final Path path;
     private final Mobility mobility;
@@ -20,6 +25,8 @@ public final class PathFollower {
     private final double reach;
     /** How near the last node a body has to get, however wide. */
     private static final double FINAL_REACH = 0.5;
+    /** How near the last pose of a path of poses a body has to get; see {@link #withFinalReach}. */
+    private double finalReach = Double.NaN;
     private int stuckInterval = 60;
     private double minProgress = 1.0;
     private int index;
@@ -33,6 +40,13 @@ public final class PathFollower {
     private double checkX;
     private double checkY;
     private double checkZ;
+    /**
+     * Following poses: the nearest it has come to the pose it heads for, and that at the last check, as it may move a
+     * long way and get no nearer, backing off a bank and swimming at it again.
+     */
+    private double nearest = Double.MAX_VALUE;
+    private double nearestAtCheck = Double.MAX_VALUE;
+    private int nearestIndex = -1;
     private boolean stuck;
     private boolean started;
     private double leanX;
@@ -44,6 +58,15 @@ public final class PathFollower {
         this.mobility = mobility;
         this.halfWidth = bodyWidth / 2.0;
         this.reach = Math.max(0.5, mobility.footprint() / 2.0);
+    }
+
+    /**
+     * How near the last pose of a path of poses the body has to get: by default as near as the other nodes, as a body
+     * that turns wide comes no nearer than its turns let it; its navigator matches it to how near counts as there.
+     */
+    public PathFollower withFinalReach(double blocks) {
+        this.finalReach = blocks;
+        return this;
     }
 
     /** Stuck when the body moved less than {@code minBlocks} and reached no node in {@code intervalTicks}. */
@@ -75,6 +98,16 @@ public final class PathFollower {
      * @return true while there is a node left to walk to
      */
     public boolean update(Terrain terrain, double x, double y, double z) {
+        return update(terrain, x, y, z, Float.NaN);
+    }
+
+    /**
+     * Updates progress from where the body's feet are and which way it faces, Minecraft yaw: on a path of poses that
+     * turns on the spot, it is past such a pose only once it faces the way the pose does.
+     *
+     * @return true while there is a node left to walk to
+     */
+    public boolean update(Terrain terrain, double x, double y, double z, float yaw) {
         if (stuck) {
             return false;
         }
@@ -91,7 +124,8 @@ public final class PathFollower {
         if (path.hasPoses()) {
             // Node by node, never past where it turns from ahead to astern: nodes beyond lie near ones before it.
             int cusp = path.nextCusp(index);
-            while (index <= cusp && (reached(index, x, y, z) || passed(index, x, y, z))) {
+            while (index <= cusp
+                && (path.spin(index) ? turned(index, yaw) : reached(index, x, y, z) || passed(index, x, y, z))) {
                 index++;
                 reached++;
             }
@@ -119,13 +153,27 @@ public final class PathFollower {
         return progressing(x, y, z);
     }
 
-    /** False once the body has gone too long without reaching a node or moving far: stuck. */
+    /**
+     * False once the body has gone too long without reaching a node or moving far, or, following poses, without coming
+     * nearer the pose it heads for: stuck.
+     */
     private boolean progressing(double x, double y, double z) {
+        boolean poses = path.hasPoses() && index < path.length() && !path.spin(index);
+        if (poses) {
+            if (index != nearestIndex) {
+                nearestIndex = index;
+                nearest = nearestAtCheck = Double.MAX_VALUE;
+            }
+            double dx = x - targetX(), dz = z - targetZ();
+            nearest = Math.min(nearest, Math.sqrt(dx * dx + dz * dz));
+        }
         if (ticks - lastCheck >= stuckInterval) {
             double dx = x - checkX;
             double dy = y - checkY;
             double dz = z - checkZ;
-            if (reached == reachedAtCheck && dx * dx + dy * dy + dz * dz < minProgress * minProgress) {
+            boolean moved = dx * dx + dy * dy + dz * dz >= minProgress * minProgress;
+            boolean nearer = !poses || nearest < nearestAtCheck - minProgress;
+            if (reached == reachedAtCheck && (!moved || !nearer)) {
                 stuck = true;
                 return false;
             }
@@ -135,6 +183,7 @@ public final class PathFollower {
     }
 
     private void mark(double x, double y, double z) {
+        nearestAtCheck = nearest;
         lastCheck = ticks;
         reachedAtCheck = reached;
         checkX = x;
@@ -214,15 +263,20 @@ public final class PathFollower {
         return dx * sx + dz * sz > 0 && dx * dx + dz * dz < step * step;
     }
 
+    /** Whether the body faces the way pose {@code i} does, near enough, having turned to it on the spot. */
+    private boolean turned(int i, float yaw) {
+        return Float.isNaN(yaw) || Math.abs(((yaw - path.yaw(i)) % 360 + 540) % 360 - 180) <= SPIN_TOLERANCE;
+    }
+
     private boolean reached(int i, double x, double y, double z) {
         double dx = path.centerX(i) - x;
         double dz = path.centerZ(i) - z;
         double dy = path.centerY(i) - y;
         double vertical = mobility.threeDimensional() ? 0.6 : 1.0;
         // A wide body passes nodes on the way loosely, but has to get to the last one: a block off it, it could
-        // stand out of reach of what it went for. A path of poses ends anywhere near its goal, which its navigator
-        // judges, and a body that turns wide comes no nearer than its turns let it.
-        double within = i == path.length() - 1 && !path.hasPoses() ? Math.min(reach, FINAL_REACH) : reach;
+        // stand out of reach of what it went for. A path of poses ends as near its last pose as its navigator asks.
+        double within = i < path.length() - 1 ? reach
+            : !path.hasPoses() ? Math.min(reach, FINAL_REACH) : Double.isNaN(finalReach) ? reach : finalReach;
         return dx * dx + dz * dz < within * within && Math.abs(dy) < vertical;
     }
 

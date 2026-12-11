@@ -17,8 +17,10 @@ import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartedEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
 import cpw.mods.fml.common.event.FMLServerStoppedEvent;
+import cpw.mods.fml.common.event.FMLServerStoppingEvent;
 import industries.angelic.behavioral.gametest.GameTestRunner;
 import industries.angelic.behavioral.gametest.GameTests;
+import industries.angelic.behavioral.inspect.PoseService;
 
 @Mod(
     modid = Behavioral.MODID,
@@ -76,6 +78,11 @@ public class Behavioral {
         if (pattern != null) {
             GameTestRunner.start(GameTests.matching(pattern), MinecraftServer.getServer(), true);
         }
+    }
+
+    @Mod.EventHandler
+    public void serverStopping(FMLServerStoppingEvent event) {
+        PoseService.releaseAll();
     }
 
     @Mod.EventHandler

@@ -5,6 +5,8 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.DamageSource;
 import net.minecraft.world.World;
 
+import industries.angelic.behavioral.inspect.PoseService;
+
 /**
  * A creature whose AI is a {@link Brain} instead of vanilla's goal selector, navigator and move, look, jump and
  * body helpers. None of those run, so the brain's channels are the only writers of the body.
@@ -77,7 +79,7 @@ public abstract class BehavioralCreature extends EntityCreature implements Behav
     public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
         // Same tag name as modern Minecraft, so NoAI entities keep it if a world is ever converted.
-        tag.setBoolean("NoAI", noAI);
+        tag.setBoolean("NoAI", PoseService.savedNoAI(this, noAI));
         Brain<?> b = behavioralBrain();
         if (b != null) {
             b.writeToNBT(tag);

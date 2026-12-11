@@ -77,10 +77,11 @@ public final class Controls {
     }
 
     /**
-     * {@code PathNavigation}: paths found at once and followed every tick. As in modern versions, asking again for
-     * the block the path already heads to keeps the path, so goals can call {@code moveTo} every tick. While its
-     * profile is {@link NavProfile#direct() direct} it sets the wanted position instead and is always done, as
-     * {@code DirectPathNavigator}; when the profile switches, the path is dropped, as swapping navigators drops it.
+     * {@code PathNavigation}: paths found at once, a long body's over the next few ticks, and followed every tick. As
+     * in modern versions, asking again for the block the path already heads to keeps the path, so goals can call
+     * {@code moveTo} every tick. While its profile is {@link NavProfile#direct() direct} it sets the wanted position
+     * instead and is always done, as {@code DirectPathNavigator}; when the profile switches, the path is dropped, as
+     * swapping navigators drops it.
      */
     public static final class Navigation {
 
@@ -166,6 +167,14 @@ public final class Controls {
             return direct() || mover.noPath();
         }
 
+        /**
+         * Whether its last {@code moveTo} found no path at all. A long body's search runs in slices, its {@code moveTo}
+         * true while it lasts, so this is how its goals learn it found none, a tick or more later.
+         */
+        public boolean failed() {
+            return !direct() && mover.failed();
+        }
+
         public boolean isInProgress() {
             return !isDone();
         }
@@ -185,8 +194,7 @@ public final class Controls {
             if (probe == null) {
                 probe = new PathMover(profile);
             }
-            probe.tryMoveTo(agent, "modern/createPath", x, y, z, 1.0D);
-            Path path = probe.path();
+            Path path = probe.pathNow(agent, "modern/createPath", x, y, z);
             probe.clear();
             return path;
         }
@@ -206,6 +214,11 @@ public final class Controls {
                 return arrived;
             }
             Move move = mover.update(agent, "modern/navigation");
+            // A point of its path is one the planner found it fits at, which a motor that keeps its own depth may take;
+            // a heading its path asks it to face first is one it has to get to, not one to hold where it can't turn.
+            if (move != null) {
+                move = move.planned();
+            }
             if (move == null && mover.noPath()) {
                 move = last == null ? null : last.arriving();
                 last = null;

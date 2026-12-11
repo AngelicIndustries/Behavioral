@@ -5,9 +5,12 @@ import net.minecraftforge.common.MinecraftForge;
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.event.FMLInterModComms;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import industries.angelic.behavioral.client.BannerRenderer;
 import industries.angelic.behavioral.client.InspectKey;
+import industries.angelic.behavioral.client.PoseEditor;
+import industries.angelic.behavioral.client.PoseKeys;
 import industries.angelic.behavioral.client.RenderTestCow;
 import industries.angelic.behavioral.client.SalamanderHeads;
 import industries.angelic.behavioral.client.TraceOverlay;
@@ -22,9 +25,16 @@ public class ClientProxy extends CommonProxy {
         MinecraftForge.EVENT_BUS.register(new TraceOverlay());
         MinecraftForge.EVENT_BUS.register(new BannerRenderer());
         ClientRegistry.registerKeyBinding(InspectKey.KEY);
+        ClientRegistry.registerKeyBinding(PoseKeys.TOGGLE);
+        MinecraftForge.EVENT_BUS.register(new PoseEditor.Renderer());
+        // The pose editor shows the world behind it as it is: Blur, where it's installed, leaves it unblurred.
+        FMLInterModComms.sendMessage("blur", "exclude", PoseEditor.class.getName());
         SalamanderHeads.register();
         FMLCommonHandler.instance()
             .bus()
             .register(new InspectKey());
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new PoseKeys());
     }
 }

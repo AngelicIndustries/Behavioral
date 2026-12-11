@@ -46,7 +46,7 @@ public final class InspectKey {
     }
 
     /** The nearest living entity the view ray passes through. */
-    private static Entity lookedAt(Minecraft mc) {
+    static Entity lookedAt(Minecraft mc) {
         EntityLivingBase viewer = mc.renderViewEntity;
         Vec3 eye = viewer.getPosition(1.0F);
         Vec3 look = viewer.getLook(1.0F);

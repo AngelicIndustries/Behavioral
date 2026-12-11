@@ -3,6 +3,7 @@ package industries.angelic.behavioral.core;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -11,6 +12,7 @@ import org.junit.Test;
 
 import industries.angelic.behavioral.core.decide.Activity;
 import industries.angelic.behavioral.core.tune.Param;
+import industries.angelic.behavioral.core.tune.Relation;
 import industries.angelic.behavioral.core.tune.Tuning;
 
 public class TuningTest {
@@ -78,5 +80,35 @@ public class TuningTest {
         tuning.apply(values);
         assertEquals(0.8f, graze.inertia(), 1e-6f);
         assertEquals(10, graze.cooldown());
+    }
+
+    @Test
+    public void relationsAreReplacedAddedToAndTakenFrom() {
+        Tuning tuning = Tuning.of("test", "shark" + System.nanoTime());
+        Relation hunts = tuning.relation("hunts", "player", "Villager");
+        Relation flees = tuning.relation("flees", "#boss");
+        Map<String, Object> values = new HashMap<>();
+        values.put("hunts+", Arrays.asList("#water", "player"));
+        values.put("hunts-", Arrays.asList("Villager"));
+        values.put("flees", Arrays.asList("Wolf"));
+        values.put("hunts", "player");
+        List<String> problems = tuning.apply(values);
+        assertEquals("a list replaces, then + and - change it", Arrays.asList("player", "#water"), hunts.entries());
+        assertEquals(Arrays.asList("Wolf"), flees.entries());
+        assertEquals(1, problems.size());
+        assertTrue(
+            problems.get(0)
+                .contains("must be a list"));
+        tuning.reset();
+        assertEquals(Arrays.asList("player", "Villager"), hunts.entries());
+    }
+
+    @Test
+    public void anEntryAfterABangLeavesOut() {
+        Tuning tuning = Tuning.of("test", "eel" + System.nanoTime());
+        Relation hunts = tuning.relation("hunts", "#animal", "!Cow");
+        assertTrue(hunts.matches(selector -> selector.equals("#animal")));
+        assertTrue(!hunts.matches(selector -> selector.equals("#animal") || selector.equals("Cow")));
+        assertTrue(!hunts.matches(selector -> false));
     }
 }

@@ -8,6 +8,10 @@ tasks.withType<JavaExec>().configureEach {
         val gameTestDir = layout.projectDirectory.dir("run/gametest").asFile
         if (gameTests != null) {
             systemProperty("behavioral.gametest", gameTests.ifEmpty { "all" })
+            // Headless tests tick as fast as the machine does; -PgameTestRealtime keeps twenty ticks a second.
+            if (providers.gradleProperty("gameTestRealtime").isPresent) {
+                systemProperty("behavioral.gametest.realtime", "true")
+            }
         }
         doFirst("stripClientOnlyMods") {
             // Declared inside the action so the configuration cache can serialize it

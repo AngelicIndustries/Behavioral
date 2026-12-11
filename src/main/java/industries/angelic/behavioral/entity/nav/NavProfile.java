@@ -114,7 +114,17 @@ public final class NavProfile {
      * it has no room for (Hybrid A*, Dolgov et al. 2010). Fish and whales turn within about a fifth of their length.
      */
     public NavProfile turning(double radius, boolean reverses) {
-        return withBody(new Body(radius, reverses, body.footprint, body.wanted, body.minimum, body.weight));
+        return withBody(new Body(radius, reverses, body.spins, body.footprint, body.wanted, body.minimum, body.weight));
+    }
+
+    /**
+     * The same turning profile, for a body that can also turn on the spot about its middle, slowly, as a fish can:
+     * where it has no room for an arc it turns where it is rather than backing and filling, and if it {@code reverses}
+     * it backs up only where it has no room even for that, as with its nose in a corner. Only with {@link #turning}.
+     */
+    public NavProfile spinning() {
+        return withBody(
+            new Body(body.radius, body.reverses, true, body.footprint, body.wanted, body.minimum, body.weight));
     }
 
     /**
@@ -128,7 +138,8 @@ public final class NavProfile {
 
     /** As {@link #rigid(double, double, double)}, with a footprint of several rectangles, e.g. a body and its fins. */
     public NavProfile rigid(Footprint footprint) {
-        return withBody(new Body(body.radius, body.reverses, footprint, body.wanted, body.minimum, body.weight));
+        return withBody(
+            new Body(body.radius, body.reverses, body.spins, footprint, body.wanted, body.minimum, body.weight));
     }
 
     /**
@@ -137,7 +148,7 @@ public final class NavProfile {
      * less than {@code minimum} cells of room are out. See {@link Roomy}.
      */
     public NavProfile roomy(int wanted, int minimum, double weight) {
-        return withBody(new Body(body.radius, body.reverses, body.footprint, wanted, minimum, weight));
+        return withBody(new Body(body.radius, body.reverses, body.spins, body.footprint, wanted, minimum, weight));
     }
 
     private NavProfile withBody(Body body) {
@@ -152,6 +163,11 @@ public final class NavProfile {
     /** Whether, turning, it backs up where it has to. */
     public boolean reverses() {
         return body.reverses;
+    }
+
+    /** Whether, turning, it turns on the spot where it has no room for an arc; see {@link #spinning()}. */
+    public boolean spins() {
+        return body.spins;
     }
 
     /** Its rigid part, checked near walls while it plans, or null. */
@@ -242,18 +258,21 @@ public final class NavProfile {
     /** How a long or big body plans: its turning, its rigid part and the room it keeps. Immutable. */
     private static final class Body {
 
-        static final Body NONE = new Body(0, false, null, 0, 0, 0);
+        static final Body NONE = new Body(0, false, false, null, 0, 0, 0);
 
         final double radius;
         final boolean reverses;
+        final boolean spins;
         final Footprint footprint;
         final int wanted;
         final int minimum;
         final double weight;
 
-        Body(double radius, boolean reverses, Footprint footprint, int wanted, int minimum, double weight) {
+        Body(double radius, boolean reverses, boolean spins, Footprint footprint, int wanted, int minimum,
+            double weight) {
             this.radius = radius;
             this.reverses = reverses;
+            this.spins = spins;
             this.footprint = footprint;
             this.wanted = wanted;
             this.minimum = minimum;

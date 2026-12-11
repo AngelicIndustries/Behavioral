@@ -51,6 +51,13 @@ public final class Path {
         return heading == null ? Float.NaN : TurningSearch.yawOf(heading[i]);
     }
 
+    /** Whether the body turns on the spot to node {@code i} from the one before it, on a path of poses. */
+    public boolean spin(int i) {
+        return heading != null && i > 0
+            && i < nodes.length
+            && Math.abs(px[i] - px[i - 1]) + Math.abs(pz[i] - pz[i - 1]) < 1e-6;
+    }
+
     /** Whether the body backs into node {@code i} from the one before it, on a path of poses. */
     public boolean astern(int i) {
         if (heading == null || i <= 0 || i >= nodes.length) {

@@ -24,6 +24,7 @@ public class TurningSearchTest {
             goalYaw,
             radius,
             reverses,
+            false,
             footprint,
             20000,
             64,
@@ -117,6 +118,40 @@ public class TurningSearchTest {
         // There, it goes on astern.
         follower.update(terrain, 3.5, GROUND, 0.5);
         assertTrue(follower.index() > 2);
+    }
+
+    @Test
+    public void inADeadEndItCantLoopInItTurnsOnTheSpot() {
+        // A dead-end corridor along +x, open from z -2 to 2, closed at x 12; the goal back at its mouth behind it.
+        GridTerrain terrain = new GridTerrain().fill(-2, GROUND, -3, 13, GROUND + 1, -3, Cell.SOLID)
+            .fill(-2, GROUND, 3, 13, GROUND + 1, 3, Cell.SOLID)
+            .fill(12, GROUND, -2, 13, GROUND + 1, 2, Cell.SOLID)
+            .fill(-2, GROUND, -2, -2, GROUND + 1, 2, Cell.SOLID);
+        TurningSearch search = new TurningSearch(
+            terrain,
+            WALKER,
+            10.5,
+            GROUND,
+            0.5,
+            EAST,
+            Goal.near(0.5, GROUND, 0.5, 1),
+            Float.NaN,
+            4,
+            false,
+            true,
+            Footprint.of(1, 1, 0.5),
+            20000,
+            64,
+            1);
+        search.run();
+        assertEquals(PathSearch.State.FOUND, search.state());
+        Path path = search.path();
+        boolean spun = false;
+        for (int i = 1; i < path.length(); i++) {
+            assertTrue("it backed up", !path.astern(i));
+            spun |= path.spin(i);
+        }
+        assertTrue("it never turned on the spot", spun);
     }
 
     @Test

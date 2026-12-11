@@ -16,5 +16,6 @@ public final class Network {
         CHANNEL.registerMessage(BannerMessage.Handler.class, BannerMessage.class, 1, Side.CLIENT);
         CHANNEL.registerMessage(InspectCommandMessage.Handler.class, InspectCommandMessage.class, 2, Side.SERVER);
         CHANNEL.registerMessage(InspectStateMessage.Handler.class, InspectStateMessage.class, 3, Side.CLIENT);
+        CHANNEL.registerMessage(PoseMessage.Handler.class, PoseMessage.class, 4, Side.SERVER);
     }
 }

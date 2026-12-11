@@ -138,4 +138,59 @@ public class ToolkitTest {
         assertEquals(2.0, Math.sqrt(aim.vx * aim.vx + aim.vy * aim.vy + aim.vz * aim.vz), 1e-9);
         assertEquals(5, aim.ticks);
     }
+
+    @Test
+    public void aChainSwungAtAWallCurlsAlongItRatherThanThroughIt() {
+        // Three segments of 5, bending 20 degrees, trailing a head that turns on the spot from facing west to facing
+        // south, which swings them north, at a wall 9 north of the head.
+        Chain chain = new Chain(3, 5.0, 20);
+        chain.reset(0, 0, 0, 90);
+        Chain.Room room = (segment, ax, ay, az, bx, by, bz) -> az > -9 && bz > -9 && (az + bz) / 2 > -9;
+        for (float yaw = 90; yaw >= 0; yaw -= 1.5F) {
+            chain.follow(0, 0, 0, yaw, 0, room);
+            for (int i = 0; i <= 3; i++) assertTrue(
+                "joint " + i + " is through the wall at yaw " + yaw + ": z " + chain.z(i),
+                chain.z(i) > -9.01);
+        }
+    }
+
+    @Test
+    public void aChainTurnedOnTheSpotInACornerStaysOutOfBothWalls() {
+        // A long body's tail: three thick segments, its root 8.8 behind the body, which turns on the spot both ways
+        // at spots near the corner of a tank, walls along x = 0 and z = 0. Wherever its root has room, no joint goes
+        // through a wall.
+        double[] lengths = { 5.58, 5.56, 6.59 }, radius = { 2.4, 1.9, 1.6 };
+        Chain.Room room = (segment, ax, ay, az, bx, by, bz) -> {
+            double r = radius[segment - 1];
+            return Math.min(ax, bx) > r && Math.min(az, bz) > r;
+        };
+        for (double cx = 9; cx <= 15; cx += 1.5)
+            for (double cz = 9; cz <= 15; cz += 1.5) for (float turn : new float[] { 1.5F, -1.5F, 3 }) {
+                Chain chain = new Chain(lengths, 35).straightening(.15);
+                // Facing the corner first, its tail out in the open.
+                float yaw = 135;
+                chain
+                    .reset(cx - 8.8 * -Math.sin(Math.toRadians(yaw)), 0, cz - 8.8 * Math.cos(Math.toRadians(yaw)), yaw);
+                for (int tick = 0; tick < 500; tick++, yaw += turn) {
+                    double rx = cx + 8.8 * Math.sin(Math.toRadians(yaw)), rz = cz - 8.8 * Math.cos(Math.toRadians(yaw));
+                    chain.follow(rx, 0, rz, yaw, 0, room);
+                    if (rx < radius[0] || rz < radius[0]) continue;
+                    for (int i = 1; i <= 3; i++) assertTrue(
+                        "joint " + i
+                            + " is through a wall at "
+                            + chain.x(i)
+                            + ", "
+                            + chain.z(i)
+                            + ", the body at "
+                            + cx
+                            + ", "
+                            + cz
+                            + " facing "
+                            + yaw
+                            + " turning "
+                            + turn,
+                        chain.x(i) > 0 && chain.z(i) > 0);
+                }
+            }
+    }
 }

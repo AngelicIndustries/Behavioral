@@ -19,12 +19,14 @@ import com.google.gson.JsonParser;
 
 import industries.angelic.behavioral.Behavioral;
 import industries.angelic.behavioral.core.tune.Param;
+import industries.angelic.behavioral.core.tune.Relation;
 import industries.angelic.behavioral.core.tune.Tuning;
 
 /**
- * Reads tuning overrides from {@code config/behavioral/<mod>/<mob>.json}, a flat object of parameter names to
- * numbers, and writes {@code <mob>.defaults.json} next to it listing every parameter with its default, range and
- * unit. Missing files mean defaults.
+ * Reads tuning overrides from {@code config/behavioral/<mod>/<mob>.json}, an object of parameter names to numbers and
+ * of relation names to lists of {@link Selectors selectors}, and writes {@code <mob>.defaults.json} next to it listing
+ * every parameter with its default, range and unit, and every relation with its default selectors. A relation's list
+ * replaces it; {@code "name+"} and {@code "name-"} add to it and take from it. Missing files mean defaults.
  */
 public final class TuningFiles {
 
@@ -61,15 +63,18 @@ public final class TuningFiles {
                 continue;
             }
             List<String> problems = tuning.apply(values);
+            int taken = values.size() - problems.size();
+            for (Relation relation : tuning.relations()) {
+                for (String selector : relation.entries()) {
+                    String problem = Selectors.problem(selector);
+                    if (problem != null) {
+                        problems.add(relation.name() + ": " + problem);
+                    }
+                }
+            }
             report.add(
-                "tuned " + tuning.id()
-                    + " from "
-                    + file.getName()
-                    + ": "
-                    + (values.size() - problems.size())
-                    + " of "
-                    + values.size()
-                    + " values taken");
+                "tuned " + tuning
+                    .id() + " from " + file.getName() + ": " + taken + " of " + values.size() + " values taken");
             for (String problem : problems) {
                 report.add("  " + tuning.id() + ": " + problem);
             }
@@ -89,7 +94,15 @@ public final class TuningFiles {
                 JsonElement value = entry.getValue();
                 boolean number = value.isJsonPrimitive() && value.getAsJsonPrimitive()
                     .isNumber();
-                values.put(entry.getKey(), number ? value.getAsDouble() : value.toString());
+                if (value.isJsonArray()) {
+                    List<String> list = new ArrayList<>();
+                    for (JsonElement each : value.getAsJsonArray()) {
+                        list.add(each.isJsonPrimitive() ? each.getAsString() : each.toString());
+                    }
+                    values.put(entry.getKey(), list);
+                } else {
+                    values.put(entry.getKey(), number ? value.getAsDouble() : value.toString());
+                }
             }
         }
         return values;
@@ -104,6 +117,19 @@ public final class TuningFiles {
             entry.put("max", param.isInteger() ? (Object) (long) param.max() : param.max());
             entry.put("unit", param.unit());
             defaults.put(param.name(), entry);
+        }
+        for (Relation relation : tuning.relations()) {
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("default", relation.defaults());
+            entry.put(
+                "selectors",
+                "player, an entity's name as /summon takes it, or a group: " + Selectors.GROUPS
+                    + "; !selector leaves it out. A list replaces these; \""
+                    + relation.name()
+                    + "+\" and \""
+                    + relation.name()
+                    + "-\" add to them and take from them.");
+            defaults.put(relation.name(), entry);
         }
         Files.createDirectories(
             file.getParentFile()

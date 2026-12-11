@@ -68,6 +68,7 @@ public final class Tail {
         this.prevX = new double[radius.length + 1];
         this.prevY = new double[radius.length + 1];
         this.prevZ = new double[radius.length + 1];
+        this.roomAt = new double[radius.length * 4];
         this.bend = new float[radius.length * 2];
         this.prevBend = new float[radius.length * 2];
     }
@@ -154,8 +155,10 @@ public final class Tail {
         if (!placed || jump > 4 * longest * longest) {
             chain.reset(ax, ay, az, body.rotationYaw);
         } else {
+            java.util.Arrays.fill(roomAt, Double.NaN);
             chain.follow(ax, ay, az, body.rotationYaw, body.rotationPitch, (i, x0, y0, z0, x1, y1, z1) -> {
-                double r = radius[i - 1], d = drop[i - 1], mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2;
+                double d = drop[i - 1], mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2;
+                double r = room(body, i, x0, y0 - d, z0);
                 return clear(body, x0, y0 - d, z0, mx, my - d, mz, r) && clear(body, mx, my - d, mz, x1, y1 - d, z1, r);
             });
         }
@@ -203,6 +206,27 @@ public final class Tail {
             fz = dz;
         }
     }
+
+    /**
+     * How thick a segment is taken to be where it starts: its radius, or less where the joint it starts at is nearer a
+     * block than that, as a body turned with its back to a wall puts its tail's root. Nothing would be clear from
+     * there at its full thickness, and it would lie the way it was pulled, through the wall; taken thinner it lies
+     * along the wall.
+     */
+    private double room(EntityLivingBase body, int segment, double x, double y, double z) {
+        int k = (segment - 1) * 4;
+        if (roomAt[k] == x && roomAt[k + 1] == y && roomAt[k + 2] == z) return roomAt[k + 3];
+        double r = radius[segment - 1];
+        for (int tries = 0; tries < 3 && !clear(body, x, y, z, x, y, z, r); tries++) r *= .7;
+        roomAt[k] = x;
+        roomAt[k + 1] = y;
+        roomAt[k + 2] = z;
+        roomAt[k + 3] = r;
+        return r;
+    }
+
+    /** Each segment's start as last asked about and its thickness there: x, y, z, radius. */
+    private final double[] roomAt;
 
     /** Whether the box round a stretch of a segment, as {@link #parts} gives it, is clear of blocks. */
     private boolean clear(EntityLivingBase body, double ax, double ay, double az, double bx, double by, double bz,
