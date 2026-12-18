@@ -171,6 +171,12 @@ What the ports of all 40 of Alex's Mobs' mobs that Mob Rewind lacked turned up:
   Alex's Mobs' flight controller ends it; a walker on the ground goes on to within a tenth of a block, as modern's
   ground move control does. A path ends at its last node, or once the body has run past it going forwards (shoved back past it, it hasn't
   arrived).
+* **`moveTo` every tick.** Goals that ask for the same block every tick keep their path, as modern's do. A search that
+  found no way there isn't repeated for half a second; at the end of the path to that block, within four blocks of
+  the point, the mob goes straight on to it, as modern's does by a path of a node or two, where ours ends half a block
+  short. A flyer's or swimmer's goal in a cell it can't be in, as a flying fish's in the air over the water, is
+  searched for with 128 nodes at most: no search reaches it, and the nearest cell lies by it. On a pack save with 760
+  flying fish this took path searches from 15% of the server's tick to 1%.
 * **Leads.** Every brain follows whoever holds its lead as modern's `tickLeash` does: within six blocks it walks to
   two blocks off and stands, overruling its goals' moves; from six to ten it is yanked; past ten the lead breaks.
 * **Rotation.** Only the motor and the look controller turn a body; anything else counts as a foreign write. Entity

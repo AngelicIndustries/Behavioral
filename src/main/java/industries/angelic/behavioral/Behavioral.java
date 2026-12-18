@@ -88,6 +88,11 @@ public class Behavioral {
     @Mod.EventHandler
     public void serverStopped(FMLServerStoppedEvent event) {
         int code = GameTestRunner.headlessExitCode();
+        // A crashed server can shut down normally from Gradle's point of view.
+        if (code < 0 && System.getProperty("behavioral.gametest") != null) {
+            LOG.error("Server stopped before the game tests finished");
+            code = 1;
+        }
         if (code >= 0) {
             // FML refuses a mod's System.exit; this is its sanctioned way out.
             FMLCommonHandler.instance()

@@ -1,8 +1,10 @@
 package industries.angelic.behavioral.testmob;
 
 import net.minecraft.entity.boss.EntityDragonPart;
+import net.minecraft.init.Blocks;
 import net.minecraft.world.WorldSettings;
 
+import industries.angelic.behavioral.entity.body.Tail;
 import industries.angelic.behavioral.gametest.GameTest;
 import industries.angelic.behavioral.gametest.TestContext;
 import industries.angelic.behavioral.gametest.TestPlayer;
@@ -11,6 +13,25 @@ import industries.angelic.behavioral.gametest.TestPlayer;
 public final class SerpentGameTests {
 
     private SerpentGameTests() {}
+
+    @GameTest(description = "a tail rooted close to a bank curls along it even on placement and after a jump")
+    public static void tailByAWall(TestContext t) {
+        EntityTestSerpent mob = t.spawn(EntityTestSerpent::new, 0, 0);
+        mob.rotationYaw = 0;
+        t.fill(-20, 0, -1, 20, 9, -1, Blocks.stone);
+        Tail tail = new Tail(0, 0, 5, new double[] { 2.4, 1.9, 1.6 }, 35);
+        double bank = t.z(0) - .5;
+        for (double dx : new double[] { 0, 0, 12, 12 }) {
+            tail.update(mob, t.x(dx), t.y(5), bank + .25);
+            for (int i = 1; i <= tail.segments(); i++) {
+                t.check(tail.z(i, 1) >= bank, "joint " + i + " went through the bank");
+                t.check(tail.z(i, 0) >= bank, "interpolation starts behind the bank");
+                t.check(Math.abs(tail.x(i, 0) - tail.x(i, 1)) < 1, "interpolated across a jump");
+            }
+        }
+        t.sequence()
+            .succeed();
+    }
 
     @GameTest(timeout = 300, description = "a serpent's segments trail it at their spacing")
     public static void segmentsTrailTheHead(TestContext t) {

@@ -19,7 +19,9 @@ import industries.angelic.behavioral.core.nav.PathSearch;
 import industries.angelic.behavioral.core.nav.Roomy;
 import industries.angelic.behavioral.core.nav.Search;
 import industries.angelic.behavioral.core.nav.SearchBudget;
+import industries.angelic.behavioral.core.nav.Terrain;
 import industries.angelic.behavioral.core.nav.TurningSearch;
+import industries.angelic.behavioral.core.nav.Voxel;
 
 /**
  * Gets a body to a goal: searches for a path in slices, follows it, and searches again when the body gets stuck or a
@@ -468,7 +470,7 @@ public final class Navigator {
                 searchMobility,
                 start,
                 evenFootprintGoal(searchMobility, 0),
-                active.maxNodes(),
+                budget(active, terrain),
                 active.range(body),
                 active.weight());
         }
@@ -511,6 +513,25 @@ public final class Navigator {
      */
     private double arrival(Mobility mobility) {
         return mobility.footprint() % 2 == 0 ? Math.max(within, EVEN_SLACK) : within;
+    }
+
+    /** Poses or cells a search for a goal the body can't be in looks through at most. */
+    private static final int OUT_OF_REACH_NODES = 128;
+
+    /**
+     * How many cells a search may look through: its profile's budget, or for a body moving freely in three dimensions
+     * whose goal is a cell it can't be in, as the air over the water for a swimmer making for the surface, a small
+     * one. No search reaches such a goal: a full budget looks through all it may before taking the nearest cell it
+     * found, which lies by the goal, where a short one finds it too.
+     */
+    private int budget(NavProfile active, Terrain terrain) {
+        int most = active.maxNodes();
+        if (!searchMobility.threeDimensional()) {
+            return most;
+        }
+        int w = searchMobility.footprint();
+        int x = Voxel.block(goalX - w / 2.0 + 0.5), y = Voxel.block(searchY), z = Voxel.block(goalZ - w / 2.0 + 0.5);
+        return searchMobility.valid(terrain, x, y, z) ? most : Math.min(most, OUT_OF_REACH_NODES);
     }
 
     private void finishSearch(Agent<? extends EntityLiving> agent, String source, EntityLiving body) {

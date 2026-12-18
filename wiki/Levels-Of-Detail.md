@@ -16,6 +16,9 @@ less. `entity/Detail.java` holds the levels.
 * **Between thoughts** the motor and the look controller get their last requests again, without a launch or a jump,
   so a far mob keeps its pace and turns smoothly, and a flyer keeps flying. A dormant brain clears its body's inputs
   after each thought instead.
+* **Dormant navigation:** a dormant brain's modern navigation neither searches nor follows; a goal asking for a path
+  then gets none, and any path is kept for when it wakes. Goals that ask for a path every time they think would
+  otherwise search once a second for a mob that doesn't move.
 * **Timers** a behaviour counts in its own ticks run slower to match: a far mob lives slower rather than skipping
   ahead. Timers in the entity's own update, such as growing up or breeding cooldowns, are unaffected.
 * **Opting out:** `Behavior.builder().fullDetail()` for a boss or a body whose parts its brain places. Bridged mobs

@@ -57,6 +57,7 @@ public final class GameTestRunner {
     private String firstTry;
     private final ICommandSender reporter;
     private final boolean headless;
+    private final int expected;
     private final WorldServer world;
     private final int originX;
     private final int originY;
@@ -70,6 +71,7 @@ public final class GameTestRunner {
 
     private GameTestRunner(List<GameTests.Definition> tests, ICommandSender reporter, boolean headless) {
         this.queue = new ArrayDeque<>(tests);
+        this.expected = tests.size();
         this.reporter = reporter;
         this.headless = headless;
         this.world = MinecraftServer.getServer()
@@ -287,7 +289,9 @@ public final class GameTestRunner {
                 + " failed");
         writeReport(failures);
         if (headless) {
-            exitCode = failures == 0 ? 0 : 1;
+            if (expected == 0) say(EnumChatFormatting.RED + "No game tests matched the filter");
+            else if (results.size() != expected) say(EnumChatFormatting.RED + "Game tests stopped before completion");
+            exitCode = failures == 0 && expected > 0 && results.size() == expected ? 0 : 1;
             MinecraftServer.getServer()
                 .initiateShutdown();
         }

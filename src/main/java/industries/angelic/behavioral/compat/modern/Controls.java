@@ -12,6 +12,7 @@ import industries.angelic.behavioral.core.motion.Move;
 import industries.angelic.behavioral.core.nav.Path;
 import industries.angelic.behavioral.core.nav.Voxel;
 import industries.angelic.behavioral.entity.Brain;
+import industries.angelic.behavioral.entity.Detail;
 import industries.angelic.behavioral.entity.Walker;
 import industries.angelic.behavioral.entity.nav.NavProfile;
 import industries.angelic.behavioral.host.Hosts;
@@ -93,7 +94,24 @@ public final class Controls {
         private NavProfile active;
         private long target = Long.MIN_VALUE;
         private float targetYaw = Float.NaN;
+        /**
+         * Until when, world ticks, asking again for the block its last search found no way to, or reached at once,
+         * answers as that search did rather than searching again; and that answer.
+         */
+        private long retryAt = Long.MIN_VALUE;
+        private boolean lastFound;
+        /** The block whose path it came to the end of, or {@link Long#MIN_VALUE}. */
+        private long arrivedAt = Long.MIN_VALUE;
         private Move last;
+
+        /** World ticks before a search that found no way to a block, or ended where it is, is tried again. */
+        private static final int RETRY = 10;
+        /**
+         * How near a point, blocks, a mob asked again for the block whose path it came to the end of goes straight to
+         * it rather than searching again: as modern's does by a path of a node or two, where ours ended half a block
+         * short.
+         */
+        private static final double STRAIGHT_ON = 4;
 
         Navigation(NavProfile nav, MoveControl move) {
             this.profile = nav;
@@ -124,9 +142,47 @@ public final class Controls {
                 mover.setSpeed(speed);
                 return true;
             }
+            if (dormant()) return false;
+            if (block == target && Float.isNaN(targetYaw) && straightOn(x, y, z, speed)) return true;
+            // Goals that call moveTo every tick, as modern's do, would otherwise search every tick for a block it has
+            // no way to, each search looking through its whole budget.
+            long now = agent.host().worldObj.getTotalWorldTime();
+            if (block == target && Float.isNaN(targetYaw) && now < retryAt) return lastFound;
             target = block;
             targetYaw = Float.NaN;
-            return mover.tryMoveTo(agent, "modern/navigation", x, y, z, speed);
+            return searched(mover.tryMoveTo(agent, "modern/navigation", x, y, z, speed), now);
+        }
+
+        /**
+         * Whether its mob's brain is dormant, out of every player's sight: it stands still then, so its navigation
+         * neither searches nor follows, keeping any path for when it wakes. Goals that ask for a path every time it
+         * thinks would otherwise search once a second for a mob that doesn't move.
+         */
+        private boolean dormant() {
+            Brain<?> brain = Hosts.brainOf(agent.host());
+            return brain != null && brain.detail() == Detail.DORMANT;
+        }
+
+        /**
+         * At the end of the path to the block asked for again and near the point, it goes straight there: goals that
+         * call moveTo every tick until near enough, as a flying fish making for the surface, would otherwise search
+         * every tick for a path it is already at the end of.
+         */
+        private boolean straightOn(double x, double y, double z, double speed) {
+            // Long bodies must follow the planned turn and arrival heading even over the last few blocks.
+            if (active.turningRadius() > 0 || arrivedAt != target || isInProgress()) return false;
+            EntityLiving mob = agent.host();
+            double dx = x - mob.posX, dy = y - mob.posY, dz = z - mob.posZ;
+            if (dx * dx + dy * dy + dz * dz > STRAIGHT_ON * STRAIGHT_ON) return false;
+            move.setWantedPosition(x, y, z, speed);
+            return true;
+        }
+
+        /** Notes a search's answer; one that found no way, or ended where it is, isn't repeated for a moment. */
+        private boolean searched(boolean found, long now) {
+            lastFound = found;
+            retryAt = !found || mover.noPath() ? now + RETRY : Long.MIN_VALUE;
+            return found;
         }
 
         /**
@@ -140,13 +196,18 @@ public final class Controls {
                 return true;
             }
             long block = Voxel.pack(Voxel.block(x), Voxel.block(y), Voxel.block(z));
-            if (block == target && Math.abs(MathHelper.wrapAngleTo180_float(yaw - targetYaw)) < 10 && isInProgress()) {
+            boolean same = block == target && Math.abs(MathHelper.wrapAngleTo180_float(yaw - targetYaw)) < 10;
+            if (same && isInProgress()) {
                 mover.setSpeed(speed);
                 return true;
             }
+            if (dormant()) return false;
+            if (same && straightOn(x, y, z, speed)) return true;
+            long now = agent.host().worldObj.getTotalWorldTime();
+            if (same && now < retryAt) return lastFound;
             target = block;
             targetYaw = yaw;
-            return mover.tryMoveTo(agent, "modern/navigation", x, y, z, speed, yaw);
+            return searched(mover.tryMoveTo(agent, "modern/navigation", x, y, z, speed, yaw), now);
         }
 
         public boolean moveTo(Entity target, double speed) {
@@ -182,6 +243,8 @@ public final class Controls {
         public void stop() {
             mover.clear();
             target = Long.MIN_VALUE;
+            retryAt = Long.MIN_VALUE;
+            arrivedAt = Long.MIN_VALUE;
             last = null;
         }
 
@@ -208,7 +271,9 @@ public final class Controls {
          * arriving}, so a flight controller brakes there as modern's does at the last node.
          */
         Move tick() {
+            if (dormant()) return null;
             if (!isInProgress()) {
+                if (last != null) arrivedAt = target;
                 Move arrived = last == null ? null : last.arriving();
                 last = null;
                 return arrived;
@@ -220,6 +285,7 @@ public final class Controls {
                 move = move.planned();
             }
             if (move == null && mover.noPath()) {
+                if (last != null) arrivedAt = target;
                 move = last == null ? null : last.arriving();
                 last = null;
                 return move;

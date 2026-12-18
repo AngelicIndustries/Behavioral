@@ -152,17 +152,16 @@ public final class Tail {
         }
         double jump = (ax - chain.x(0)) * (ax - chain.x(0)) + (ay - chain.y(0)) * (ay - chain.y(0))
             + (az - chain.z(0)) * (az - chain.z(0));
-        if (!placed || jump > 4 * longest * longest) {
-            chain.reset(ax, ay, az, body.rotationYaw);
-        } else {
-            java.util.Arrays.fill(roomAt, Double.NaN);
-            chain.follow(ax, ay, az, body.rotationYaw, body.rotationPitch, (i, x0, y0, z0, x1, y1, z1) -> {
-                double d = drop[i - 1], mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2;
-                double r = room(body, i, x0, y0 - d, z0);
-                return clear(body, x0, y0 - d, z0, mx, my - d, mz, r) && clear(body, mx, my - d, mz, x1, y1 - d, z1, r);
-            });
-        }
-        if (!placed) {
+        boolean reset = !placed || jump > 4 * longest * longest;
+        if (reset) chain.reset(ax, ay, az, body.rotationYaw);
+        // A straight tail can start on the far side of a wall. Steer it before drawing the first pose too.
+        java.util.Arrays.fill(roomAt, Double.NaN);
+        chain.follow(ax, ay, az, body.rotationYaw, body.rotationPitch, (i, x0, y0, z0, x1, y1, z1) -> {
+            double d = drop[i - 1], mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2;
+            double r = room(body, i, x0, y0 - d, z0);
+            return clear(body, x0, y0 - d, z0, mx, my - d, mz, r) && clear(body, mx, my - d, mz, x1, y1 - d, z1, r);
+        });
+        if (reset) {
             for (int i = 0; i <= radius.length; i++) {
                 prevX[i] = chain.x(i);
                 prevY[i] = chain.y(i);
@@ -205,6 +204,7 @@ public final class Tail {
             fy = dy;
             fz = dz;
         }
+        if (reset) System.arraycopy(bend, 0, prevBend, 0, bend.length);
     }
 
     /**
@@ -217,7 +217,16 @@ public final class Tail {
         int k = (segment - 1) * 4;
         if (roomAt[k] == x && roomAt[k + 1] == y && roomAt[k + 2] == z) return roomAt[k + 3];
         double r = radius[segment - 1];
-        for (int tries = 0; tries < 3 && !clear(body, x, y, z, x, y, z, r); tries++) r *= .7;
+        // If even the start overlaps a wall every candidate fails, including the ones parallel to the wall.
+        if (!clear(body, x, y, z, x, y, z, r)) {
+            double lo = 0, hi = r;
+            for (int step = 0; step < 8; step++) {
+                double mid = (lo + hi) / 2;
+                if (clear(body, x, y, z, x, y, z, mid)) lo = mid;
+                else hi = mid;
+            }
+            r = lo;
+        }
         roomAt[k] = x;
         roomAt[k + 1] = y;
         roomAt[k + 2] = z;
