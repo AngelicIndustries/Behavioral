@@ -398,6 +398,43 @@ public final class ModernGameTests {
             .succeed();
     }
 
+    @GameTest(timeout = 60, description = "a reachable player cannot make a closer sealed-in player reachable")
+    public static void reachIsPerTarget(TestContext t) {
+        // Enclose the nearer player beyond the 1.5-block tolerance for a partial path.
+        t.fill(3, 0, -2, 7, 4, 2, Blocks.stone);
+        t.fill(5, 0, 0, 5, 2, 0, Blocks.air);
+        TestPlayer outside = t.player("Outside", -9, 0)
+            .undying();
+        TestPlayer inside = t.player("Inside", 5, 0)
+            .undying();
+        EntityPig pig = t.spawn(EntityPig::new, 0, 0);
+        t.always("it never borrows the other player's path", () -> pig.getAttackTarget() != inside.entity());
+        t.sequence()
+            .then(
+                () -> Hosts.drive(
+                    pig,
+                    Behavior.<EntityPig>builder(
+                        Nodes.parallel(
+                            "ai",
+                            ModernGoals.<EntityPig>targetSelector()
+                                .add(
+                                    1,
+                                    "nearestPlayer",
+                                    p -> new TargetGoals.NearestAttackable<>(
+                                        p,
+                                        NAV,
+                                        EntityPlayer.class,
+                                        0,
+                                        false,
+                                        true,
+                                        target -> true))
+                                .build(),
+                            ModernGoals.controls()))
+                        .build()))
+            .waitUntil("it picks the reachable player", () -> pig.getAttackTarget() == outside.entity(), 40)
+            .succeed();
+    }
+
     @GameTest(
         timeout = 200,
         description = "a giant on a modern target goal that must reach its target targets a player off a block's middle")

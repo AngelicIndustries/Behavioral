@@ -33,6 +33,7 @@ public final class TargetGoals {
         private final boolean mustReach;
         private int unseenTicks;
         private int reachCache;
+        private int reachTargetId;
         private int reachCacheTime;
 
         protected Target(String path, NavProfile nav, boolean mustSee) {
@@ -99,10 +100,9 @@ public final class TargetGoals {
                 return false;
             }
             if (mustReach) {
-                if (--reachCacheTime <= 0) {
-                    reachCache = 0;
-                }
-                if (reachCache == 0) {
+                // A single scan can consider several candidates. A path to one says nothing about the next.
+                if (reachCache == 0 || reachTargetId != target.getEntityId() || --reachCacheTime <= 0) {
+                    reachTargetId = target.getEntityId();
                     reachCache = canReach(target) ? 1 : 2;
                 }
                 return reachCache == 1;
