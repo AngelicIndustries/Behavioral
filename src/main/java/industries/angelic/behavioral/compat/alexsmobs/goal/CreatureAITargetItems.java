@@ -112,9 +112,10 @@ public class CreatureAITargetItems<E extends EntityCreature> extends ModernGoal<
         for (Object o : items) {
             EntityItem item = (EntityItem) o;
             ItemStack stack = item.getEntityItem();
+            // Creative drops start with a despawn age of 4800. Alex's Mobs counts ticks since spawn.
             if (!item.isEntityAlive() || stack == null
                 || stack.stackSize <= 0
-                || item.age <= tickThreshold
+                || item.ticksExisted <= tickThreshold
                 || !hunter.canTargetItem(stack)
                 || !condition.test(item)) {
                 continue;

@@ -354,6 +354,33 @@ public final class AlexsMobsGameTests {
         }
     }
 
+    @GameTest(timeout = 80, description = "a creative drop still waits for the item goal's pickup threshold")
+    public static void creativeDropWaitsForPickup(TestContext t) {
+        EntityPig pig = t.spawn(EntityPig::new, 0, 0);
+        t.player("Watcher", 0, 16);
+        CarrotEater eater = new CarrotEater();
+        EntityItem carrot = new EntityItem(t.world(), t.x(0), t.y(0), t.z(0), new ItemStack(Items.carrot));
+        carrot.motionX = carrot.motionY = carrot.motionZ = 0;
+        carrot.setAgeToCreativeDespawnTime();
+        t.world()
+            .spawnEntityInWorld(carrot);
+        t.onEnd(carrot::setDead);
+        t.sequence()
+            .then(
+                () -> Hosts.drive(
+                    pig,
+                    brain(
+                        ModernGoals.<EntityPig>goalSelector(),
+                        ModernGoals.<EntityPig>targetSelector()
+                            .add(
+                                1,
+                                "items",
+                                p -> new CreatureAITargetItems<>(p, NAV, 1, 30, 9, i -> true, mob -> eater)))))
+            .waitUntil("the pig takes the carrot", () -> eater.eaten > 0, 60)
+            .then(() -> t.check(carrot.ticksExisted > 30, "took a creative drop at tick " + carrot.ticksExisted))
+            .succeed();
+    }
+
     @GameTest(
         timeout = 400,
         description = "a pig on CreatureAITargetItems walks to a carrot on the ground and takes it")
