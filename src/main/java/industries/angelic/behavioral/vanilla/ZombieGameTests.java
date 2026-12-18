@@ -37,8 +37,9 @@ public final class ZombieGameTests {
     @GameTest(timeout = 300, description = "a goal another mod gives zombies runs in the port: here, avoiding golems")
     public static void injectedGoalsRun(TestContext t) {
         t.replace(VanillaReplacements.ZOMBIE);
+        t.replace(VanillaReplacements.IRON_GOLEM);
         net.minecraft.entity.monster.EntityIronGolem golem = t
-            .spawnVanilla(net.minecraft.entity.monster.EntityIronGolem::new, 0, 0);
+            .spawn(net.minecraft.entity.monster.EntityIronGolem::new, 0, 0);
         Hosts.setNoAI(golem, true);
         EntityZombie zombie = t.spawn(EntityZombie::new, 4, 0);
         zombie.setCurrentItemOrArmor(4, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_helmet));

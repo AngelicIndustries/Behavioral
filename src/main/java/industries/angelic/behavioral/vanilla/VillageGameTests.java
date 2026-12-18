@@ -60,7 +60,9 @@ public final class VillageGameTests {
         // Fleeing picks a spot 16 blocks off, so this needs open ground rather than lanes; the avoid goal itself has
         // a parity test on the ocelot.
         t.replace(VanillaReplacements.VILLAGER);
-        EntityZombie zombie = t.spawnVanilla(VillageGameTests::helmetedZombie, -4, 0);
+        // Hosts.setNoAI only pauses mobs with an active Behavioral replacement.
+        t.replace(VanillaReplacements.ZOMBIE);
+        EntityZombie zombie = t.spawn(VillageGameTests::helmetedZombie, -4, 0);
         Hosts.setNoAI(zombie, true);
         EntityVillager villager = t.spawn(EntityVillager::new, 0, 0);
         t.sequence()
@@ -137,8 +139,10 @@ public final class VillageGameTests {
         EntityZombie zombie = t.spawn(VillageGameTests::helmetedZombie, -6, 0);
         zombie.func_146070_a(true);
         // Zombies go for villagers without needing to see them, which is how doors get broken in villages.
-        EntityVillager villager = t.spawnVanilla(EntityVillager::new, 4, 0);
+        t.replace(VanillaReplacements.VILLAGER);
+        EntityVillager villager = t.spawn(EntityVillager::new, 4, 0);
         Hosts.setNoAI(villager, true);
+        t.always("the villager stays behind the door", () -> villager.getDistanceSq(t.x(4), t.y(0), t.z(0)) < .25);
         int x = (int) Math.floor(t.x(0));
         int y = (int) t.y(0);
         int z = (int) Math.floor(t.z(0));
