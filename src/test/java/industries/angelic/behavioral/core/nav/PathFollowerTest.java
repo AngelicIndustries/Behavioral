@@ -163,6 +163,39 @@ public class PathFollowerTest {
     }
 
     @Test
+    public void backingAwayFromAPoseDoesNotBuyAnotherInterval() {
+        GridTerrain terrain = new GridTerrain();
+        Path path = Path.ofPoses(
+            new double[] { 0, 8 },
+            new int[] { GROUND, GROUND },
+            new double[] { 0, 0 },
+            new double[] { 0, 0 },
+            1,
+            true);
+        PathFollower follower = new PathFollower(path, Ground.walker(), .9).withStuckCheck(20, 1);
+        for (int tick = 0; tick < 19; tick++) assertTrue(follower.update(terrain, -tick * .1, GROUND, 0, -90));
+        assertFalse(follower.update(terrain, -1.9, GROUND, 0, -90));
+        assertTrue(follower.isStuck());
+    }
+
+    @Test
+    public void turningInPlaceMakesProgressButDriftingWithoutTurningDoesNot() {
+        GridTerrain terrain = new GridTerrain();
+        Path path = Path.ofPoses(
+            new double[] { 0, 0 },
+            new int[] { GROUND, GROUND },
+            new double[] { 0, 0 },
+            new double[] { 0, Math.PI / 2 },
+            1,
+            true);
+        PathFollower follower = new PathFollower(path, Ground.walker(), .9).withStuckCheck(20, 1);
+        for (int tick = 0; tick < 20; tick++) assertTrue(follower.update(terrain, 0, GROUND, 0, -90 + tick));
+        for (int tick = 1; tick <= 20 && !follower.isStuck(); tick++)
+            follower.update(terrain, tick * .1, GROUND, 0, -71);
+        assertTrue(follower.isStuck());
+    }
+
+    @Test
     public void noticesWhenTheBodyStopsMoving() {
         GridTerrain terrain = new GridTerrain();
         Ground walker = Ground.walker();

@@ -40,13 +40,9 @@ public final class PathFollower {
     private double checkX;
     private double checkY;
     private double checkZ;
-    /**
-     * Following poses: the nearest it has come to the pose it heads for, and that at the last check, as it may move a
-     * long way and get no nearer, backing off a bank and swimming at it again.
-     */
-    private double nearest = Double.MAX_VALUE;
-    private double nearestAtCheck = Double.MAX_VALUE;
-    private int nearestIndex = -1;
+    /** Distance or angle remaining when the follower last made progress toward this pose. */
+    private double remainingAtCheck;
+    private int poseIndex = -1;
     private boolean stuck;
     private boolean started;
     private double leanX;
@@ -129,7 +125,7 @@ public final class PathFollower {
                 index++;
                 reached++;
             }
-            return index < path.length() && progressing(x, y, z);
+            return index < path.length() && progressingPose(x, y, z, yaw);
         }
         for (int j = Math.min(path.length() - 1, index + 2); j >= index; j--) {
             if (reached(j, x, y, z)) {
@@ -153,27 +149,30 @@ public final class PathFollower {
         return progressing(x, y, z);
     }
 
-    /**
-     * False once the body has gone too long without reaching a node or moving far, or, following poses, without coming
-     * nearer the pose it heads for: stuck.
-     */
-    private boolean progressing(double x, double y, double z) {
-        boolean poses = path.hasPoses() && index < path.length() && !path.spin(index);
-        if (poses) {
-            if (index != nearestIndex) {
-                nearestIndex = index;
-                nearest = nearestAtCheck = Double.MAX_VALUE;
-            }
-            double dx = x - targetX(), dz = z - targetZ();
-            nearest = Math.min(nearest, Math.sqrt(dx * dx + dz * dz));
+    /** A pose needs progress toward that point or heading. Backing away or drifting sideways does not count. */
+    private boolean progressingPose(double x, double y, double z, float yaw) {
+        boolean spin = path.spin(index);
+        double dx = x - targetX(), dy = y - targetY(), dz = z - targetZ();
+        double remaining = spin ? turnRemaining(index, yaw) : Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (index != poseIndex) {
+            poseIndex = index;
+            remainingAtCheck = remaining;
+            lastCheck = ticks - 1;
+        } else if (remainingAtCheck - remaining >= (spin ? SPIN_TOLERANCE : minProgress)) {
+            remainingAtCheck = remaining;
+            lastCheck = ticks;
         }
+        stuck = ticks - lastCheck >= stuckInterval;
+        return !stuck;
+    }
+
+    private boolean progressing(double x, double y, double z) {
         if (ticks - lastCheck >= stuckInterval) {
             double dx = x - checkX;
             double dy = y - checkY;
             double dz = z - checkZ;
             boolean moved = dx * dx + dy * dy + dz * dz >= minProgress * minProgress;
-            boolean nearer = !poses || nearest < nearestAtCheck - minProgress;
-            if (reached == reachedAtCheck && (!moved || !nearer)) {
+            if (reached == reachedAtCheck && !moved) {
                 stuck = true;
                 return false;
             }
@@ -183,7 +182,6 @@ public final class PathFollower {
     }
 
     private void mark(double x, double y, double z) {
-        nearestAtCheck = nearest;
         lastCheck = ticks;
         reachedAtCheck = reached;
         checkX = x;
@@ -265,7 +263,11 @@ public final class PathFollower {
 
     /** Whether the body faces the way pose {@code i} does, near enough, having turned to it on the spot. */
     private boolean turned(int i, float yaw) {
-        return Float.isNaN(yaw) || Math.abs(((yaw - path.yaw(i)) % 360 + 540) % 360 - 180) <= SPIN_TOLERANCE;
+        return Float.isNaN(yaw) || turnRemaining(i, yaw) <= SPIN_TOLERANCE;
+    }
+
+    private float turnRemaining(int i, float yaw) {
+        return Math.abs(((yaw - path.yaw(i)) % 360 + 540) % 360 - 180);
     }
 
     private boolean reached(int i, double x, double y, double z) {
