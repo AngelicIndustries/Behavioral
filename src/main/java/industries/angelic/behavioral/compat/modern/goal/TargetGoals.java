@@ -231,7 +231,11 @@ public final class TargetGoals {
             for (Object o : candidates) {
                 T candidate = (T) o;
                 double distance = mob.getDistanceSqToEntity(candidate);
-                if (distance <= best && canAttack(candidate) && condition.test(candidate)) {
+                // Broad prey searches include bystanders. Reject them before canAttack runs a synchronous path search.
+                if (distance <= best && candidate != mob
+                    && candidate.isEntityAlive()
+                    && condition.test(candidate)
+                    && canAttack(candidate)) {
                     best = distance;
                     found = candidate;
                 }

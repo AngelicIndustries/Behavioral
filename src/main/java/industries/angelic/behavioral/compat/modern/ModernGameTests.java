@@ -1,5 +1,6 @@
 package industries.angelic.behavioral.compat.modern;
 
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.monster.EntityGiantZombie;
 import net.minecraft.entity.monster.EntitySpider;
 import net.minecraft.entity.monster.EntityZombie;
@@ -395,6 +396,48 @@ public final class ModernGameTests {
                             ModernGoals.controls()))
                         .build()))
             .waitTicks(100)
+            .succeed();
+    }
+
+    @GameTest(timeout = 60, description = "only matching prey needs a reach check")
+    public static void filterBeforeReach(TestContext t) {
+        TestPlayer ignored = t.player("Ignored", 2, 0)
+            .undying();
+        TestPlayer prey = t.player("Prey", -6, 0)
+            .undying();
+        EntityPig pig = t.spawn(EntityPig::new, 0, 0);
+        int[] unnecessaryChecks = { 0 };
+        t.sequence()
+            .then(
+                () -> Hosts.drive(
+                    pig,
+                    Behavior.<EntityPig>builder(
+                        Nodes.parallel(
+                            "ai",
+                            ModernGoals.<EntityPig>targetSelector()
+                                .add(
+                                    1,
+                                    "prey",
+                                    p -> new TargetGoals.NearestAttackable<EntityPig, EntityPlayer>(
+                                        p,
+                                        NAV,
+                                        EntityPlayer.class,
+                                        0,
+                                        false,
+                                        true,
+                                        player -> player == prey.entity()) {
+
+                                        @Override
+                                        protected boolean canAttack(EntityLivingBase target) {
+                                            if (target == ignored.entity()) unnecessaryChecks[0]++;
+                                            return super.canAttack(target);
+                                        }
+                                    })
+                                .build(),
+                            ModernGoals.controls()))
+                        .build()))
+            .waitUntil("it chooses the matching player", () -> pig.getAttackTarget() == prey.entity(), 40)
+            .then(() -> t.check(unnecessaryChecks[0] == 0, "reach checks on excluded player: " + unnecessaryChecks[0]))
             .succeed();
     }
 
