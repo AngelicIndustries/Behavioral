@@ -58,6 +58,7 @@ public class PanicGoal<E extends EntityLiving> extends ModernGoal<E> {
             : Math.atan2(Math.cos(Math.toRadians(mob.rotationYaw)), -Math.sin(Math.toRadians(mob.rotationYaw)));
         EntityLivingBase attacker = mob.getAITarget();
         double flight = attacker == null ? going : Math.atan2(mob.posZ - attacker.posZ, mob.posX - attacker.posX);
+        Vec3 detour = null;
         for (int i = 0; i < 8; i++) {
             double angle = flight + (random().nextDouble() * 2 - 1) * Math.toRadians(60);
             double turn = Math.IEEEremainder(angle - going, 2 * Math.PI);
@@ -74,12 +75,23 @@ public class PanicGoal<E extends EntityLiving> extends ModernGoal<E> {
                 mob.posZ + Math.sin(angle) * distance,
                 4,
                 RandomPos.Where.ANY);
-            if (spot != null && Math.hypot(spot.xCoord - mob.posX, spot.zCoord - mob.posZ) >= 2.5) {
-                wanted = spot;
-                return true;
+            if (spot == null) continue;
+            double dx = spot.xCoord - mob.posX, dz = spot.zCoord - mob.posZ;
+            if (Math.hypot(dx, dz) < 2.5) continue;
+            // Clipping a sharp turn and snapping to a block can put the destination back toward the attacker.
+            if (attacker != null && dx * (mob.posX - attacker.posX) + dz * (mob.posZ - attacker.posZ) < 0) continue;
+            // A spot just beyond a wall can send it around the end and straight back. Prefer a clear dash.
+            double height = mob.getEyeHeight();
+            if (mob.worldObj.rayTraceBlocks(
+                Vec3.createVectorHelper(mob.posX, mob.posY + height, mob.posZ),
+                Vec3.createVectorHelper(spot.xCoord, spot.yCoord + height, spot.zCoord)) != null) {
+                if (detour == null) detour = spot;
+                continue;
             }
+            wanted = spot;
+            return true;
         }
-        wanted = RandomPos.find(mob, navProfile(), 5, 4, RandomPos.Where.ANY);
+        wanted = detour != null ? detour : RandomPos.find(mob, navProfile(), 5, 4, RandomPos.Where.ANY);
         return wanted != null;
     }
 
@@ -91,5 +103,19 @@ public class PanicGoal<E extends EntityLiving> extends ModernGoal<E> {
     @Override
     public boolean canContinueToUse() {
         return !navigation().isDone();
+    }
+
+    @Override
+    public boolean requiresUpdateEveryTick() {
+        return true;
+    }
+
+    @Override
+    public void tick() {
+        // A fast mob can run right through the arrival area between selector checks. Finish the dash while
+        // it is close, before it turns back to stand on the spot. Burning mobs still need to reach water.
+        if (!mob.isBurning() && mob.getDistanceSq(wanted.xCoord, wanted.yCoord, wanted.zCoord) < 1.5 * 1.5) {
+            navigation().stop();
+        }
     }
 }

@@ -1137,7 +1137,40 @@ public final class AlexsMobsGameTests {
         fastPanic(t, false, 1.0D);
     }
 
+    @GameTest(timeout = 400, description = "a dash along a wall keeps going instead of doubling back around the end")
+    public static void panicAtWallEnd(TestContext t) {
+        fastPanic(t, true, 0.45D, 12);
+    }
+
+    @GameTest(timeout = 400, description = "a very fast animal passing its panic destination keeps fleeing")
+    public static void panicThroughDestination(TestContext t) {
+        fastPanic(t, false, 1.0D, 38);
+    }
+
+    @GameTest(timeout = 120, description = "a burning pig continues into water even when it gets close to the bank")
+    public static void panicReachesWater(TestContext t) {
+        t.fill(3, -1, -2, 6, -1, 2, Blocks.water);
+        EntityPig pig = t.spawn(EntityPig::new, 0, 0);
+        t.player("Watcher", 0, 16);
+        t.sequence()
+            .then(() -> {
+                Hosts.drive(
+                    pig,
+                    brain(
+                        ModernGoals.<EntityPig>goalSelector()
+                            .add(1, "panic", p -> new PanicGoal<>(p, NAV, 1.1D))));
+                pig.setFire(10);
+            })
+            .waitUntil("it gets into the water", pig::isInWater, 90)
+            .waitUntil("the fire goes out", () -> !pig.isBurning(), 10)
+            .succeed();
+    }
+
     static void fastPanic(TestContext t, boolean wall, double speed) {
+        fastPanic(t, wall, speed, -1);
+    }
+
+    private static void fastPanic(TestContext t, boolean wall, double speed, int seed) {
         if (wall) {
             t.fill(-12, 0, 9, 12, 2, 9, Blocks.stone);
         }
@@ -1147,6 +1180,9 @@ public final class AlexsMobsGameTests {
         List<List<String>> samples = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
             pigs.add(t.spawn(EntityPig::new, -6 + 4 * i, 3));
+            if (seed >= 0) pigs.get(i)
+                .getRNG()
+                .setSeed(seed * 4L + i);
             yaws.add(new ArrayList<>());
             positions.add(new ArrayList<>());
             samples.add(new ArrayList<>());
