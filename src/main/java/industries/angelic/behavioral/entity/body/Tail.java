@@ -154,9 +154,12 @@ public final class Tail {
             + (az - chain.z(0)) * (az - chain.z(0));
         boolean reset = !placed || jump > 4 * longest * longest;
         if (reset) chain.reset(ax, ay, az, body.rotationYaw);
+        // A body implementing Chain.Room can also restrict the tail to its medium, e.g. below the surface.
+        Chain.Room bounds = body instanceof Chain.Room ? (Chain.Room) body : null;
         // A straight tail can start on the far side of a wall. Steer it before drawing the first pose too.
         java.util.Arrays.fill(roomAt, Double.NaN);
         chain.follow(ax, ay, az, body.rotationYaw, body.rotationPitch, (i, x0, y0, z0, x1, y1, z1) -> {
+            if (bounds != null && !bounds.clear(i, x0, y0, z0, x1, y1, z1)) return false;
             double d = drop[i - 1], mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2;
             double r = room(body, i, x0, y0 - d, z0);
             return clear(body, x0, y0 - d, z0, mx, my - d, mz, r) && clear(body, mx, my - d, mz, x1, y1 - d, z1, r);
