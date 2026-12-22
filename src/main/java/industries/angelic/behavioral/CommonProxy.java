@@ -49,6 +49,7 @@ public class CommonProxy {
     public void preInit(FMLPreInitializationEvent event) {
         Config.loadConfig(Behavioral.confFile);
         Network.init();
+        if (Loader.isModLoaded("etfuturum")) industries.angelic.behavioral.compat.EtFuturumBoats.register();
         // Always registered so client and server agree; only spawning it is gated.
         EntityRegistry.registerModEntity(EntityTestCow.class, "TestCow", 0, Behavioral.instance, 80, 3, true);
         EntityRegistry.registerModEntity(EntityTestSerpent.class, "TestSerpent", 1, Behavioral.instance, 80, 1, true);

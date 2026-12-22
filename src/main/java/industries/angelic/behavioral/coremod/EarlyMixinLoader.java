@@ -8,6 +8,7 @@ import java.util.Set;
 
 import com.gtnewhorizon.gtnhmixins.IEarlyMixinLoader;
 
+import cpw.mods.fml.relauncher.FMLLaunchHandler;
 import cpw.mods.fml.relauncher.IFMLLoadingPlugin;
 
 /** Loads the mixins that let a brain replace the AI of any mob. */
@@ -48,7 +49,15 @@ public class EarlyMixinLoader implements IEarlyMixinLoader, IFMLLoadingPlugin {
                 "minecraft.MixinEntityTrackerEntry",
                 "minecraft.MixinEntityWither",
                 "minecraft.MixinNetHandlerPlayServer",
+                "minecraft.AccessorPotion",
+                "minecraft.MixinLivingDamageGait",
+                "minecraft.MixinWorldMultipartProjectiles",
                 "minecraft.MixinWorld"));
+        if (FMLLaunchHandler.side()
+            .isClient()) {
+            mixins.add("minecraft.client.MixinEntityRenderer");
+            mixins.add("minecraft.client.MixinLivingDamageGait");
+        }
         // Only in a game test run: its clock redirect would clash with other mods' on the same server loop, as
         // ServerUtilities' tick time, and a dedicated server with both wouldn't start.
         if (System.getProperty("behavioral.gametest") != null) {

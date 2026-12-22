@@ -331,3 +331,20 @@ carrying, throwing and pulling players, riding, arenas, phases, summons, telepor
 breaking, doors, damage filters, variants, world senses, a shared path search budget, modern goals and modern
 brains have primitives now. Of vanilla's mobs only the ender dragon is left as it is: it has no AI tick at all,
 everything is in its own update, which no brain reaches.
+
+## Sharing mob mechanics
+
+The following helpers live in `industries.angelic.behavioral.entity`. Register them in preInit.
+
+* `ItemMobSpawnEgg` takes a mod ID, entity name, colors, factory and availability check. Register the item
+  and call `registerDispenserBehavior()`. Override `onSpawn` for variant selection.
+* `BoatRegistry` recognizes vanilla boats and Et Futurum boats and seats. Register other hulls with a driver
+  lookup and secondary seats with a hull lookup. `FollowBoatGoal` follows the driver.
+* `body.MultipartRegistry.register` takes the parent class, maximum reach in blocks and a function returning
+  its hittable parts. Both crosshair and projectile queries check parts outside the parent's box.
+* `MobLocomotion.protectPackage` keeps damage from changing gait for a mob package and its subclasses.
+  When custom travel skips vanilla animation, call `MobLocomotion.updateHorizontalGait` once per tick.
+* `PotionSlots.ensureCapacity` grows the table if needed. Before constructing any effects, collect the
+  config keys, IDs and ranges with `new PotionSlots(configPath).add(key, id, min, max)`, then call `check()`.
+  Conflicts stop startup and list IDs free at that point. Check later mods before choosing replacements.
+  Keep the same IDs on both sides. Changing IDs can change the meaning of effects in saved data.

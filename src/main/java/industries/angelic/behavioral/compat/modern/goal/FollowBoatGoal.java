@@ -1,14 +1,12 @@
 package industries.angelic.behavioral.compat.modern.goal;
 
-import java.util.List;
-
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
-import net.minecraft.entity.item.EntityBoat;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.MathHelper;
 
 import industries.angelic.behavioral.compat.modern.ModernGoal;
+import industries.angelic.behavioral.entity.BoatRegistry;
 import industries.angelic.behavioral.entity.nav.NavProfile;
 
 /**
@@ -35,23 +33,16 @@ public class FollowBoatGoal<E extends EntityLiving> extends ModernGoal<E> {
 
     /** A player within 5 blocks rowing a boat, or null; mods with boats of their own find theirs too. */
     protected EntityPlayer rowerNearby() {
-        List<?> boats = mob.worldObj.getEntitiesWithinAABB(EntityBoat.class, mob.boundingBox.expand(5.0D, 5.0D, 5.0D));
-        for (Object o : boats) {
-            EntityBoat boat = (EntityBoat) o;
-            if (boat.riddenByEntity instanceof EntityPlayer && rowing((EntityPlayer) boat.riddenByEntity)) {
-                return (EntityPlayer) boat.riddenByEntity;
-            }
-        }
-        return null;
+        return BoatRegistry.getPlayerDriver(BoatRegistry.findMovingBoat(mob.worldObj, mob.boundingBox.expand(5, 5, 5)));
     }
 
     /** The boat the player sits in, or null. */
     protected Entity boatOf(EntityPlayer player) {
-        return player.ridingEntity instanceof EntityBoat ? player.ridingEntity : null;
+        return BoatRegistry.getPassengerBoat(player);
     }
 
     protected static boolean rowing(EntityPlayer player) {
-        return Math.abs(player.moveStrafing) > 0.0F || Math.abs(player.moveForward) > 0.0F;
+        return BoatRegistry.hasMovementInput(player);
     }
 
     @Override

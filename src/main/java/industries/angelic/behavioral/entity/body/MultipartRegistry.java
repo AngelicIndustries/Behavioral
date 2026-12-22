@@ -1,0 +1,59 @@
+package industries.angelic.behavioral.entity.body;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Function;
+
+import net.minecraft.entity.Entity;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.world.World;
+
+/**
+ * Multipart bodies whose hitboxes reach past their parent's own box. Vanilla only offers a parent's parts to a
+ * projectile or the crosshair when the parent's box meets the query, so Behavioral's mixins also look for registered
+ * parents within their reach and add the parts that meet it.
+ */
+public final class MultipartRegistry {
+
+    private static final List<Entry<?>> ENTRIES = new CopyOnWriteArrayList<>();
+
+    private MultipartRegistry() {}
+
+    /**
+     * @param reach how far the parts can be from the parent's box, in blocks
+     * @param parts the parent's parts that can be hit now
+     */
+    public static <T extends Entity> void register(Class<T> parent, double reach,
+        Function<T, Iterable<? extends Entity>> parts) {
+        if (!(reach >= 0 && Double.isFinite(reach))) throw new IllegalArgumentException("Invalid part reach");
+        ENTRIES.add(new Entry<>(Objects.requireNonNull(parent), reach, Objects.requireNonNull(parts)));
+    }
+
+    /** Adds to {@code into} the registered parts within {@code bounds} that {@code accept} takes. */
+    public static void addParts(World world, AxisAlignedBB bounds, List<Entity> into,
+        java.util.function.Predicate<Entity> accept) {
+        for (Entry<?> entry : ENTRIES) entry.addParts(world, bounds, into, accept);
+    }
+
+    private static final class Entry<T extends Entity> {
+
+        private final Class<T> parent;
+        private final double reach;
+        private final Function<T, Iterable<? extends Entity>> parts;
+
+        Entry(Class<T> parent, double reach, Function<T, Iterable<? extends Entity>> parts) {
+            this.parent = parent;
+            this.reach = reach;
+            this.parts = parts;
+        }
+
+        void addParts(World world, AxisAlignedBB bounds, List<Entity> into,
+            java.util.function.Predicate<Entity> accept) {
+            for (Object o : world.getEntitiesWithinAABB(parent, bounds.expand(reach, reach, reach)))
+                for (Entity part : parts.apply(parent.cast(o)))
+                    if (part.boundingBox.intersectsWith(bounds) && !into.contains(part) && accept.test(part))
+                        into.add(part);
+        }
+    }
+}
