@@ -29,6 +29,7 @@ public abstract class TargetGoal<E extends EntityCreature> extends Goal<E> {
     private int searchStatus;
     private int searchDelay;
     private int unseenTicks;
+    private IAttributeInstance followRange;
 
     protected TargetGoal(String path, NavProfile nav, boolean checkSight, boolean nearbyOnly) {
         super(path);
@@ -59,9 +60,11 @@ public abstract class TargetGoal<E extends EntityCreature> extends Goal<E> {
         return !(target instanceof EntityPlayerMP) || !((EntityPlayerMP) target).theItemInWorldManager.isCreative();
     }
 
-    protected static double targetDistance(EntityCreature entity) {
-        IAttributeInstance range = entity.getEntityAttribute(SharedMonsterAttributes.followRange);
-        return range == null ? 16.0D : range.getAttributeValue();
+    protected final double targetDistance(EntityCreature entity) {
+        if (followRange == null) {
+            followRange = entity.getEntityAttribute(SharedMonsterAttributes.followRange);
+        }
+        return followRange == null ? 16.0D : followRange.getAttributeValue();
     }
 
     @Override

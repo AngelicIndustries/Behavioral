@@ -17,3 +17,19 @@ See `testmob/TestCowGameTests` and `vanilla/ZombieGameTests` for examples.
 * Another mod's game tests run the same way and can use Behavioral's toolkit. Mob Rewind's run with
   `-PgameTests=mobrewind`; an empty filter there would also run Behavioral's own tests, which need its test
   entities.
+
+## What a crowd costs
+
+`CrowdCost.check` compares a crowd of a mob with as many vanilla zombies, in the same run and around the same player,
+so a busy machine slows both. Every new mob should have one such test:
+
+```java
+@GameTest(timeout = CrowdCost.TIMEOUT, description = "a hundred gazelles cost what zombies do")
+public static void gazelleCrowdCost(TestContext t) {
+    CrowdCost.check(t, 100, 1.5, EntityGazelle::new);
+}
+```
+
+The last number is how many times the zombies' cost it may take. A longer form takes a vanilla crowd to compare with,
+such as the vanilla mob a port replaces. It fails when a mob has no brain, so a port that never registered can't pass
+as cheap, and it logs the slowest single thought, which shows a search that runs all at once.

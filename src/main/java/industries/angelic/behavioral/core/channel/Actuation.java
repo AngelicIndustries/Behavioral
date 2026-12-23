@@ -1,6 +1,7 @@
 package industries.angelic.behavioral.core.channel;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,9 +20,8 @@ public final class Actuation {
         OPEN
     }
 
-    private final Map<Channel<?>, ChannelSink<?>> sinks = new LinkedHashMap<>();
+    private final Map<Channel<?>, Writer<?>> writers = new LinkedHashMap<>();
     private final List<Request<?>> requests = new ArrayList<>();
-    private final Map<Channel<?>, Object> lastCommitted = new java.util.HashMap<>();
     private final Trace trace;
     private Phase phase = Phase.CLOSED;
 
@@ -32,14 +32,14 @@ public final class Actuation {
     public <R> void bind(Channel<R> channel, ChannelSink<R> sink) {
         Objects.requireNonNull(channel, "channel");
         Objects.requireNonNull(sink, "sink");
-        if (sinks.containsKey(channel)) {
+        if (writers.containsKey(channel)) {
             throw new IllegalStateException("Channel " + channel + " already has a writer");
         }
-        sinks.put(channel, sink);
+        writers.put(channel, new Writer<>(channel, sink));
     }
 
     public boolean isBound(Channel<?> channel) {
-        return sinks.containsKey(channel);
+        return writers.containsKey(channel);
     }
 
     /** Called by the agent at the start of each tick. */
@@ -52,7 +52,7 @@ public final class Actuation {
         if (phase != Phase.OPEN) {
             throw new IllegalStateException("Requests are only accepted while the agent ticks (from " + source + ")");
         }
-        if (!sinks.containsKey(channel)) {
+        if (!writers.containsKey(channel)) {
             throw new IllegalStateException("Nothing writes channel " + channel + " (requested by " + source + ")");
         }
         Objects.requireNonNull(value, "value");
@@ -77,15 +77,10 @@ public final class Actuation {
         return requests.size();
     }
 
-    /** The channels requested since {@code mark}, in submission order, with repeats. */
-    public List<Channel<?>> channelsSince(int mark) {
-        List<Channel<?>> channels = new ArrayList<>();
-        for (int i = mark; i < requests.size(); i++) {
-            channels.add(
-                requests.get(i)
-                    .channel());
-        }
-        return channels;
+    /** The channel of the request at a position before {@link #mark}. */
+    public Channel<?> channel(int position) {
+        return requests.get(position)
+            .channel();
     }
 
     /** Discards every request submitted since {@code mark}, e.g. those of a branch that failed. */
@@ -108,17 +103,21 @@ public final class Actuation {
             throw new IllegalStateException("Commit without an open tick");
         }
         phase = Phase.CLOSED;
-        for (Map.Entry<Channel<?>, ChannelSink<?>> entry : sinks.entrySet()) {
-            commit(entry.getKey(), entry.getValue());
+        for (Writer<?> writer : writers.values()) {
+            commit(writer);
         }
         requests.clear();
     }
 
     @SuppressWarnings("unchecked")
-    private <R> void commit(Channel<R> channel, ChannelSink<?> sink) {
-        List<Request<R>> candidates = new ArrayList<>();
+    private <R> void commit(Writer<R> writer) {
+        Channel<R> channel = writer.channel;
+        List<Request<R>> candidates = Collections.emptyList();
         for (Request<?> request : requests) {
             if (request.channel() == channel) {
+                if (candidates.isEmpty()) {
+                    candidates = new ArrayList<>(2);
+                }
                 candidates.add((Request<R>) request);
             }
         }
@@ -131,8 +130,8 @@ public final class Actuation {
             }
         }
         trace.channelCommitted(channel, winner, candidates);
-        lastCommitted.put(channel, winner == null ? null : winner.value());
-        ((ChannelSink<R>) sink).commit(winner == null ? null : winner.value());
+        writer.last = winner == null ? null : winner.value();
+        writer.sink.commit(writer.last);
     }
 
     /**
@@ -144,12 +143,10 @@ public final class Actuation {
         if (phase != Phase.CLOSED) {
             throw new IllegalStateException("Recommit inside a tick");
         }
-        ChannelSink<R> sink = (ChannelSink<R>) sinks.get(channel);
-        if (sink == null) {
-            return;
+        Writer<R> writer = (Writer<R>) writers.get(channel);
+        if (writer != null) {
+            writer.sink.commit(writer.last == null ? null : adjust.apply(writer.last));
         }
-        R last = (R) lastCommitted.get(channel);
-        sink.commit(last == null ? null : adjust.apply(last));
     }
 
     private static boolean containsSame(List<?> list, Object element) {
@@ -159,5 +156,17 @@ public final class Actuation {
             }
         }
         return false;
+    }
+
+    private static final class Writer<R> {
+
+        final Channel<R> channel;
+        final ChannelSink<R> sink;
+        R last;
+
+        Writer(Channel<R> channel, ChannelSink<R> sink) {
+            this.channel = channel;
+            this.sink = sink;
+        }
     }
 }

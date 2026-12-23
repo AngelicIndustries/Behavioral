@@ -65,6 +65,8 @@ public class PathSearchTest {
     @Test
     public void reachesAGoalAtTheEdgeOfItsRange() {
         assertEquals(PathSearch.State.FOUND, walk(new GridTerrain(), WALKER, 32, GROUND, 0).state());
+        PathSearch corner = walk(new GridTerrain(), WALKER, 20, GROUND, 25);
+        assertEquals("32.02 off, its near edge within range", PathSearch.State.FOUND, corner.state());
     }
 
     @Test

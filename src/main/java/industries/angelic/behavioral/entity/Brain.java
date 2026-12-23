@@ -156,6 +156,7 @@ public final class Brain<E extends EntityLiving> {
             return;
         }
         long spent = System.nanoTime() - started;
+        Detail.spent(spent);
         // A smoothed cost, so a single slow path search doesn't hide the usual one.
         costNanos = costNanos == 0 ? spent : costNanos + (spent - costNanos) / 32;
         if (spent > peakNanos) {
@@ -189,7 +190,10 @@ public final class Brain<E extends EntityLiving> {
      * their last requests again; a dormant brain clears its body's inputs instead, so its mob stands still.
      */
     private boolean thinksNow() {
-        if (!Detail.enabled || behavior.fullDetail() || !events.isEmpty() || Detail.engaged(entity)) {
+        if (!Detail.enabled || behavior.fullDetail()
+            || !events.isEmpty()
+            || Detail.bound(entity)
+            || Detail.load() == 1 && Detail.fighting(entity)) {
             detail = Detail.FULL;
             return true;
         }
@@ -197,13 +201,14 @@ public final class Brain<E extends EntityLiving> {
         if (now >= nextDetailCheck) {
             Detail was = detail;
             detail = Detail.byDistance(entity);
+            if (detail == Detail.DORMANT && Detail.fighting(entity)) detail = Detail.FAR;
             // Once a second; brains spawned at different times measure in different ticks.
             nextDetailCheck = now + 20;
             if (detail == Detail.DORMANT && was != Detail.DORMANT) {
                 rest();
             }
         }
-        return (now + entity.getEntityId()) % detail.interval == 0;
+        return detail.due(entity);
     }
 
     /** Queues an event, such as {@link Hurt}, for the event senses at the start of the next tick. */
@@ -224,18 +229,10 @@ public final class Brain<E extends EntityLiving> {
                 sense.sense(a, event);
             }
         }
-        List<Key<?>> gone = new ArrayList<>();
         a.memory()
-            .forEach((key, value) -> {
-                if (value instanceof Entity
-                    && (((Entity) value).worldObj != entity.worldObj || !Senses.present((Entity) value))) {
-                    gone.add(key);
-                }
-            });
-        for (Key<?> key : gone) {
-            a.memory()
-                .remove(key);
-        }
+            .removeIf(
+                value -> value instanceof Entity
+                    && (((Entity) value).worldObj != entity.worldObj || !Senses.present((Entity) value)));
     }
 
     /** Clears the walking inputs without running the behaviour, e.g. while NoAI is set. */

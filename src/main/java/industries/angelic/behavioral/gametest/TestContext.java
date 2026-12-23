@@ -35,6 +35,7 @@ public final class TestContext {
     private final List<TestPlayer> players = new ArrayList<>();
     private final List<Check> checks = new ArrayList<>();
     private final List<Runnable> restores = new ArrayList<>();
+    private boolean recordsTraces = true;
     private final List<Parity> parities = new ArrayList<>();
     private Sequence sequence;
     private long ticks;
@@ -106,6 +107,11 @@ public final class TestContext {
         return spawn(factory, dx, dy, dz, vanilla);
     }
 
+    /** Mobs spawned from now on keep no trace, which costs about as much as a calm mob's brain. */
+    void withoutTraces() {
+        recordsTraces = false;
+    }
+
     private <E extends EntityLiving> E spawn(Function<World, E> factory, double dx, double dz, boolean vanilla) {
         return spawn(factory, dx, 0, dz, vanilla);
     }
@@ -125,7 +131,7 @@ public final class TestContext {
             if (vanilla) Hosts.keepVanilla(entity);
         }
         Brain<?> brain = Hosts.brainOf(entity);
-        if (brain != null) {
+        if (brain != null && recordsTraces) {
             brain.startRecording();
         }
         spawned.add(entity);

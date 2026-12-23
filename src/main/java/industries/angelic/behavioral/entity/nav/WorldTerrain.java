@@ -8,6 +8,7 @@ import net.minecraft.block.BlockFenceGate;
 import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
 import net.minecraft.world.World;
+import net.minecraft.world.chunk.Chunk;
 
 import industries.angelic.behavioral.core.nav.Cell;
 import industries.angelic.behavioral.core.nav.SearchCache;
@@ -26,6 +27,7 @@ public final class WorldTerrain implements Terrain {
     private final World world;
     private final long tick;
     private Terrain cache;
+    private Chunk chunk;
 
     public WorldTerrain(World world) {
         this.world = world;
@@ -56,7 +58,12 @@ public final class WorldTerrain implements Terrain {
         if (y < 0 || y > maxY()) {
             return y < 0 ? Cell.SOLID : Cell.OPEN;
         }
-        return world.blockExists(x, y, z) ? classify(world, x, y, z) : Cell.SOLID;
+        // Cells are asked for side by side, so mostly in one chunk after another.
+        if (chunk == null || chunk.xPosition != x >> 4 || chunk.zPosition != z >> 4) {
+            if (!world.blockExists(x, y, z)) return Cell.SOLID;
+            chunk = world.getChunkFromChunkCoords(x >> 4, z >> 4);
+        }
+        return classify(chunk.getBlock(x & 15, y, z & 15), world, x, y, z);
     }
 
     @Override
@@ -76,7 +83,10 @@ public final class WorldTerrain implements Terrain {
 
     /** What a block means to navigation, following vanilla 1.7.10's {@code PathFinder.func_82565_a}. */
     public static Cell classify(World world, int x, int y, int z) {
-        Block block = world.getBlock(x, y, z);
+        return classify(world.getBlock(x, y, z), world, x, y, z);
+    }
+
+    private static Cell classify(Block block, World world, int x, int y, int z) {
         Material material = block.getMaterial();
         if (material == Material.air) {
             return Cell.OPEN;

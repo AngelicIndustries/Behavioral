@@ -55,7 +55,8 @@ public final class PathSearch implements Search {
         this.mobility = mobility;
         this.goal = goal;
         this.maxNodes = maxNodes;
-        this.maxDistanceSq = maxDistance * maxDistance;
+        // A block over, as a goal just within range can be in a cell whose middle is just out of it.
+        this.maxDistanceSq = (maxDistance + 1) * (maxDistance + 1);
         this.weight = weight;
         this.startX = Voxel.x(start);
         this.startY = Voxel.y(start);

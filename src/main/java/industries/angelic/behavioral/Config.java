@@ -72,11 +72,18 @@ public class Config {
             0,
             1024,
             "Blocks within which it thinks every fourth tick; past them it stands still and thinks once a second.");
+        industries.angelic.behavioral.entity.Detail.budgetMillis = config.getFloat(
+            "budgetMillis",
+            detail,
+            5,
+            0,
+            50,
+            "Milliseconds of each server tick brains may take. Past it, mobs think less often the farther from players and out of their view they are, fights included, until brains fit again. 0 for no limit.");
         industries.angelic.behavioral.entity.Detail.dormantSleep = config.getBoolean(
             "dormantSleep",
             detail,
             true,
-            "Dormant mobs also skip most of their own update, waking once a second and whenever they burn, are hurt, have a potion effect or move fast. Despawnable ones still age and check for players every tick, so despawning and mob caps are unchanged.");
+            "Dormant mobs also skip most of their own update, waking once a second, and far ones that stand still skip it between thoughts; all update whenever they burn, are hurt, have a potion effect or move fast. Despawnable ones still age and check for players every tick, so despawning and mob caps are unchanged.");
 
         if (config.hasChanged()) {
             config.save();

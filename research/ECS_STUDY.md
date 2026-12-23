@@ -63,11 +63,16 @@ McKeeman) and tick time doesn't go up.
   charged afterwards. In the crowd game test, 20 mobs searching around a wall against a 300-node allowance peaked
   at exactly 300 nodes a tick, and no search waited more than one tick. Under the default allowance, eight walkers
   can search at full speed at once, so the rest of the suite runs as before (all game tests pass).
-* **Level of detail: not needed now.** The cost game test runs 90 mobs (cows, wolves, helmeted zombies) on vanilla
-  AI, then as ports. The ports' mean server tick was 0.60 ms against vanilla's 0.79 ms, so brains don't make
-  crowds dearer than vanilla AI does. Skipping decision ticks would also change timing: goal selectors roll their
-  chances every few of their own ticks, so an idle mob that thinks every fourth tick wanders a quarter as often,
-  unless every node cooperates. Revisit if a pack profile shows brains above vanilla's cost.
+* **Level of detail: done, with a budget.** See [Levels of detail](../wiki/Levels-Of-Detail.md). Like the LOD Trader,
+  it spends a fixed brain time per tick where players would notice it.
+* **Component storage: measured again with 1000 to 2000 mobs, still no.** Going through entities and their brains
+  hardly shows in profiles. The time goes to chunk lookups, scans for mobs nearby, movement and the network tracker,
+  which component storage would leave as they are.
+* **Archetype queries: done.** What an ECS does better here is asking for all entities with some type.
+  `entity/EntityIndex.java` keeps each world's entities by class, so a search for a rare class, by any mod, goes
+  through the few there are instead of every mob in the chunks nearby. It also knows when no entity in the world can
+  block movement, which spares every moving mob a scan.
+* **Flow fields: not worth it.** With 1000 zombies after one player, path searches took 8% of the mobs' time.
 * **Memory key versions: done.** A persisted key can carry a version and an upgrade; its version is saved beside
   the value. An entry saved under another version or type goes through the upgrade, numbers convert to the key's
   number type on their own, and anything else is dropped with a warning. Before, a key that changed type could

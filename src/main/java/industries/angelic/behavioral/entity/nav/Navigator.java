@@ -253,13 +253,9 @@ public final class Navigator {
     private void begin() {
         attempts = 0;
         search = null;
-        // A long body goes on along the path it has until the new one is found, over the ticks its search takes,
-        // rather than stopping at every new goal.
-        searchPending = follower != null && follower.path()
-            .hasPoses();
-        if (!searchPending) {
-            follower = null;
-        }
+        // It goes on along the path it has until the new one is found, over the ticks its search takes or waits for its
+        // turn in a crowd, rather than stopping at every new goal.
+        searchPending = follower != null;
         turningToFace = false;
         state = State.SEARCHING;
     }

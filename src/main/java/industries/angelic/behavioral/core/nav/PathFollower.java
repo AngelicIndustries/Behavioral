@@ -12,6 +12,8 @@ public final class PathFollower {
 
     /** How many nodes ahead a straight line may skip. */
     public static final int LOOKAHEAD = 8;
+    /** Ticks between looks for a straight way further along the path, while it heads for the same node. */
+    private static final int LOOK_INTERVAL = 4;
     private static final double SAMPLE_STEP = 0.25;
     /**
      * Degrees off the way a pose faces that count as having turned to it on the spot: under half a search's band of
@@ -30,6 +32,9 @@ public final class PathFollower {
     private int stuckInterval = 60;
     private double minProgress = 1.0;
     private int index;
+    /** The node it headed for after its last look ahead, and when that was. */
+    private int lookedFrom = -1;
+    private int lookedAt;
     private int ticks;
     private int lastCheck;
     private int reachedAtCheck;
@@ -138,12 +143,16 @@ public final class PathFollower {
         if (index >= path.length()) {
             return false;
         }
-        int from = mobility instanceof Roomy ? anchor : index;
-        for (int j = Math.min(path.length() - 1, from + LOOKAHEAD); j > index; j--) {
-            if (straight(terrain, x, y, z, j)) {
-                index = j;
-                break;
+        if (index != lookedFrom || ticks - lookedAt >= LOOK_INTERVAL) {
+            int from = mobility instanceof Roomy ? anchor : index;
+            for (int j = Math.min(path.length() - 1, from + LOOKAHEAD); j > index; j--) {
+                if (straight(terrain, x, y, z, j)) {
+                    index = j;
+                    break;
+                }
             }
+            lookedFrom = index;
+            lookedAt = ticks;
         }
         lean(terrain, x, y, z);
         return progressing(x, y, z);

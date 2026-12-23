@@ -227,7 +227,7 @@ public final class GoalSelector<H> extends Node<H> {
                 }
             }
             updateOff(agent);
-            List<Integer> starting = new ArrayList<>();
+            List<Integer> starting = Collections.emptyList();
             boolean checked = (now - 1) % interval == 0;
             if (checked) {
                 for (int i = 0; i < goals.size(); i++) {
@@ -239,6 +239,7 @@ public final class GoalSelector<H> extends Node<H> {
                         stop(agent, i, off[i] ? "turned off" : "can't continue");
                     }
                     if (!off[i] && canUse(i) && goal.canStart(agent)) {
+                        if (starting.isEmpty()) starting = new ArrayList<>();
                         starting.add(i);
                         running[i] = true;
                         startedAt[i] = now;
@@ -278,8 +279,10 @@ public final class GoalSelector<H> extends Node<H> {
             int mark = agent.actuation()
                 .mark();
             Status status = goal.tick(agent);
-            for (Channel<?> channel : agent.actuation()
-                .channelsSince(mark)) {
+            for (int k = mark; k < agent.actuation()
+                .mark(); k++) {
+                Channel<?> channel = agent.actuation()
+                    .channel(k);
                 int flag = flagOf.applyAsInt(channel);
                 if (flag != 0 && (flags[i] & flag) == 0) {
                     throw new IllegalStateException(
@@ -299,8 +302,9 @@ public final class GoalSelector<H> extends Node<H> {
         /** Vanilla's {@code canUse}: not blocked by a running goal of equal or higher priority. */
         private boolean canUse(int index) {
             Entry<H> entry = entries.get(index);
-            for (int j = 0; j < entries.size(); j++) {
-                if (j == index || !running[j]) {
+            for (int k = 0; k < order.size(); k++) {
+                int j = order.get(k);
+                if (j == index) {
                     continue;
                 }
                 Entry<H> other = entries.get(j);

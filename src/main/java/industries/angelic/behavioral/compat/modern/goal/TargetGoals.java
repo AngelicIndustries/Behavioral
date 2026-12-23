@@ -1,5 +1,7 @@
 package industries.angelic.behavioral.compat.modern.goal;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.function.Predicate;
@@ -226,18 +228,22 @@ public final class TargetGoals {
             List<?> candidates = mob.worldObj.getEntitiesWithinAABB(targetType, getTargetSearchArea(range));
             // TargetingConditions.range: the box reaches further than the follow range at its corners and up
             // and down, and a target beyond the range would be dropped at once.
-            double best = Math.max(range, 2.0D) * Math.max(range, 2.0D);
-            found = null;
+            double reach = Math.max(range, 2.0D) * Math.max(range, 2.0D);
+            List<T> suitable = new ArrayList<>();
             for (Object o : candidates) {
                 T candidate = (T) o;
-                double distance = mob.getDistanceSqToEntity(candidate);
-                // Broad prey searches include bystanders. Reject them before canAttack runs a synchronous path search.
-                if (distance <= best && candidate != mob
+                if (mob.getDistanceSqToEntity(candidate) <= reach && candidate != mob
                     && candidate.isEntityAlive()
-                    && condition.test(candidate)
-                    && canAttack(candidate)) {
-                    best = distance;
-                    found = candidate;
+                    && condition.test(candidate)) {
+                    suitable.add(candidate);
+                }
+            }
+            // Nearest first: canAttack may cast a sight ray and search a path, so it stops at the first that passes.
+            suitable.sort(Comparator.comparingDouble(mob::getDistanceSqToEntity));
+            found = null;
+            for (int i = 0; i < suitable.size() && found == null; i++) {
+                if (canAttack(suitable.get(i))) {
+                    found = suitable.get(i);
                 }
             }
             return found != null;

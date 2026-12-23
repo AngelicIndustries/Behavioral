@@ -1,5 +1,8 @@
 package industries.angelic.behavioral.testmob;
 
+import java.util.Arrays;
+
+import net.minecraft.block.Block;
 import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.monster.EntityZombie;
 import net.minecraft.entity.passive.EntityCow;
@@ -124,5 +127,36 @@ public final class InteractionGameTests {
             .waitTicks(2)
             .then(() -> t.check(zombie.getHealth() < health[0], "a blow from behind was blocked"))
             .succeed();
+    }
+
+    @GameTest(timeout = 40, description = "a block search finds the nearest block of a kind, however it is placed")
+    public static void nearestBlockIsNearest(TestContext t) {
+        EntityZombie zombie = t.spawn(EntityZombie::new, 0, 0);
+        Hosts.setNoAI(zombie, true);
+        t.setBlock(6, 0, 6, Blocks.melon_block);
+        t.setBlock(-7, 0, 0, Blocks.melon_block);
+        t.setBlock(1, 5, 0, Blocks.pumpkin);
+        t.setBlock(3, 1, 0, Blocks.pumpkin);
+        t.sequence()
+            .waitTicks(1)
+            .then(() -> {
+                // Seven blocks straight out is nearer than six and six across.
+                t.check(
+                    Arrays.equals(find(zombie, Blocks.melon_block, 8), at(t, -7, 0, 0)),
+                    "it found the farther melon");
+                // Farther out sideways, but nearer than the one overhead.
+                t.check(Arrays.equals(find(zombie, Blocks.pumpkin, 8), at(t, 3, 1, 0)), "it found the farther pumpkin");
+                t.check(find(zombie, Blocks.melon_block, 5) == null, "it found a melon out of range");
+            })
+            .succeed();
+    }
+
+    private static int[] find(EntityZombie zombie, Block block, int range) {
+        return BlockEdits.nearest(zombie, range, range, p -> zombie.worldObj.getBlock(p[0], p[1], p[2]) == block);
+    }
+
+    private static int[] at(TestContext t, int dx, int dy, int dz) {
+        return new int[] { MathHelper.floor_double(t.x(dx)), MathHelper.floor_double(t.y(dy)),
+            MathHelper.floor_double(t.z(dz)) };
     }
 }

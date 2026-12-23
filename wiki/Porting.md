@@ -45,10 +45,9 @@ snake, ostrich, scorpion), Mutant Creatures (mutant zombie, spider pig), Natura 
 armour creeper), Twilight Forest (minotaur, redcap, troll, yeti, wild boar, naga) and Project Zulu (armadillo),
 all ran for 30 seconds with no foreign writes, no errors and their models drawn as usual. `/behavioral report` shows
 what each brain costs: there, 19 brains took 0.28 ms a tick together (about 15 microseconds each, including the
-bridged mobs' own AI), and the slowest single tick was 1.85 ms, a bridged mutant zombie's own path search. In the
-cost game test, 90 ported cows, wolves and zombies cost the server no more than the same mobs on vanilla AI (a mean
-tick of 0.60 ms against 0.79 ms), so far-away mobs are not ticked less often. The report gives the tick of each
-brain's slowest one. A brain's first tick also loads and compiles its classes, so a peak at tick 1 is warm-up: a
+bridged mobs' own AI), and the slowest single tick was 1.85 ms, a bridged mutant zombie's own path search. The
+cost game tests compare crowds of ported mobs with vanilla's, and [Levels of detail](Levels-Of-Detail.md) has
+measurements of bigger ones. The report gives the tick of each brain's slowest one. A brain's first tick also loads and compiles its classes, so a peak at tick 1 is warm-up: a
 golem re-planning toward a target it couldn't reach peaked at 9.4 ms on tick 1, then ran at about 0.1 ms a tick.
 Later peaks are real work. With every vanilla port and the bridges on in the pack (29 brains, 1.75 ms a tick
 together), the largest were a bridged spider pig's own AI at 15.4 ms and a ported villager at 9.6 ms, most likely

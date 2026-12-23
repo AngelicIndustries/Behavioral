@@ -8,6 +8,9 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
+import com.llamalad7.mixinextras.injector.WrapWithCondition;
+
+import industries.angelic.behavioral.entity.Detail;
 import industries.angelic.behavioral.host.Hosts;
 
 /**
@@ -40,6 +43,14 @@ public abstract class MixinEntityLivingBase {
         if (!Hosts.replaceAiTick(self)) {
             updateEntityActionState();
         }
+    }
+
+    /** Pushing the mobs around it is a scan of them all; a far one does it when it thinks. */
+    @WrapWithCondition(
+        method = "onLivingUpdate",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/EntityLivingBase;collideWithNearbyEntities()V"))
+    private boolean behavioral$push(EntityLivingBase self) {
+        return Detail.pushes(self);
     }
 
     /** Old AI snaps the head to the body after its tick; a brain's look controller owns the head instead. */

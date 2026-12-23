@@ -4,6 +4,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.BiConsumer;
+import java.util.function.Predicate;
 
 import industries.angelic.behavioral.core.trace.Trace;
 
@@ -13,6 +14,8 @@ public final class Memory {
     private final Map<Key<?>, Entry> entries = new LinkedHashMap<>();
     private final Trace trace;
     private long now;
+    /** No entry runs out before this tick. */
+    private long nextExpiry = Long.MAX_VALUE;
 
     public Memory(Trace trace) {
         this.trace = trace;
@@ -21,6 +24,10 @@ public final class Memory {
     /** Called by the agent at the start of each tick. Forgets entries whose lifetime or expiry ran out. */
     public void advance(long tick) {
         now = tick;
+        if (now < nextExpiry) {
+            return;
+        }
+        nextExpiry = Long.MAX_VALUE;
         Iterator<Map.Entry<Key<?>, Entry>> it = entries.entrySet()
             .iterator();
         while (it.hasNext()) {
@@ -31,7 +38,18 @@ public final class Memory {
             if (lifetime > 0 && now - e.getValue().writtenAt >= lifetime || expiresAt >= 0 && now >= expiresAt) {
                 it.remove();
                 trace.memoryForgotten(e.getKey(), now - e.getValue().writtenAt);
+            } else {
+                expect(e.getKey(), e.getValue());
             }
+        }
+    }
+
+    private void expect(Key<?> key, Entry entry) {
+        if (key.lifetime() > 0) {
+            nextExpiry = Math.min(nextExpiry, entry.writtenAt + key.lifetime());
+        }
+        if (entry.expiresAt >= 0) {
+            nextExpiry = Math.min(nextExpiry, entry.expiresAt);
         }
     }
 
@@ -73,12 +91,14 @@ public final class Memory {
             if (key.persistence() == Persistence.PERSIST) {
                 requireUniquePersistedName(key);
             }
-            entries.put(key, new Entry(value, now));
+            entry = new Entry(value, now);
+            entries.put(key, entry);
         } else {
             entry.value = value;
             entry.writtenAt = now;
             entry.expiresAt = -1;
         }
+        expect(key, entry);
         trace.memoryWritten(key, value);
     }
 
@@ -89,7 +109,9 @@ public final class Memory {
     public <T> void setFor(Key<T> key, T value, long ticks) {
         set(key, value);
         if (value != null) {
-            entries.get(key).expiresAt = now + Math.max(1, ticks);
+            Entry entry = entries.get(key);
+            entry.expiresAt = now + Math.max(1, ticks);
+            expect(key, entry);
         }
     }
 
@@ -115,6 +137,19 @@ public final class Memory {
     public long age(Key<?> key) {
         Entry entry = entries.get(key);
         return entry == null ? Long.MAX_VALUE : now - entry.writtenAt;
+    }
+
+    /** Drops the entries whose values match. */
+    public void removeIf(Predicate<Object> gone) {
+        Iterator<Map.Entry<Key<?>, Entry>> it = entries.entrySet()
+            .iterator();
+        while (it.hasNext()) {
+            Map.Entry<Key<?>, Entry> e = it.next();
+            if (gone.test(e.getValue().value)) {
+                it.remove();
+                trace.memoryWritten(e.getKey(), null);
+            }
+        }
     }
 
     /** Drops every entry that isn't persisted, as after a reload. */

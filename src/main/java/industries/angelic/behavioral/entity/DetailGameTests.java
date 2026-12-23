@@ -425,4 +425,130 @@ public final class DetailGameTests {
             })
             .succeed();
     }
+
+    @GameTest(timeout = 400, description = "over budget, mobs behind the player think least and close ones as before")
+    public static void loadIsTradedByNotice(TestContext t) {
+        EntityCow close = cow(t);
+        EntityCow ahead = t.spawn(EntityCow::new, 0, 18);
+        EntityCow behind = t.spawn(EntityCow::new, 0, -18);
+        TestPlayer player = t.player("Watcher", 0, 3);
+        double budget = Detail.budgetMillis;
+        t.onEnd(() -> Detail.budgetMillis = budget);
+        // Looking south, toward positive z.
+        player.entity().rotationYaw = player.entity().rotationYawHead = 0;
+        t.sequence()
+            .then(() -> Detail.budgetMillis = 1e-6)
+            .waitUntil("the load is at its most", () -> Detail.load() == Detail.MAX_LOAD, 200)
+            .waitTicks(25)
+            .then(() -> {
+                Detail one = t.brain(close)
+                    .detail();
+                Detail two = t.brain(ahead)
+                    .detail();
+                Detail three = t.brain(behind)
+                    .detail();
+                t.check(
+                    one == Detail.FULL && two != Detail.FULL && three == Detail.FAR,
+                    one + " close, " + two + " ahead, " + three + " behind");
+                Detail.budgetMillis = budget;
+            })
+            .waitUntil("the load is gone", () -> Detail.load() == 1, 200)
+            .waitTicks(25)
+            .then(
+                () -> {
+                    t.check(
+                        t.brain(ahead)
+                            .detail() == Detail.FULL,
+                        "ahead, it is still " + t.brain(ahead)
+                            .detail());
+                })
+            .succeed();
+    }
+
+    @GameTest(
+        timeout = 300,
+        description = "a mob standing 60 blocks off rests between its thoughts, but not while pushed")
+    public static void standingMobsRest(TestContext t) {
+        t.levelsOfDetail();
+        EntityCow cow = Hosts
+            .drive(
+                t.spawn(EntityCow::new, 0, 0),
+                Behavior
+                    .<EntityCow>builder(
+                        Nodes.action("stand", p -> new industries.angelic.behavioral.entity.act.Idle<>(p, 1000, 1001)))
+                    .build())
+            .entity();
+        t.player("Watcher", 60, 0);
+        UpdateCounter updates = counter(t, cow);
+        int[] mark = new int[1];
+        t.sequence()
+            .waitTicks(30)
+            .then(() -> mark[0] = updates.count)
+            .waitTicks(40)
+            .then(() -> {
+                int n = updates.count - mark[0];
+                t.check(n >= 9 && n <= 12, "standing, it updated " + n + " times in 40 ticks, not about 10");
+                cow.motionX = 0.3;
+                mark[0] = updates.count;
+            })
+            .waitTicks(3)
+            .then(() -> t.check(updates.count - mark[0] >= 2, "pushed, it stood still"))
+            .succeed();
+    }
+
+    @GameTest(timeout = 60, description = "a boat still stops a mob, and is no obstacle once gone")
+    public static void boatsStopMobs(TestContext t) {
+        EntityCow cow = t.spawn(EntityCow::new, 0, 0);
+        net.minecraft.util.AxisAlignedBB ahead = cow.boundingBox.copy()
+            .offset(1.5, 0.1, 0);
+        int before = t.world()
+            .getCollidingBoundingBoxes(cow, ahead)
+            .size();
+        net.minecraft.entity.item.EntityBoat boat = new net.minecraft.entity.item.EntityBoat(t.world());
+        boat.setPosition(cow.posX + 1.5, cow.posY + 0.5, cow.posZ);
+        t.world()
+            .spawnEntityInWorld(boat);
+        t.check(
+            t.world()
+                .getCollidingBoundingBoxes(cow, ahead)
+                .size() == before + 1,
+            "the boat isn't in the way");
+        boat.setDead();
+        t.sequence()
+            .waitTicks(2)
+            .then(
+                () -> t.check(
+                    t.world()
+                        .getCollidingBoundingBoxes(cow, ahead)
+                        .size() == before,
+                    "something is still in the way"))
+            .succeed();
+    }
+
+    @GameTest(timeout = 60, description = "a search by class finds what the chunks hold, and nothing that left")
+    public static void searchesByClassAgree(TestContext t) {
+        EntityCow cow = t.spawn(EntityCow::new, 0, 0);
+        EntityCow far = t.spawn(EntityCow::new, 9, 0);
+        net.minecraft.util.AxisAlignedBB box = cow.boundingBox.expand(3, 3, 3);
+        t.check(
+            t.world()
+                .getEntitiesWithinAABB(net.minecraft.entity.passive.EntityAnimal.class, box)
+                .equals(java.util.Collections.singletonList(cow)),
+            "it didn't find the one cow");
+        t.check(
+            t.world()
+                .getEntitiesWithinAABB(net.minecraft.entity.passive.EntityPig.class, box)
+                .isEmpty(),
+            "it found a pig");
+        cow.setDead();
+        t.sequence()
+            .waitTicks(2)
+            .then(
+                () -> t.check(
+                    t.world()
+                        .getEntitiesWithinAABB(EntityCow.class, box.expand(12, 3, 3))
+                        .equals(java.util.Collections.singletonList(far)),
+                    "it didn't find just the other cow"))
+            .succeed();
+    }
 }

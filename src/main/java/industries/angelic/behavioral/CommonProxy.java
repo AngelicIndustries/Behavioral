@@ -99,6 +99,9 @@ public class CommonProxy {
         FMLCommonHandler.instance()
             .bus()
             .register(new PoseService());
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new industries.angelic.behavioral.entity.Detail.Clock());
         MinecraftForge.EVENT_BUS.register(new EventRouter());
         MinecraftForge.EVENT_BUS.register(new TestPlayer.Events());
         FMLCommonHandler.instance()

@@ -41,7 +41,9 @@ final class BlockBoxes {
                     chunk = world.blockExists(x, 64, z) ? world.getChunkFromChunkCoords(x >> 4, chunkZ) : null;
                 }
                 if (chunk == null) continue;
-                for (int y = minY; y < maxY; y++) {
+                // Over the highest solid block or liquid there is at most something thin on it, as a carpet.
+                int top = Math.min(maxY, chunk.getPrecipitationHeight(x & 15, z & 15) + 1);
+                for (int y = minY; y < top; y++) {
                     Block block = chunk.getBlock(x & 15, y, z & 15);
                     if (block.getMaterial() == Material.air) continue;
                     int before = out.size();
