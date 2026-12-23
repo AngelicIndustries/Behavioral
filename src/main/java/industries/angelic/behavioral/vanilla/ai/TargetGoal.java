@@ -127,8 +127,7 @@ public abstract class TargetGoal<E extends EntityCreature> extends Goal<E> {
             .getRNG()
             .nextInt(5);
         PathMover probe = new PathMover(nav);
-        probe.tryMoveTo(agent, path(), target, 1.0);
-        Path path = probe.path();
+        Path path = probe.pathNow(agent, path(), target.posX, target.boundingBox.minY, target.posZ);
         if (path == null) {
             return false;
         }

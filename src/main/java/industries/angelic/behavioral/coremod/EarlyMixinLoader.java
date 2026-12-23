@@ -42,6 +42,7 @@ public class EarlyMixinLoader implements IEarlyMixinLoader, IFMLLoadingPlugin {
                 "minecraft.AccessorEntityWither",
                 "minecraft.MixinChunk",
                 "minecraft.MixinEntity",
+                "minecraft.MixinEntityAIAvoidEntity",
                 "minecraft.MixinEntityEnderman",
                 "minecraft.MixinEntityLiving",
                 "minecraft.MixinEntityLivingBase",

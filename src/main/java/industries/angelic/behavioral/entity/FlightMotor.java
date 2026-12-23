@@ -10,6 +10,7 @@ import net.minecraft.util.MathHelper;
 import industries.angelic.behavioral.core.motion.Angles;
 import industries.angelic.behavioral.core.motion.Move;
 import industries.angelic.behavioral.core.motion.WalkProfile;
+import industries.angelic.behavioral.entity.body.WingFlight;
 
 /**
  * The single writer of a flyer's motion and yaw, flying as modern flyers do: each tick it pushes the body toward
@@ -51,22 +52,40 @@ public final class FlightMotor implements Motor {
                 MathHelper.floor_double(body.posZ));
             drag = below.slipperiness * 0.91F;
         }
+        travel(body, drag, .98);
+        MobLocomotion.updateHorizontalGait(body);
+    }
+
+    /** Apply one flight step with species-specific drag. The caller owns its gait and any swimming physics. */
+    public static void travel(EntityLivingBase body, double horizontalDrag, double verticalDrag) {
+        if (body instanceof EntityLiving && !WingFlight.prepare((EntityLiving) body)) {
+            // A flyer without a walking mode still settles on the floor.
+            body.motionY = Math.min(-.08, body.motionY - .08);
+            body.fallDistance = 0;
+        }
         body.moveEntity(body.motionX, body.motionY, body.motionZ);
-        body.motionX *= drag;
-        body.motionY *= 0.98D;
-        body.motionZ *= drag;
-        body.prevLimbSwingAmount = body.limbSwingAmount;
-        double dx = body.posX - body.prevPosX;
-        double dz = body.posZ - body.prevPosZ;
-        float swing = Math.min(1.0F, MathHelper.sqrt_double(dx * dx + dz * dz) * 4.0F);
-        body.limbSwingAmount += (swing - body.limbSwingAmount) * 0.4F;
-        body.limbSwing += body.limbSwingAmount;
+        body.motionX *= horizontalDrag;
+        body.motionY *= verticalDrag;
+        body.motionZ *= horizontalDrag;
     }
 
     @Override
     public void commit(Move move) {
         rest();
         if (move == null) {
+            return;
+        }
+        if (!WingFlight.canFly(body)) {
+            // Still face the destination so the mob can turn away from an obstruction.
+            if (move.hasFacing()) turn(move.facingYaw());
+            else if (move.isTowardPoint()) turn(move.yawFrom(body.posX, body.posZ));
+            if (body.onGround && move.isTowardPoint() && move.speed() > 0 && !move.isArriving()) {
+                // Flight-only motors can shuffle out of a narrow passage.
+                double dx = move.x() - body.posX, dz = move.z() - body.posZ;
+                double gain = .045 / Math.max(1, Math.hypot(dx, dz));
+                body.motionX += dx * gain;
+                body.motionZ += dz * gain;
+            }
             return;
         }
         // A jump only matters in water or on the ground, where the body moves as vanilla's does: floating up.

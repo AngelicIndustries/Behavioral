@@ -78,7 +78,7 @@ public final class Controls {
     }
 
     /**
-     * {@code PathNavigation}: paths found at once, a long body's over the next few ticks, and followed every tick. As
+     * {@code PathNavigation}: paths planned in slices and followed every tick. As
      * in modern versions, asking again for the block the path already heads to keeps the path, so goals can call
      * {@code moveTo} every tick. While its profile is {@link NavProfile#direct() direct} it sets the wanted position
      * instead and is always done, as {@code DirectPathNavigator}; when the profile switches, the path is dropped, as
@@ -229,7 +229,7 @@ public final class Controls {
         }
 
         /**
-         * Whether its last {@code moveTo} found no path at all. A long body's search runs in slices, its {@code moveTo}
+         * Whether its last {@code moveTo} found no path at all. A search runs in slices, with {@code moveTo}
          * true while it lasts, so this is how its goals learn it found none, a tick or more later.
          */
         public boolean failed() {
@@ -285,7 +285,8 @@ public final class Controls {
                 move = move.planned();
             }
             if (move == null && mover.noPath()) {
-                if (last != null) arrivedAt = target;
+                if (mover.failed()) searched(false, agent.host().worldObj.getTotalWorldTime());
+                else if (last != null) arrivedAt = target;
                 move = last == null ? null : last.arriving();
                 last = null;
                 return move;

@@ -52,7 +52,7 @@ brain's slowest one. A brain's first tick also loads and compiles its classes, s
 golem re-planning toward a target it couldn't reach peaked at 9.4 ms on tick 1, then ran at about 0.1 ms a tick.
 Later peaks are real work. With every vanilla port and the bridges on in the pack (29 brains, 1.75 ms a tick
 together), the largest were a bridged spider pig's own AI at 15.4 ms and a ported villager at 9.6 ms, most likely
-one of the at-once path searches vanilla-style goals make, which the search budget charges but can't spread.
+a synchronous path search in the old vanilla-style goals.
 Those were measured before the search cache, which cut such searches by 30 percent for walkers and 60 for
 golem-sized bodies.
 
@@ -257,8 +257,11 @@ water, lava, step up 1, drop 3), sized to the body, and can also climb walls and
 `Free` moves in 3D through air or water; `Either` is amphibious and can dive. Searches run in slices of a few
 hundred nodes per tick, within the world's search budget (`pathNodesPerTick`, 4000 by default): when a crowd
 searches at once, the allowance is split among the searches and the longest-waiting go first, so they take turns
-whatever order the world ticks them in. `Navigator.searchNow` finishes one at once where vanilla goals expect that,
-and is charged to the budget afterwards. Each search keeps a cache that reads every cell from the world once and
+whatever order the world ticks them in. `PathMover.tryMoveTo` accepts a pending route. A short route can be
+ready immediately. Keep calling `update` to resume longer searches, and check `failed()` for a delayed failure.
+Repeated requests for the same destination preserve the search. Use `pathNow` or `Navigator.searchNow` only
+when a caller must inspect a path immediately. These probes run synchronously and charge the budget afterwards.
+Each search keeps a cache that reads every cell from the world once and
 remembers whether a body fits and stands at a position, since a search asks that of a position from each of its
 neighbours: a 2000-node search in a real world takes about 1.9 ms for a walker and 2.8 ms for a golem-sized body.
 The navigator a mob follows a path with is in its `following` memory, for goals that act on the path ahead

@@ -12,6 +12,7 @@ import net.minecraft.util.Vec3;
 
 import industries.angelic.behavioral.core.Agent;
 import industries.angelic.behavioral.core.nav.Mobility;
+import industries.angelic.behavioral.core.nav.Path;
 import industries.angelic.behavioral.entity.nav.NavProfile;
 import industries.angelic.behavioral.entity.nav.WorldTerrain;
 
@@ -72,10 +73,8 @@ public class AvoidEntity<E extends EntityCreature> extends MoverGoal<E> {
             < closest.getDistanceSqToEntity(entity)) {
             return false;
         }
-        return mover.tryMoveTo(agent, path(), refuge.xCoord + 0.5, refuge.yCoord, refuge.zCoord + 0.5, farSpeed)
-            && mover.path() != null
-            && mover.path()
-                .isComplete();
+        Path escape = mover.pathNow(agent, path(), refuge.xCoord + .5, refuge.yCoord, refuge.zCoord + .5);
+        return escape != null && escape.isComplete();
     }
 
     /** The spot moved to the nearest height within 7 blocks that the body can stand at, or null if there is none. */

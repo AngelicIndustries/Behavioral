@@ -31,7 +31,7 @@ public final class PathSearch implements Search {
     private final int startZ;
     private final NodeMap nodes = new NodeMap();
     /** The open list: a binary heap ordered by f, then h, that knows where each node sits for decrease-key. */
-    private Node[] heap = new Node[256];
+    private Node[] heap = new Node[32];
     private int heapSize;
     private final Mobility.Neighbors relax = this::relax;
     private Node current;
@@ -281,8 +281,8 @@ public final class PathSearch implements Search {
     /** Nodes by packed position, without boxing: open addressing with linear probing. */
     private static final class NodeMap {
 
-        private long[] keys = new long[1024];
-        private Node[] values = new Node[1024];
+        private long[] keys = new long[128];
+        private Node[] values = new Node[128];
         private int size;
 
         Node get(long key) {

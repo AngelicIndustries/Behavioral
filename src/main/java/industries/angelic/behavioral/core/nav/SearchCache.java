@@ -13,7 +13,7 @@ public final class SearchCache implements Terrain {
     private static final Cell[] CELLS = Cell.values();
 
     private final Terrain terrain;
-    private final LongByteMap cells = new LongByteMap(4096);
+    private final LongByteMap cells = new LongByteMap(128);
     private final Map<Object, LongByteMap> memos = new IdentityHashMap<>();
     private Object lastOwner;
     private LongByteMap lastMemo;
@@ -72,7 +72,7 @@ public final class SearchCache implements Terrain {
                 if (!create) {
                     return null;
                 }
-                memo = new LongByteMap(1024);
+                memo = new LongByteMap(64);
                 memos.put(owner, memo);
             }
             lastOwner = owner;

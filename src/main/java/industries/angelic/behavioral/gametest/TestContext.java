@@ -118,13 +118,35 @@ public final class TestContext {
         if (vanilla) {
             Hosts.keepVanilla(entity);
         }
-        world.spawnEntityInWorld(entity);
+        int first = world.loadedEntityList.size();
+        if (!world.spawnEntityInWorld(entity)) {
+            entity = substitute(entity, first);
+            entity.func_110163_bv();
+            if (vanilla) Hosts.keepVanilla(entity);
+        }
         Brain<?> brain = Hosts.brainOf(entity);
         if (brain != null) {
             brain.startRecording();
         }
         spawned.add(entity);
         return entity;
+    }
+
+    // Join listeners may synchronously replace a mob. Only accept a new, compatible
+    // entity at the requested spot. A rejected spawn must fail before the first tick.
+    @SuppressWarnings("unchecked")
+    private <E extends EntityLiving> E substitute(E original, int first) {
+        for (int i = first; i < world.loadedEntityList.size(); i++) {
+            Object other = world.loadedEntityList.get(i);
+            if (original.getClass()
+                .isInstance(other) && other != original) {
+                E candidate = (E) other;
+                if (candidate.isEntityAlive() && candidate.getDistanceSqToEntity(original) < 1e-6) return candidate;
+            }
+        }
+        throw new GameTestFailure(
+            "Spawn rejected for " + original.getClass()
+                .getName());
     }
 
     /** A scripted survival player standing on the floor. */

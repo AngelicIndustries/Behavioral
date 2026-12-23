@@ -97,7 +97,13 @@ public final class Doors {
 
         private static BlockDoor doorAt(EntityLiving entity, int x, int y, int z) {
             Block block = entity.worldObj.getBlock(x, y, z);
-            return block != Blocks.wooden_door ? null : (BlockDoor) block;
+            if (block == Blocks.wooden_door) return (BlockDoor) block;
+            if (block instanceof BlockDoor && block.getMaterial() == net.minecraft.block.material.Material.wood
+                && block.getClass()
+                    .getName()
+                    .equals("ganymedes01.etfuturum.blocks.BaseDoor"))
+                return (BlockDoor) block;
+            return null;
         }
     }
 

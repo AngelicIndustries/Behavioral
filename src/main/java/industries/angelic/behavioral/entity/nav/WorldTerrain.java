@@ -11,6 +11,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.world.World;
 
 import industries.angelic.behavioral.core.nav.Cell;
+import industries.angelic.behavioral.core.nav.SearchCache;
 import industries.angelic.behavioral.core.nav.Terrain;
 import industries.angelic.behavioral.core.nav.Voxel;
 
@@ -22,24 +23,39 @@ import industries.angelic.behavioral.core.nav.Voxel;
 public final class WorldTerrain implements Terrain {
 
     private final World world;
-    private final Map<Long, Cell> cells = new HashMap<>();
+    private final Map<Long, Cell> cells;
 
     public WorldTerrain(World world) {
+        this(world, new HashMap<>());
+    }
+
+    private WorldTerrain(World world, Map<Long, Cell> cells) {
         this.world = world;
+        this.cells = cells;
+    }
+
+    /** PathSearch and TurningSearch already use SearchCache. Keep a single copy of each cell. */
+    static Terrain forSearch(World world) {
+        return SearchCache.of(new WorldTerrain(world, null));
     }
 
     @Override
     public Cell cell(int x, int y, int z) {
-        if (y < 0 || y > 255) {
+        if (y < 0 || y > maxY()) {
             return y < 0 ? Cell.SOLID : Cell.OPEN;
         }
+        if (cells == null) return read(x, y, z);
         long key = Voxel.pack(x, y, z);
         Cell cell = cells.get(key);
         if (cell == null) {
-            cell = world.blockExists(x, y, z) ? classify(world, x, y, z) : Cell.SOLID;
+            cell = read(x, y, z);
             cells.put(key, cell);
         }
         return cell;
+    }
+
+    private Cell read(int x, int y, int z) {
+        return world.blockExists(x, y, z) ? classify(world, x, y, z) : Cell.SOLID;
     }
 
     @Override

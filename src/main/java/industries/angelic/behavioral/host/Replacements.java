@@ -76,6 +76,7 @@ public final class Replacements {
      * one if that is a mod's own mob.
      */
     public static Behavior<?> forClass(Class<?> type) {
+        type = replacementType(type);
         Replacement<?> replacement = BY_CLASS.get(type);
         for (Class<?> parent = type.getSuperclass(); replacement == null
             && parent != null; parent = parent.getSuperclass()) {
@@ -88,6 +89,16 @@ public final class Replacements {
             }
         }
         return replacement != null && replacement.enabled ? replacement.behavior : null;
+    }
+
+    // Et Futurum swaps every vanilla snowman at spawn for this shearable subclass.
+    // It inherits vanilla AI, so the same switch must control both forms.
+    static Class<?> replacementType(Class<?> type) {
+        if (type.getName()
+            .equals("ganymedes01.etfuturum.entities.EntityNewSnowGolem")
+            && type.getSuperclass() == net.minecraft.entity.monster.EntitySnowman.class
+            && !BY_CLASS.containsKey(type)) return type.getSuperclass();
+        return type;
     }
 
     public static Replacement<?> named(String name) {

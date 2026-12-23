@@ -10,10 +10,9 @@ import industries.angelic.behavioral.entity.nav.NavProfile;
 import industries.angelic.behavioral.entity.nav.Navigator;
 
 /**
- * Vanilla's {@code PathNavigate} for a goal: searches at once like {@code tryMoveToXYZ}, "has no path" once the end
- * is reached or nothing was found, and turns the path into move requests at the speed given. A long body's search,
- * which checks its whole outline at every pose, runs in slices instead, as the world's budget grants: it counts as a
- * path while it lasts, and {@link #failed} tells once it found none.
+ * Vanilla-style movement. A pending route counts as active. A goal can keep requesting
+ * the same destination without restarting its search. Use pathNow only for a probe
+ * whose result the caller inspects immediately.
  */
 public final class PathMover {
 
@@ -32,17 +31,14 @@ public final class PathMover {
 
     public boolean tryMoveTo(Agent<? extends EntityLiving> agent, String source, double x, double y, double z,
         double speed) {
-        this.speed = (float) speed;
-        navigator.goTo(x, y, z, ARRIVAL);
-        return search(agent, source);
+        return tryMoveTo(agent, source, x, y, z, speed, Float.NaN);
     }
 
     /** Paths to a point, arriving facing a way (Minecraft yaw) if the profile {@link NavProfile#turning turns}. */
     public boolean tryMoveTo(Agent<? extends EntityLiving> agent, String source, double x, double y, double z,
         double speed, float yaw) {
         this.speed = (float) speed;
-        navigator.goTo(x, y, z, ARRIVAL, yaw);
-        return search(agent, source);
+        return navigator.request(agent, source, x, y, z, ARRIVAL, yaw);
     }
 
     /** The path to a point, searched for at once however long the body, or null; for {@code createPath}. */
@@ -50,10 +46,6 @@ public final class PathMover {
         navigator.goTo(x, y, z, ARRIVAL);
         navigator.searchNow(agent, source);
         return navigator.path();
-    }
-
-    private boolean search(Agent<? extends EntityLiving> agent, String source) {
-        return navigator.slices(agent.host()) || navigator.searchNow(agent, source) && !noPath();
     }
 
     /** Whether its last search found no path at all. */

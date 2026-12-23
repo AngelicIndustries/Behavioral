@@ -95,6 +95,8 @@ public final class Navigator {
     /** The height the search aims for, which a sinking body takes down to the floor. */
     private double searchY;
     private Search search;
+    private GroundRoutes.Plan plan;
+    private PathFollower.Lookahead firstStep;
     /** Which way the body should face at the goal, Minecraft yaw, or NaN for any way; for turning profiles. */
     private float goalYaw = Float.NaN;
     /** At the goal at the end of its path but not yet facing the way asked: it turns there. */
@@ -110,6 +112,7 @@ public final class Navigator {
     private int ticks;
     private int searchedAt;
     private int waited;
+    private long steppedAt = Long.MIN_VALUE;
 
     public Navigator(NavProfile profile) {
         this.profile = profile;
@@ -176,12 +179,40 @@ public final class Navigator {
 
     public void stop() {
         state = State.IDLE;
+        waited = 0;
         search = null;
+        plan = null;
+        firstStep = null;
         follower = null;
         searchPending = false;
         turningToFace = false;
         goal = null;
         followed = null;
+    }
+
+    /**
+     * Accept a movement request. Short routes can answer immediately. Longer ones keep the
+     * same search and terrain cache until update finishes them, even if a goal asks every tick.
+     */
+    public boolean request(Agent<? extends EntityLiving> agent, String source, double x, double y, double z,
+        double radius, float yaw) {
+        if (isActive() && followed == null && within == radius && Float.compare(goalYaw, yaw) == 0) {
+            if (goalX == x && goalY == y && goalZ == z) return true;
+            // Small corrections from a moving target should not discard a partly explored detour.
+            if (state == State.SEARCHING && Voxel.block(goalX) == Voxel.block(x)
+                && Voxel.block(goalY) == Voxel.block(y)
+                && Voxel.block(goalZ) == Voxel.block(z)) return true;
+        }
+        goTo(x, y, z, radius, yaw);
+        EntityLiving body = agent.host();
+        if (profile.plainWalker() && !agent.memory()
+            .get(AVOID_SUN, false)
+            && !agent.memory()
+                .get(DOORS_SHUT, false)) {
+            plan = GroundRoutes.request(body, profile, x, y, z, radius);
+        }
+        if (!slices(body) && step(agent) != PathSearch.State.SEARCHING) finishSearch(agent, source, body);
+        return isActive();
     }
 
     /**
@@ -212,8 +243,7 @@ public final class Navigator {
     }
 
     /**
-     * Whether its searches run in slices even when asked for at once: a long body's, which checks its whole outline at
-     * every pose, costs too much to finish in one tick.
+     * Whether to wait for update before the first slice. Long bodies check their whole outline at each pose.
      */
     public boolean slices(EntityLiving body) {
         return profile.active(body)
@@ -233,6 +263,8 @@ public final class Navigator {
     private void begin() {
         attempts = 0;
         search = null;
+        plan = null;
+        firstStep = null;
         // A long body goes on along the path it has until the new one is found, over the ticks its search takes,
         // rather than stopping at every new goal.
         searchPending = follower != null && follower.path()
@@ -258,6 +290,7 @@ public final class Navigator {
         if ((there || passedGoal(body)) && facesGoal(body)) {
             follower = null;
             search = null;
+            plan = null;
             turningToFace = false;
             state = State.ARRIVED;
             return state;
@@ -281,22 +314,25 @@ public final class Navigator {
             // Only an entity moving away makes these search again, through retarget.
             return state;
         }
-        if (search == null && (follower == null || searchPending)) {
-            searchPending = false;
-            startSearch(agent);
-        }
-        if (search != null && step(body) != PathSearch.State.SEARCHING) {
+        if ((search != null || follower == null || searchPending) && step(agent) != PathSearch.State.SEARCHING) {
             finishSearch(agent, source, body);
         }
-        if (follower != null && !follower
-            .update(new WorldTerrain(body.worldObj), body.posX, body.boundingBox.minY, body.posZ, body.rotationYaw)) {
+        PathFollower.Lookahead first = firstStep;
+        firstStep = null;
+        if (follower != null && !follower.update(
+            new WorldTerrain(body.worldObj),
+            body.posX,
+            body.boundingBox.minY,
+            body.posZ,
+            body.rotationYaw,
+            first != null && steppedAt == body.worldObj.getTotalWorldTime() ? first : null)) {
             boolean stuck = follower.isStuck();
             boolean complete = follower.path()
                 .isComplete();
             int most = follower.path()
                 .hasPoses() ? MAX_POSE_ATTEMPTS : MAX_ATTEMPTS;
             follower = null;
-            if (search != null) {
+            if (search != null || searchPending) {
                 // The old path, followed while the new one is searched for, ran out: the new search decides.
                 return state;
             }
@@ -382,6 +418,7 @@ public final class Navigator {
             state = State.FAILED;
             follower = null;
             search = null;
+            plan = null;
             return false;
         }
         double dx = followed.posX - goalX;
@@ -396,15 +433,40 @@ public final class Navigator {
             goal = Goal.near(goalX, goalY, goalZ, within);
             attempts = 0;
             state = follower != null ? State.MOVING : State.SEARCHING;
-            startSearch(agent);
+            searchPending = true;
         }
         return true;
     }
 
     /** Advances the search by what the world's budget grants it this tick. */
-    private PathSearch.State step(EntityLiving body) {
+    private PathSearch.State step(Agent<? extends EntityLiving> agent) {
+        EntityLiving body = agent.host();
         SearchBudget budget = SearchBudgets.of(body.worldObj);
         long now = body.worldObj.getTotalWorldTime();
+        // A move request and its first update normally happen in the same tick.
+        if (steppedAt == now) return PathSearch.State.SEARCHING;
+        steppedAt = now;
+        if (plan != null) {
+            // A queued walker can be displaced before the first grant. Rebase it separately.
+            if (search == null && (!plan.matches(body, profile) || agent.memory()
+                .get(AVOID_SUN, false)
+                || agent.memory()
+                    .get(DOORS_SHUT, false)))
+                plan = null;
+            else {
+                if (search == null && plan.search != null) {
+                    search = plan.search;
+                    searchMobility = plan.mobility;
+                    goal = plan.goal;
+                    searchY = plan.y;
+                    searchedAt = ticks;
+                }
+                if (search != null && search.isDone()) return search.state();
+                if (plan.steppedAt == now) return PathSearch.State.SEARCHING;
+                plan.steppedAt = now;
+                waited = plan.waited;
+            }
+        }
         int granted = budget.grant(
             now,
             profile.active(body)
@@ -412,7 +474,21 @@ public final class Navigator {
             waited);
         if (granted == 0) {
             waited++;
-            return search.state();
+            if (plan != null) plan.waited = waited;
+            return PathSearch.State.SEARCHING;
+        }
+        // A queued request needs only its goal. Allocate the frontier and inspect the
+        // starting cell once we can actually expand it, from the body's current position.
+        if (search == null) {
+            searchPending = false;
+            startSearch(agent);
+        }
+        if (plan != null) {
+            plan.search = search;
+            plan.mobility = searchMobility;
+            plan.goal = goal;
+            plan.y = searchY;
+            plan.waited = 0;
         }
         waited = 0;
         int before = search.expanded();
@@ -429,7 +505,7 @@ public final class Navigator {
 
     private void startSearch(Agent<? extends EntityLiving> agent) {
         EntityLiving body = agent.host();
-        WorldTerrain terrain = new WorldTerrain(body.worldObj);
+        Terrain terrain = WorldTerrain.forSearch(body.worldObj);
         NavProfile active = profile.active(body);
         boolean avoidSun = agent.memory()
             .get(AVOID_SUN, false);
@@ -536,16 +612,20 @@ public final class Navigator {
 
     private void finishSearch(Agent<? extends EntityLiving> agent, String source, EntityLiving body) {
         Search done = search;
+        firstStep = plan == null ? null : plan.firstStep(body.worldObj.getTotalWorldTime());
         search = null;
+        plan = null;
         Path found = done.path();
-        agent.trace()
-            .decision(
-                source,
-                String.format(
-                    Locale.ROOT,
-                    "path %s after %d nodes",
-                    found == null ? "not found" : found.toString(),
-                    done.expanded()));
+        if (agent.trace()
+            .enabled())
+            agent.trace()
+                .decision(
+                    source,
+                    String.format(
+                        Locale.ROOT,
+                        "path %s after %d nodes",
+                        found == null ? "not found" : found.toString(),
+                        done.expanded()));
         if (found == null || found.length() < 2) {
             follower = null;
             state = found != null && found.isComplete() ? State.ARRIVED

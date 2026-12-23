@@ -86,7 +86,7 @@ public final class Hosts {
         int count = 0;
         for (WorldServer world : MinecraftServer.getServer().worldServers) {
             for (Object o : world.loadedEntityList) {
-                if (o == null || o.getClass() != type || o instanceof BehavioralHost) {
+                if (o == null || Replacements.replacementType(o.getClass()) != type || o instanceof BehavioralHost) {
                     continue;
                 }
                 BrainSlot slot = (BrainSlot) o;

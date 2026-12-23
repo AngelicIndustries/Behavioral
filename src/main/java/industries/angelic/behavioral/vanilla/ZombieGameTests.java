@@ -43,6 +43,9 @@ public final class ZombieGameTests {
         Hosts.setNoAI(golem, true);
         EntityZombie zombie = t.spawn(EntityZombie::new, 4, 0);
         zombie.setCurrentItemOrArmor(4, new net.minecraft.item.ItemStack(net.minecraft.init.Items.diamond_helmet));
+        // Keep vanilla's random refuge choices reproducible across mod lists and test order.
+        zombie.getRNG()
+            .setSeed(0L);
         // What a mod would add when the zombie joins the world.
         zombie.tasks.addTask(
             1,

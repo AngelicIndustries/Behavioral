@@ -156,6 +156,12 @@ public final class Injected {
             EntityAITasks.EntityAITaskEntry entry = (EntityAITasks.EntityAITaskEntry) o;
             EntityAIBase action = entry.action;
             Class<?> type = action.getClass();
+            // Et Futurum substitutes its door goal on join. That goal reads the
+            // vanilla navigator, which has no path when Behavioral is walking.
+            if (type.getName()
+                .equals("ganymedes01.etfuturum.entities.ai.EntityAIOpenCustomDoor")
+                && ported.containsKey(net.minecraft.entity.ai.EntityAIOpenDoor.class))
+                type = net.minecraft.entity.ai.EntityAIOpenDoor.class;
             present.merge(type, 1, Integer::sum);
             int share = Math.max(vanilla.getOrDefault(type, 0), ported.getOrDefault(type, 0));
             if (covered.getOrDefault(type, 0) < share) {

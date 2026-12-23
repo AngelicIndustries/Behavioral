@@ -67,6 +67,10 @@ public final class NavProfile {
         this.body = body;
     }
 
+    boolean plainWalker() {
+        return mobility instanceof Ground && body == Body.NONE && when == null && !avoidSun && !direct;
+    }
+
     public static NavProfile of(Mobility mobility) {
         return WALKER.with(mobility);
     }

@@ -35,8 +35,54 @@ Behavior.builder(tree)
   there, and can turn and go straight to a point; the colossoteus picks only such spots to roam to.
 * **Guards:** `.body(shape, Guard.TURNS)` keeps only some. Segmented bodies that trail their head's path, such as a
   `SegmentedBody`, aren't rigid and need no shape.
-* **Animation** isn't guarded: parts an animation swings, such as a fin or a jaw, move without asking.
+* Use `FoldingParts` for wings or fins that can fold against the body when blocked.
 * **Tests:** `-PgameTests=bodyclearance`.
+
+## Folding wings and fins
+
+Give each mob its own `FoldingParts` instance. Describe the room needed for a full stroke in a
+`BodyShape`. Call `add` once per wing and `also` for more boxes on that wing. Use the same order
+every tick, even after the wings fold. Keep these boxes separate from the movement shape.
+
+```java
+// Construct once per mob. Keep each obstructed wing tucked for at least six ticks.
+FoldingParts<MyMob> wings = new FoldingParts<>(openWings, 6);
+// On the server, each set bit asks the corresponding wing to fold.
+long folded = wings.applyAsLong(mob, pose);
+```
+
+Synchronize the mask and ease each wing toward its requested pose. Use that same pose for its hit
+targets. For purely visual wings, the client can run the check once per tick without sending packets.
+A blocked wing leaves the body free to move out of a tight spot.
+
+## Room for flight
+
+Register the minimum open stroke once during initialization, including both wings even on the ground.
+
+```java
+Predicate<MyBird> canFly = WingFlight.register(MyBird::openStroke, MyBird.class);
+```
+
+Use the same shape format as `FoldingParts`. Leave out the low part of the downstroke so a flat floor
+allows takeoff. Either blocked wing prevents lift. Four clear ticks let the wings open again.
+`FlightMotor` checks registered flyers automatically. For a mob that also walks, check
+`canFly.test(mob)` when taking off and before flight travel, then use ground travel if blocked.
+Use `FlightMotor.travel(mob, horizontalDrag, verticalDrag)` for powered flight with custom drag.
+It checks the turn and sweeps each open wing through the proposed step. A wall stops the inward
+component of motion while the mob can still move along the wall or back away. Place each wing by
+`pose.yaw` so the check can try intermediate headings. A rejected turn does not start the fold timer.
+If the mob moves itself, call `WingFlight.prepare(mob)` immediately before moving and use the
+adjusted motion. A false result means the current stroke is blocked and lift must stop.
+
+The server setting `general.requireWingSpace` defaults to true. Unregistered flyers are unaffected.
+
+For autonomous trips to a fixed point, call
+`WingFlight.route(mob, Move.toward(x, y, z, speed), maxFootY)` once when choosing a destination.
+It checks the direct corridor, two side routes and a climb of up to 24 blocks above the higher
+endpoint. It uses the open stroke to allow room for turns and checks the current heading for a
+vertical launch. It rejects unloaded chunks and trips beyond 96 horizontal or 48 vertical blocks.
+Follow the returned moves in order. An empty array means pick another destination or stay grounded.
+Keep checking progress during flight since blocks can change. Rider input and attacks use separate controls.
 
 ## Tails
 

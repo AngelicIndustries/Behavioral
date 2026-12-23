@@ -67,14 +67,13 @@ public class FollowOwner<E extends EntityTameable> extends MoverGoal<E> {
                 .withRates(10.0F, pet.getVerticalFaceSpeed()));
         if (!pet.isSitting() && --repath <= 0) {
             repath = 10;
-            if (!mover.tryMoveTo(agent, path(), owner, speed) && !pet.getLeashed()
-                && pet.getDistanceSqToEntity(owner) >= 144.0D) {
-                teleportNearOwner(pet);
-                mover.clear();
-                return;
-            }
+            mover.tryMoveTo(agent, path(), owner, speed);
         }
         walk(agent);
+        if (mover.failed() && !pet.getLeashed() && pet.getDistanceSqToEntity(owner) >= 144.0D) {
+            teleportNearOwner(pet);
+            mover.clear();
+        }
     }
 
     /** Vanilla's catch-up: the first standable block of the ring around the owner. */

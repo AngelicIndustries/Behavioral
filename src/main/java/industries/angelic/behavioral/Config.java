@@ -19,6 +19,8 @@ public class Config {
         public static final String replacements = "replacements";
     }
 
+    public static boolean requireWingSpace = true;
+
     // debug
     public static boolean debugMode = false;
     public static boolean enableTestEntities = false;
@@ -30,6 +32,12 @@ public class Config {
         config.load();
         config.getCategory(Categories.general)
             .setComment("General settings.");
+
+        requireWingSpace = config.getBoolean(
+            "requireWingSpace",
+            Categories.general,
+            true,
+            "Winged mobs need room to take off and stop short of obstacles that would block their wings in flight.");
 
         debugMode = config.getBoolean("debugMode", Categories.debug, debugMode, "Log extra debug information.");
         enableTestEntities = config.getBoolean(

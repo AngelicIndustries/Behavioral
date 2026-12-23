@@ -18,7 +18,27 @@ public final class MultipartRegistry {
 
     private static final List<Entry<?>> ENTRIES = new CopyOnWriteArrayList<>();
 
+    private static volatile Function<Entity, AxisAlignedBB> bounds = entity -> entity instanceof PartBounds bounded
+        ? bounded.partBounds()
+        : null;
+
     private MultipartRegistry() {}
+
+    /**
+     * Register once at initialization for parents that cannot implement PartBounds directly.
+     * Return an enclosing box for every part in getParts(), or null to scan the parts individually.
+     */
+    public static synchronized <T> void registerBounds(Class<T> owner, Function<T, AxisAlignedBB> lookup) {
+        Objects.requireNonNull(owner);
+        Objects.requireNonNull(lookup);
+        Function<Entity, AxisAlignedBB> previous = bounds;
+        bounds = entity -> owner.isInstance(entity) ? lookup.apply(owner.cast(entity)) : previous.apply(entity);
+    }
+
+    /** A null result means the parent has no broad-phase bounds for this pose. */
+    public static AxisAlignedBB partBounds(Entity entity) {
+        return bounds.apply(entity);
+    }
 
     /**
      * @param reach how far the parts can be from the parent's box, in blocks

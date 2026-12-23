@@ -30,7 +30,7 @@ final class BlockBoxes {
         int minZ = MathHelper.floor_double(box.minZ), maxZ = MathHelper.floor_double(box.maxZ + 1);
         // A block below reaches up into the box when its collision box is taller than a block, as fences' are.
         int minY = Math.max(0, MathHelper.floor_double(box.minY) - 1),
-            maxY = Math.min(256, MathHelper.floor_double(box.maxY + 1));
+            maxY = Math.min(world.getHeight(), MathHelper.floor_double(box.maxY + 1));
         boolean any = false;
         for (int x = minX; x < maxX; x++) {
             Chunk chunk = null;

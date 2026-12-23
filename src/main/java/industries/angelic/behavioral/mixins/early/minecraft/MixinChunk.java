@@ -15,6 +15,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import industries.angelic.behavioral.entity.body.MultipartRegistry;
+
 /**
  * Vanilla only finds an entity's parts when the entity's own box touches the search, which works for the ender
  * dragon, whose body covers its parts, but not for a serpent whose tail is far from its head. This also finds the
@@ -47,6 +49,8 @@ public abstract class MixinChunk {
                     // No parts, or vanilla already looked at them.
                     continue;
                 }
+                AxisAlignedBB all = MultipartRegistry.partBounds(entity);
+                if (all != null && !all.intersectsWith(box)) continue;
                 for (Entity part : parts) {
                     if (part != excluded && part.boundingBox.intersectsWith(box)
                         && (selector == null || selector.isEntityApplicable(part))) {
