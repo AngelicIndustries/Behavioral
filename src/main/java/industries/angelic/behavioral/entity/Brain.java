@@ -20,9 +20,11 @@ import net.minecraft.nbt.NBTTagCompound;
 import industries.angelic.behavioral.Behavioral;
 import industries.angelic.behavioral.core.Agent;
 import industries.angelic.behavioral.core.Sensor;
+import industries.angelic.behavioral.core.channel.ChannelSink;
 import industries.angelic.behavioral.core.decide.ActivitySelector;
 import industries.angelic.behavioral.core.memory.Key;
 import industries.angelic.behavioral.core.motion.Angles;
+import industries.angelic.behavioral.core.motion.Look;
 import industries.angelic.behavioral.core.node.StateMachine;
 import industries.angelic.behavioral.core.node.Task;
 import industries.angelic.behavioral.core.trace.SwitchableTrace;
@@ -88,11 +90,10 @@ public final class Brain<E extends EntityLiving> {
             : own;
         agent.actuation()
             .bind(Walker.MOVE, motor);
+        ChannelSink<Look> head = behavior.headAlongBody() ? look -> entity.rotationYawHead = entity.rotationYaw
+            : new LookController<>(entity, behavior.walk(), clearance);
         agent.actuation()
-            .bind(
-                Walker.LOOK,
-                behavior.headAlongBody() ? look -> entity.rotationYawHead = entity.rotationYaw
-                    : new LookController<>(entity, behavior.walk(), clearance));
+            .bind(Walker.LOOK, behavior.ownHelpers() ? new OwnHelpers.Looks(entity, behavior, head) : head);
         for (Behavior.Binding<E, ?> binding : behavior.channels()) {
             bind(binding);
         }

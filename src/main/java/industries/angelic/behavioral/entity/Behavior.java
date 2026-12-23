@@ -41,6 +41,7 @@ public final class Behavior<E extends EntityLiving> {
     private final java.util.function.Predicate<? super E> ownsRotation;
     private final boolean checksHead;
     private final boolean headAlongBody;
+    private final boolean ownHelpers;
     private final List<Binding<E, ?>> channels;
     private final List<java.util.function.Consumer<Agent<E>>> deathHooks;
     private final List<DamageFilter<E>> damageFilters;
@@ -70,6 +71,7 @@ public final class Behavior<E extends EntityLiving> {
         this.ownsRotation = builder.ownsRotation;
         this.checksHead = builder.checksHead;
         this.headAlongBody = builder.headAlongBody;
+        this.ownHelpers = builder.ownHelpers;
         this.channels = Collections.unmodifiableList(new ArrayList<>(builder.channels));
         this.deathHooks = Collections.unmodifiableList(new ArrayList<>(builder.deathHooks));
         this.damageFilters = Collections.unmodifiableList(new ArrayList<>(builder.damageFilters));
@@ -155,7 +157,7 @@ public final class Behavior<E extends EntityLiving> {
      * rotation; it checks again from the tick after.
      */
     public boolean ownsRotation(E mob) {
-        return ownsRotation.test(mob);
+        return ownsRotation.test(mob) || ownHelpers && OwnHelpers.present(mob);
     }
 
     /**
@@ -172,6 +174,11 @@ public final class Behavior<E extends EntityLiving> {
      */
     public boolean headAlongBody() {
         return headAlongBody;
+    }
+
+    /** Whether it moves by helpers another mod gave the mob, while it has them; see {@link OwnHelpers}. */
+    public boolean ownHelpers() {
+        return ownHelpers;
     }
 
     /** What stops blows from landing at all; see {@link DamageFilter}. */
@@ -211,7 +218,8 @@ public final class Behavior<E extends EntityLiving> {
 
     /** Makes the body's motor; walkers by default. */
     public Motor createMotor(E body) {
-        return motor.create(body, this);
+        Motor usual = motor.create(body, this);
+        return ownHelpers ? new OwnHelpers.Moves(body, usual, walk.floats()) : usual;
     }
 
     /** For a replaced mob: whether its own {@code updateAITick} (village checks, love timers) still runs. */
@@ -238,6 +246,7 @@ public final class Behavior<E extends EntityLiving> {
         private java.util.function.Predicate<? super E> ownsRotation = mob -> false;
         private boolean checksHead = true;
         private boolean headAlongBody;
+        private boolean ownHelpers;
         private final List<Binding<E, ?>> channels = new ArrayList<>();
         private final List<java.util.function.Consumer<Agent<E>>> deathHooks = new ArrayList<>();
         private final List<DamageFilter<E>> damageFilters = new ArrayList<>();
@@ -334,6 +343,15 @@ public final class Behavior<E extends EntityLiving> {
         public Builder<E> headAlongBody() {
             headAlongBody = true;
             checksHead = false;
+            return this;
+        }
+
+        /**
+         * Moves the mob by the navigator and helpers another mod gave it, as Nimble Spiders gives those that climb,
+         * while it has them, and by the motor and navigation given here otherwise. See {@link OwnHelpers}.
+         */
+        public Builder<E> ownHelpers() {
+            ownHelpers = true;
             return this;
         }
 

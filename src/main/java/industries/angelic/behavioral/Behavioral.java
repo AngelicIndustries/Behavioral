@@ -29,6 +29,7 @@ import industries.angelic.behavioral.inspect.PoseService;
     version = Tags.VERSION,
     name = "Behavioral",
     acceptedMinecraftVersions = "[1.7.10]",
+    dependencies = "after:nimble-spiders",
     customProperties = { @Mod.CustomProperty(k = "license", v = "LGPLv3"),
         @Mod.CustomProperty(k = "issueTrackerUrl", v = "https://github.com/AngelicIndustries/Behavioral/issues") },
     guiFactory = "industries.angelic." + Behavioral.MODID + ".gui.GuiFactory")

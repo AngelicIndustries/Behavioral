@@ -51,6 +51,10 @@ dependencies {
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:Angelica:2.2.59:dev")
     runtimeOnlyNonPublishable(rfg.deobf("curse.maven:catalogue-vintage-1465746:8384975")) // 1.0.8-1.7.10
 
+    // Optional: brains for the spiders it lets climb. -PwithNimble game tests them.
+    def nimbleScope = project.hasProperty("withNimble") ? "devOnlyNonPublishable" : "compileOnly"
+    "$nimbleScope"("industries.angelic.nimblespiders:NimbleSpiders:841623a-snapshot:dev") { transitive = false }
+
     // Test
     testImplementation("junit:junit:4.13.2")
 }

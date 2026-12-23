@@ -15,7 +15,8 @@ public final class Path {
     /** Exact feet centres and headings (radians, as {@link TurningSearch}), or null for a path of cells. */
     private final double[] px, pz, heading;
 
-    Path(long[] nodes, int footprint, boolean complete) {
+    /** A path found by another search, as cells packed by {@link Voxel}. */
+    public Path(long[] nodes, int footprint, boolean complete) {
         this(nodes, footprint, complete, null, null, null);
     }
 

@@ -170,7 +170,7 @@ public final class Controls {
          */
         private boolean straightOn(double x, double y, double z, double speed) {
             // Long bodies must follow the planned turn and arrival heading even over the last few blocks.
-            if (active.turningRadius() > 0 || arrivedAt != target || isInProgress()) return false;
+            if (active.turningRadius() > 0 || mover.isOwn() || arrivedAt != target || isInProgress()) return false;
             EntityLiving mob = agent.host();
             double dx = x - mob.posX, dy = y - mob.posY, dz = z - mob.posZ;
             if (dx * dx + dy * dy + dz * dz > STRAIGHT_ON * STRAIGHT_ON) return false;

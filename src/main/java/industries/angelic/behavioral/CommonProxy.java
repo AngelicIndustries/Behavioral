@@ -86,6 +86,8 @@ public class CommonProxy {
         GameTests.register(industries.angelic.behavioral.compat.alexsmobs.AlexsMobsGameTests.class);
         GameTests.register(industries.angelic.behavioral.compat.alexsmobs.AlexsMobsWaterGameTests.class);
         GameTests.register(industries.angelic.behavioral.compat.alexsmobs.AlexsMobsFlightGameTests.class);
+        if (Loader.isModLoaded("nimble-spiders"))
+            GameTests.register(industries.angelic.behavioral.compat.nimble.ClimbingSpiderGameTests.class);
         Behavioral.LOG.info("Behavioral " + Tags.VERSION);
     }
 

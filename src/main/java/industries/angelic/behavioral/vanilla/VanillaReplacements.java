@@ -28,6 +28,8 @@ import net.minecraft.entity.passive.EntitySquid;
 import net.minecraft.entity.passive.EntityVillager;
 import net.minecraft.entity.passive.EntityWolf;
 
+import cpw.mods.fml.common.Loader;
+import industries.angelic.behavioral.compat.nimble.ClimbingSpider;
 import industries.angelic.behavioral.host.Replacements;
 
 /** Behavioral ports of vanilla mobs. Off unless turned on in the config, or by a game test. */
@@ -65,14 +67,19 @@ public final class VanillaReplacements {
 
     public static void register() {
         Replacements.register(ZOMBIE, EntityZombie.class, ZombieBehavior.BEHAVIOR, false);
-        Replacements.register(SPIDER, EntitySpider.class, SpiderBehavior.BEHAVIOR, false);
+        // Nimble Spiders' spiders climb on a body of its own, which the vanilla ports know nothing of.
+        boolean nimble = Loader.isModLoaded("nimble-spiders");
+        if (!nimble || !ClimbingSpider.registerSpider())
+            Replacements.register(SPIDER, EntitySpider.class, SpiderBehavior.BEHAVIOR, false);
+        if (!nimble || !ClimbingSpider.registerCaveSpider())
+            Replacements.register(CAVE_SPIDER, EntityCaveSpider.class, SpiderBehavior.BEHAVIOR, false);
+        if (nimble) ClimbingSpider.registerAntiSpider();
         Replacements.register(SQUID, EntitySquid.class, SquidBehavior.BEHAVIOR, false);
         Replacements.register(GHAST, EntityGhast.class, GhastBehavior.BEHAVIOR, false);
         Replacements.register(SKELETON, EntitySkeleton.class, SkeletonBehavior.BEHAVIOR, false);
         Replacements.register(COW, EntityCow.class, CowBehavior.BEHAVIOR, false);
         Replacements.register(WOLF, EntityWolf.class, WolfBehavior.BEHAVIOR, false);
         Replacements.register(CREEPER, EntityCreeper.class, CreeperBehavior.BEHAVIOR, false);
-        Replacements.register(CAVE_SPIDER, EntityCaveSpider.class, SpiderBehavior.BEHAVIOR, false);
         Replacements.register(BLAZE, EntityBlaze.class, OldMonsterBehaviors.BLAZE, false);
         Replacements.register(PIG_ZOMBIE, EntityPigZombie.class, OldMonsterBehaviors.PIG_ZOMBIE, false);
         Replacements.register(ENDERMAN, EntityEnderman.class, OldMonsterBehaviors.ENDERMAN, false);
