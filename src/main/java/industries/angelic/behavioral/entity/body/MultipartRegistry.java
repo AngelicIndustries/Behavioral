@@ -45,7 +45,24 @@ public final class MultipartRegistry {
         }
     };
 
+    /** Only the server's thread sets it. */
+    private static boolean ownBoxesOnly;
+
     private MultipartRegistry() {}
+
+    /** Runs a search, on the server's thread, that has no use for parts, as for mobs to push: nothing pushes a part. */
+    public static void withoutDistantParts(Runnable search) {
+        ownBoxesOnly = true;
+        try {
+            search.run();
+        } finally {
+            ownBoxesOnly = false;
+        }
+    }
+
+    public static boolean searchesParts(World world) {
+        return world.isRemote || !ownBoxesOnly;
+    }
 
     /** Whether entities of this class can have parts: whether it overrides {@code getParts}. */
     public static boolean hasParts(Class<?> type) {
@@ -98,10 +115,13 @@ public final class MultipartRegistry {
 
         void addParts(World world, AxisAlignedBB bounds, List<Entity> into,
             java.util.function.Predicate<Entity> accept) {
-            for (Object o : world.getEntitiesWithinAABB(parent, bounds.expand(reach, reach, reach)))
+            for (Object o : world.getEntitiesWithinAABB(parent, bounds.expand(reach, reach, reach))) {
+                AxisAlignedBB all = partBounds((Entity) o);
+                if (all != null && !all.intersectsWith(bounds)) continue;
                 for (Entity part : parts.apply(parent.cast(o)))
                     if (part.boundingBox.intersectsWith(bounds) && !into.contains(part) && accept.test(part))
                         into.add(part);
+            }
         }
     }
 }

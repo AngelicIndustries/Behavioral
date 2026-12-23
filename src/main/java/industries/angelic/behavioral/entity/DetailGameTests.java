@@ -504,7 +504,8 @@ public final class DetailGameTests {
         int before = t.world()
             .getCollidingBoundingBoxes(cow, ahead)
             .size();
-        net.minecraft.entity.item.EntityBoat boat = new net.minecraft.entity.item.EntityBoat(t.world());
+        // Of its own class: Et Futurum Requiem puts its boats in the place of plain ones.
+        net.minecraft.entity.item.EntityBoat boat = new net.minecraft.entity.item.EntityBoat(t.world()) {};
         boat.setPosition(cow.posX + 1.5, cow.posY + 0.5, cow.posZ);
         t.world()
             .spawnEntityInWorld(boat);

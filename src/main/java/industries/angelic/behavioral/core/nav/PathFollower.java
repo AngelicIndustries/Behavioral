@@ -143,7 +143,8 @@ public final class PathFollower {
         if (index >= path.length()) {
             return false;
         }
-        if (index != lookedFrom || ticks - lookedAt >= LOOK_INTERVAL) {
+        // A swimmer or flyer pitches toward where it heads next, so it takes a straight way as soon as there is one.
+        if (index != lookedFrom || mobility.threeDimensional() || ticks - lookedAt >= LOOK_INTERVAL) {
             int from = mobility instanceof Roomy ? anchor : index;
             for (int j = Math.min(path.length() - 1, from + LOOKAHEAD); j > index; j--) {
                 if (straight(terrain, x, y, z, j)) {

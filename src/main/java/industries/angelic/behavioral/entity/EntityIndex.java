@@ -3,14 +3,19 @@ package industries.angelic.behavioral.entity;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.command.IEntitySelector;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
+
+import industries.angelic.behavioral.entity.body.MultipartRegistry;
 
 /**
  * A world's entities by class, as an entity component system keeps its archetypes. A search for villagers among a
@@ -22,16 +27,15 @@ public final class EntityIndex {
     /** With more candidates than this, looking through the chunks nearby is likely cheaper. */
     private static final int FEW = 32;
 
-    /** Whether other bodies may be stopped by an entity of a class, as by a boat, or by its parts. */
-    private static final ClassValue<Boolean> SOLID = overriding(
-        "getBoundingBox",
-        "func_70046_E",
-        "getParts",
-        "func_70021_al");
+    /** Whether other bodies may be stopped by an entity of a class, as by a boat. */
+    private static final ClassValue<Boolean> SOLID = overriding("getBoundingBox", "func_70046_E");
     /** Whether a class is stopped by entities others walk through, as a minecart is. */
     private static final ClassValue<Boolean> STOPPED = overriding("getCollisionBox", "func_70114_g");
 
-    private int solid;
+    private final Set<Entity> solid = Collections.newSetFromMap(new IdentityHashMap<>());
+    /** Entities that can have parts but had none when last asked; one is asked again at every move. */
+    private final List<Entity> partless = new ArrayList<>();
+    private int asked;
     private final Map<Class<?>, List<Entity>> byClass = new HashMap<>();
     /** For each class asked for, the lists of the classes that extend it. */
     private final Map<Class<?>, List<List<Entity>>> matching = new HashMap<>();
@@ -43,10 +47,26 @@ public final class EntityIndex {
             matching.clear();
         }
         same.add(entity);
-        if (SOLID.get(entity.getClass())) solid++;
+        if (SOLID.get(entity.getClass())) solid.add(entity);
+        else if (MultipartRegistry.hasParts(entity.getClass()) && !settled(entity)) partless.add(entity);
+    }
+
+    /** Whether it has parts, which tell whether it is solid. */
+    private boolean settled(Entity entity) {
+        Entity[] parts = entity.getParts();
+        if (parts == null) return false;
+        for (Entity part : parts) {
+            if (part != null && SOLID.get(part.getClass())) {
+                solid.add(entity);
+                break;
+            }
+        }
+        return true;
     }
 
     public void remove(Entity entity) {
+        solid.remove(entity);
+        partless.removeIf(other -> other == entity);
         List<Entity> same = byClass.get(entity.getClass());
         if (same == null) return;
         // By identity: a respawned player equals the one who died.
@@ -54,7 +74,6 @@ public final class EntityIndex {
             if (same.get(i) == entity) {
                 same.set(i, same.get(same.size() - 1));
                 same.remove(same.size() - 1);
-                if (SOLID.get(entity.getClass())) solid--;
                 return;
             }
         }
@@ -62,7 +81,11 @@ public final class EntityIndex {
 
     /** Whether any entity here could stop a mover, so whether its movement has to look for one. */
     public boolean mayStop(Entity mover) {
-        return solid > 0 || STOPPED.get(mover.getClass());
+        if (!partless.isEmpty()) {
+            asked = (asked + 1) % partless.size();
+            if (settled(partless.get(asked))) partless.remove(asked);
+        }
+        return !solid.isEmpty() || STOPPED.get(mover.getClass());
     }
 
     private static ClassValue<Boolean> overriding(String... names) {

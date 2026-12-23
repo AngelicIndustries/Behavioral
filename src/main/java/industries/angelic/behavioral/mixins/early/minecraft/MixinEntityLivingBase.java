@@ -8,9 +8,11 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-import com.llamalad7.mixinextras.injector.WrapWithCondition;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 import industries.angelic.behavioral.entity.Detail;
+import industries.angelic.behavioral.entity.body.MultipartRegistry;
 import industries.angelic.behavioral.host.Hosts;
 
 /**
@@ -46,11 +48,13 @@ public abstract class MixinEntityLivingBase {
     }
 
     /** Pushing the mobs around it is a scan of them all; a far one does it when it thinks. */
-    @WrapWithCondition(
+    @WrapOperation(
         method = "onLivingUpdate",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/EntityLivingBase;collideWithNearbyEntities()V"))
-    private boolean behavioral$push(EntityLivingBase self) {
-        return Detail.pushes(self);
+    private void behavioral$push(EntityLivingBase self, Operation<Void> push) {
+        if (!Detail.pushes(self)) return;
+        if (self.worldObj.isRemote) push.call(self);
+        else MultipartRegistry.withoutDistantParts(() -> push.call(self));
     }
 
     /** Old AI snaps the head to the body after its tick; a brain's look controller owns the head instead. */

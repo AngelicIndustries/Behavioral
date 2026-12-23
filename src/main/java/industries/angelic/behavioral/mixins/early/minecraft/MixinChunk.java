@@ -58,6 +58,7 @@ public abstract class MixinChunk {
     @SuppressWarnings({ "unchecked", "rawtypes" })
     private void behavioral$distantParts(Entity excluded, AxisAlignedBB box, List found, IEntitySelector selector,
         CallbackInfo ci) {
+        if (behavioral$multiparts.isEmpty() || !MultipartRegistry.searchesParts(worldObj)) return;
         for (int i = 0; i < behavioral$multiparts.size(); i++) {
             Entity entity = behavioral$multiparts.get(i);
             Entity[] parts = entity.getParts();
