@@ -1,8 +1,5 @@
 package industries.angelic.behavioral.vanilla.ai;
 
-import java.util.List;
-
-import net.minecraft.command.IEntitySelector;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityCreature;
 import net.minecraft.entity.passive.EntityTameable;
@@ -57,14 +54,19 @@ public class AvoidEntity<E extends EntityCreature> extends MoverGoal<E> {
                 return false;
             }
         } else {
-            IEntitySelector visible = candidate -> candidate.isEntityAlive() && entity.getEntitySenses()
-                .canSee(candidate);
-            List<?> list = entity.worldObj
-                .selectEntitiesWithinAABB(feared, entity.boundingBox.expand(distance, 3.0D, distance), visible);
-            if (list.isEmpty()) {
+            closest = null;
+            for (Object o : entity.worldObj
+                .getEntitiesWithinAABB(feared, entity.boundingBox.expand(distance, 3.0D, distance))) {
+                Entity candidate = (Entity) o;
+                if (candidate.isEntityAlive() && entity.getEntitySenses()
+                    .canSee(candidate)) {
+                    closest = candidate;
+                    break;
+                }
+            }
+            if (closest == null) {
                 return false;
             }
-            closest = (Entity) list.get(0);
         }
         refuge = RandomPositions
             .awayFrom(entity, 16, 7, Vec3.createVectorHelper(closest.posX, closest.posY, closest.posZ));

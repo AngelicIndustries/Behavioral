@@ -29,6 +29,7 @@ import industries.angelic.behavioral.entity.Behavior;
 import industries.angelic.behavioral.entity.Walker;
 import industries.angelic.behavioral.entity.act.Carry;
 import industries.angelic.behavioral.entity.act.Fling;
+import industries.angelic.behavioral.entity.act.Idle;
 import industries.angelic.behavioral.entity.act.Minions;
 import industries.angelic.behavioral.entity.act.Projectiles;
 import industries.angelic.behavioral.entity.act.RiderControl;
@@ -581,6 +582,44 @@ public final class ToolkitGameTests {
                 () -> industries.angelic.behavioral.network.Network.CHANNEL.sendTo(
                     new industries.angelic.behavioral.network.BannerMessage(new ArrayList<>()),
                     player.entity()))
+            .succeed();
+    }
+
+    @GameTest(timeout = 100, description = "a walker finds the way to a block's corner and to a point in the air")
+    public static void pathsReachPointsBetweenNodes(TestContext t) {
+        EntityCow cow = Hosts.drive(new EntityCow(t.world()), just(p -> new Idle<>(p, 10, 20)))
+            .entity();
+        cow.setLocationAndAngles(t.x(0), t.y(0), t.z(0), 0, 0);
+        Agent<? extends EntityLiving> agent = t.brain(cow)
+            .agent();
+        for (double[] to : new double[][] { { 6.5, 0, 4.5 }, { 6, 3, 4 }, { 6.4, 1.2, -4.4 } }) {
+            Navigator nav = new Navigator(NavProfile.WALKER);
+            nav.goTo(t.x(to[0]), t.y(to[1]), t.z(to[2]), 0.5);
+            nav.searchNow(agent, "test");
+            t.check(
+                nav.path() != null && nav.path()
+                    .isComplete(),
+                "to " + to[0] + ", " + to[1] + ", " + to[2] + " it found " + nav);
+        }
+        t.sequence()
+            .succeed();
+    }
+
+    @GameTest(timeout = 60, description = "a squad member unloaded with its chunk no longer leads")
+    public static void unloadedLeadersAreReplaced(TestContext t) {
+        EntityCow first = t.spawn(EntityCow::new, 0, 0);
+        EntityCow second = t.spawn(EntityCow::new, 3, 0);
+        Squad squad = Squad.of(t.world(), "unloading");
+        squad.join(first);
+        squad.join(second);
+        t.sequence()
+            .then(() -> {
+                t.check(squad.leader() == first, "the first to join doesn't lead");
+                t.world()
+                    .unloadEntities(java.util.Collections.singletonList(first));
+            })
+            .waitTicks(2)
+            .then(() -> t.check(squad.leader() == second, "the unloaded cow still leads"))
             .succeed();
     }
 }

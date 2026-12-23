@@ -1,5 +1,6 @@
 package industries.angelic.behavioral.entity.body;
 
+import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -22,7 +23,34 @@ public final class MultipartRegistry {
         ? bounded.partBounds()
         : null;
 
+    private static final ClassValue<Boolean> HAS_PARTS = new ClassValue<Boolean>() {
+
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            try {
+                for (Class<?> c = type; c != Entity.class; c = c.getSuperclass()) {
+                    for (Method method : c.getDeclaredMethods()) {
+                        if (method.getParameterTypes().length == 0 && (method.getName()
+                            .equals("getParts")
+                            || method.getName()
+                                .equals("func_70021_al")))
+                            return true;
+                    }
+                }
+                return false;
+            } catch (LinkageError e) {
+                // A signature names a class this side lacks: ask each entity instead.
+                return true;
+            }
+        }
+    };
+
     private MultipartRegistry() {}
+
+    /** Whether entities of this class can have parts: whether it overrides {@code getParts}. */
+    public static boolean hasParts(Class<?> type) {
+        return HAS_PARTS.get(type);
+    }
 
     /**
      * Register once at initialization for parents that cannot implement PartBounds directly.

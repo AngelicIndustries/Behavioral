@@ -95,8 +95,6 @@ public final class Navigator {
     /** The height the search aims for, which a sinking body takes down to the floor. */
     private double searchY;
     private Search search;
-    private GroundRoutes.Plan plan;
-    private PathFollower.Lookahead firstStep;
     /** Which way the body should face at the goal, Minecraft yaw, or NaN for any way; for turning profiles. */
     private float goalYaw = Float.NaN;
     /** At the goal at the end of its path but not yet facing the way asked: it turns there. */
@@ -181,8 +179,6 @@ public final class Navigator {
         state = State.IDLE;
         waited = 0;
         search = null;
-        plan = null;
-        firstStep = null;
         follower = null;
         searchPending = false;
         turningToFace = false;
@@ -205,12 +201,6 @@ public final class Navigator {
         }
         goTo(x, y, z, radius, yaw);
         EntityLiving body = agent.host();
-        if (profile.plainWalker() && !agent.memory()
-            .get(AVOID_SUN, false)
-            && !agent.memory()
-                .get(DOORS_SHUT, false)) {
-            plan = GroundRoutes.request(body, profile, x, y, z, radius);
-        }
         if (!slices(body) && step(agent) != PathSearch.State.SEARCHING) finishSearch(agent, source, body);
         return isActive();
     }
@@ -263,8 +253,6 @@ public final class Navigator {
     private void begin() {
         attempts = 0;
         search = null;
-        plan = null;
-        firstStep = null;
         // A long body goes on along the path it has until the new one is found, over the ticks its search takes,
         // rather than stopping at every new goal.
         searchPending = follower != null && follower.path()
@@ -290,7 +278,6 @@ public final class Navigator {
         if ((there || passedGoal(body)) && facesGoal(body)) {
             follower = null;
             search = null;
-            plan = null;
             turningToFace = false;
             state = State.ARRIVED;
             return state;
@@ -317,15 +304,12 @@ public final class Navigator {
         if ((search != null || follower == null || searchPending) && step(agent) != PathSearch.State.SEARCHING) {
             finishSearch(agent, source, body);
         }
-        PathFollower.Lookahead first = firstStep;
-        firstStep = null;
         if (follower != null && !follower.update(
-            new WorldTerrain(body.worldObj),
+            WorldTerrain.cached(body.worldObj),
             body.posX,
             body.boundingBox.minY,
             body.posZ,
-            body.rotationYaw,
-            first != null && steppedAt == body.worldObj.getTotalWorldTime() ? first : null)) {
+            body.rotationYaw)) {
             boolean stuck = follower.isStuck();
             boolean complete = follower.path()
                 .isComplete();
@@ -418,7 +402,6 @@ public final class Navigator {
             state = State.FAILED;
             follower = null;
             search = null;
-            plan = null;
             return false;
         }
         double dx = followed.posX - goalX;
@@ -446,27 +429,6 @@ public final class Navigator {
         // A move request and its first update normally happen in the same tick.
         if (steppedAt == now) return PathSearch.State.SEARCHING;
         steppedAt = now;
-        if (plan != null) {
-            // A queued walker can be displaced before the first grant. Rebase it separately.
-            if (search == null && (!plan.matches(body, profile) || agent.memory()
-                .get(AVOID_SUN, false)
-                || agent.memory()
-                    .get(DOORS_SHUT, false)))
-                plan = null;
-            else {
-                if (search == null && plan.search != null) {
-                    search = plan.search;
-                    searchMobility = plan.mobility;
-                    goal = plan.goal;
-                    searchY = plan.y;
-                    searchedAt = ticks;
-                }
-                if (search != null && search.isDone()) return search.state();
-                if (plan.steppedAt == now) return PathSearch.State.SEARCHING;
-                plan.steppedAt = now;
-                waited = plan.waited;
-            }
-        }
         int granted = budget.grant(
             now,
             profile.active(body)
@@ -474,7 +436,6 @@ public final class Navigator {
             waited);
         if (granted == 0) {
             waited++;
-            if (plan != null) plan.waited = waited;
             return PathSearch.State.SEARCHING;
         }
         // A queued request needs only its goal. Allocate the frontier and inspect the
@@ -482,13 +443,6 @@ public final class Navigator {
         if (search == null) {
             searchPending = false;
             startSearch(agent);
-        }
-        if (plan != null) {
-            plan.search = search;
-            plan.mobility = searchMobility;
-            plan.goal = goal;
-            plan.y = searchY;
-            plan.waited = 0;
         }
         waited = 0;
         int before = search.expanded();
@@ -505,7 +459,7 @@ public final class Navigator {
 
     private void startSearch(Agent<? extends EntityLiving> agent) {
         EntityLiving body = agent.host();
-        Terrain terrain = WorldTerrain.forSearch(body.worldObj);
+        Terrain terrain = WorldTerrain.cached(body.worldObj);
         NavProfile active = profile.active(body);
         boolean avoidSun = agent.memory()
             .get(AVOID_SUN, false);
@@ -575,7 +529,12 @@ public final class Navigator {
             // whole budget.
             return Goal.inCell(goalX, searchY, goalZ, radius);
         }
-        return Goal.near(goalX, searchY, goalZ, radius);
+        if (mobility.footprint() % 2 == 0 || slack > 0) {
+            return Goal.near(goalX, searchY, goalZ, radius);
+        }
+        // Nodes stand at the middles of blocks, up to 0.71 off a point by a block's corner: a search for the point
+        // itself would never end but spend its budget, so it aims for the node that holds the point.
+        return Goal.near(Voxel.block(goalX) + 0.5, searchY, Voxel.block(goalZ) + 0.5, radius);
     }
 
     /** The slack a turning profile's poses need to land on a point: half a step, as they land anywhere. */
@@ -612,9 +571,7 @@ public final class Navigator {
 
     private void finishSearch(Agent<? extends EntityLiving> agent, String source, EntityLiving body) {
         Search done = search;
-        firstStep = plan == null ? null : plan.firstStep(body.worldObj.getTotalWorldTime());
         search = null;
-        plan = null;
         Path found = done.path();
         if (agent.trace()
             .enabled())

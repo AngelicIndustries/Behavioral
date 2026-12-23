@@ -104,20 +104,6 @@ public final class PathFollower {
      * @return true while there is a node left to walk to
      */
     public boolean update(Terrain terrain, double x, double y, double z, float yaw) {
-        return update(terrain, x, y, z, yaw, null);
-    }
-
-    /** Reuse a line-of-travel check only for the same path, start, body and terrain tick. */
-    public static final class Lookahead {
-
-        private Path path;
-        private Mobility mobility;
-        private double x, y, z, halfWidth;
-        private int from, to;
-    }
-
-    /** The caller owns the lookahead for one tick. Progress and stuck detection stay per body. */
-    public boolean update(Terrain terrain, double x, double y, double z, float yaw, Lookahead first) {
         if (stuck) {
             return false;
         }
@@ -152,33 +138,11 @@ public final class PathFollower {
         if (index >= path.length()) {
             return false;
         }
-        if (first != null && ticks == 1
-            && first.path == path
-            && first.mobility == mobility
-            && first.halfWidth == halfWidth
-            && first.from == index
-            && first.x == x
-            && first.y == y
-            && first.z == z) {
-            index = first.to;
-        } else {
-            int before = index;
-            int from = mobility instanceof Roomy ? anchor : index;
-            for (int j = Math.min(path.length() - 1, from + LOOKAHEAD); j > index; j--) {
-                if (straight(terrain, x, y, z, j)) {
-                    index = j;
-                    break;
-                }
-            }
-            if (first != null && ticks == 1) {
-                first.path = path;
-                first.mobility = mobility;
-                first.halfWidth = halfWidth;
-                first.x = x;
-                first.y = y;
-                first.z = z;
-                first.from = before;
-                first.to = index;
+        int from = mobility instanceof Roomy ? anchor : index;
+        for (int j = Math.min(path.length() - 1, from + LOOKAHEAD); j > index; j--) {
+            if (straight(terrain, x, y, z, j)) {
+                index = j;
+                break;
             }
         }
         lean(terrain, x, y, z);

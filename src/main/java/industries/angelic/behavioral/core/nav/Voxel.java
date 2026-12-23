@@ -24,6 +24,12 @@ public final class Voxel {
         return (int) (packed << 26 >> 38);
     }
 
+    /** Spreads nearby positions over a hash table's low bits. */
+    static int hash(long packed) {
+        long h = packed * 0x9e3779b97f4a7c15L;
+        return (int) (h >>> 32 ^ h >>> 48);
+    }
+
     /** The cell holding a coordinate. */
     public static int block(double coordinate) {
         int i = (int) coordinate;

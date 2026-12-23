@@ -36,6 +36,8 @@ public final class PathSearch implements Search {
     private final Mobility.Neighbors relax = this::relax;
     private Node current;
     private Node best;
+    /** For a goal out of range, an estimate within a block of the best any node can have; negative within range. */
+    private double nearest;
     private State state = State.SEARCHING;
     private Path path;
     private int expanded;
@@ -67,6 +69,7 @@ public final class PathSearch implements Search {
         first.h = estimate(first);
         first.f = first.h * weight;
         best = first;
+        nearest = first.h > maxDistance ? first.h - maxDistance + 1 : -1;
         push(first);
     }
 
@@ -117,7 +120,7 @@ public final class PathSearch implements Search {
         if (node.h < best.h) {
             best = node;
         }
-        if (expanded >= maxNodes) {
+        if (expanded >= maxNodes || best.h <= nearest) {
             finish(false);
             return;
         }
@@ -313,11 +316,7 @@ public final class PathSearch implements Search {
         }
 
         private static int index(long key, int mask) {
-            long h = key;
-            h ^= h >>> 33;
-            h *= 0xff51afd7ed558ccdL;
-            h ^= h >>> 33;
-            return (int) h & mask;
+            return Voxel.hash(key) & mask;
         }
 
         private void grow() {

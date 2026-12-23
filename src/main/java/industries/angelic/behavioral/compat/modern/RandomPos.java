@@ -66,7 +66,7 @@ public final class RandomPos {
         Random random = mob.getRNG();
         Mobility mobility = nav.forBody(mob);
         where = forBody(where, mobility, mob);
-        Terrain terrain = new WorldTerrain(mob.worldObj);
+        Terrain terrain = WorldTerrain.cached(mob.worldObj);
         EntityCreature creature = mob instanceof EntityCreature ? (EntityCreature) mob : null;
         boolean nearHome = creature != null && creature.hasHome()
             && creature.getHomePosition()
@@ -116,7 +116,7 @@ public final class RandomPos {
     public static Vec3 settle(EntityLiving mob, NavProfile nav, double x, double y, double z, int reach, Where where) {
         Mobility mobility = nav.forBody(mob);
         where = forBody(where, mobility, mob);
-        long node = settle(mobility, new WorldTerrain(mob.worldObj), where, x, y, z, reach);
+        long node = settle(mobility, WorldTerrain.cached(mob.worldObj), where, x, y, z, reach);
         if (node == Long.MIN_VALUE) {
             return null;
         }

@@ -28,6 +28,8 @@ public final class Ground implements Mobility {
     private final boolean railsAllowed;
     private final boolean avoidSky;
     private final double waterCost;
+    /** The last size asked for: bodies of one size share one instance, and with it what a cache knows of it. */
+    private Ground resized;
     private final double dangerCost;
     private final boolean sinks;
 
@@ -73,7 +75,11 @@ public final class Ground implements Mobility {
     }
 
     public Ground withCells(int footprint, int height) {
-        return new Ground(
+        Ground last = resized;
+        if (last != null && last.footprint == footprint && last.height == height) {
+            return last;
+        }
+        return resized = new Ground(
             footprint,
             height,
             maxDrop,
@@ -565,7 +571,7 @@ public final class Ground implements Mobility {
 
     private double cost(Terrain terrain, int x, int y, int z, double base, Support support) {
         double cost = base;
-        if (wet(terrain, x, y, z, support)) {
+        if (waterCost != 1.0 && wet(terrain, x, y, z, support)) {
             cost *= waterCost;
         }
         if (dangerCost > 0) {
@@ -587,10 +593,27 @@ public final class Ground implements Mobility {
         return waterCost > 1.0 && wet(terrain, x, y, z, support(terrain, x, y, z));
     }
 
-    /** A sinking body aims for the floor under water it is sent into. */
+    /** How far up or down from a point in the air or the ground a walker looks for somewhere to stand. */
+    private static final int SETTLE = 7;
+
+    /**
+     * A sinking body aims for the floor under water it is sent into. Others aim for the nearest height they can stand
+     * at, as for a player in mid-jump: no search reaches a goal in the air, but spends its whole budget on it.
+     */
     @Override
     public double settle(Terrain terrain, double x, double y, double z) {
         if (!sinks) {
+            int cx = Voxel.block(x - footprint / 2.0 + 0.5);
+            int cy = Voxel.block(y + 0.5);
+            int cz = Voxel.block(z - footprint / 2.0 + 0.5);
+            for (int d = 0; d <= SETTLE; d++) {
+                if (valid(terrain, cx, cy - d, cz)) {
+                    return d == 0 ? y : cy - d;
+                }
+                if (d > 0 && valid(terrain, cx, cy + d, cz)) {
+                    return cy + d;
+                }
+            }
             return y;
         }
         int bx = Voxel.block(x);

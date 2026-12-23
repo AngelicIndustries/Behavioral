@@ -1,21 +1,24 @@
 package industries.angelic.behavioral.mixins.early.minecraft;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.command.IEntitySelector;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.AxisAlignedBB;
-import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.Chunk;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import industries.angelic.behavioral.entity.body.MultipartRegistry;
+import industries.angelic.behavioral.entity.nav.WorldTerrain;
 
 /**
  * Vanilla only finds an entity's parts when the entity's own box touches the search, which works for the ender
@@ -26,36 +29,48 @@ import industries.angelic.behavioral.entity.body.MultipartRegistry;
 public abstract class MixinChunk {
 
     @Shadow
-    public List<?>[] entityLists;
+    public World worldObj;
+
+    /** The entities here that can have parts, so that a search doesn't go through every other entity for them. */
+    @Unique
+    private final List<Entity> behavioral$multiparts = new ArrayList<>(0);
+
+    @Inject(method = "addEntity", at = @At("TAIL"))
+    private void behavioral$added(Entity entity, CallbackInfo ci) {
+        if (MultipartRegistry.hasParts(entity.getClass())) {
+            behavioral$multiparts.add(entity);
+        }
+    }
+
+    @Inject(method = "removeEntityAtIndex", at = @At("TAIL"))
+    private void behavioral$removed(Entity entity, int section, CallbackInfo ci) {
+        behavioral$multiparts.remove(entity);
+    }
+
+    @Inject(method = { "func_150807_a", "setBlockMetadata" }, at = @At("HEAD"))
+    private void behavioral$blockChanged(CallbackInfoReturnable<Boolean> cir) {
+        if (!worldObj.isRemote) {
+            WorldTerrain.changed();
+        }
+    }
 
     @Inject(method = "getEntitiesWithinAABBForEntity", at = @At("RETURN"))
     @SuppressWarnings({ "unchecked", "rawtypes" })
     private void behavioral$distantParts(Entity excluded, AxisAlignedBB box, List found, IEntitySelector selector,
         CallbackInfo ci) {
-        int from = MathHelper.clamp_int(
-            MathHelper.floor_double((box.minY - World.MAX_ENTITY_RADIUS) / 16.0D),
-            0,
-            entityLists.length - 1);
-        int to = MathHelper.clamp_int(
-            MathHelper.floor_double((box.maxY + World.MAX_ENTITY_RADIUS) / 16.0D),
-            0,
-            entityLists.length - 1);
-        for (int k = from; k <= to; ++k) {
-            List<?> list = entityLists[k];
-            for (int l = 0; l < list.size(); ++l) {
-                Entity entity = (Entity) list.get(l);
-                Entity[] parts = entity.getParts();
-                if (parts == null || entity == excluded || entity.boundingBox.intersectsWith(box)) {
-                    // No parts, or vanilla already looked at them.
-                    continue;
-                }
-                AxisAlignedBB all = MultipartRegistry.partBounds(entity);
-                if (all != null && !all.intersectsWith(box)) continue;
-                for (Entity part : parts) {
-                    if (part != excluded && part.boundingBox.intersectsWith(box)
-                        && (selector == null || selector.isEntityApplicable(part))) {
-                        found.add(part);
-                    }
+        for (int i = 0; i < behavioral$multiparts.size(); i++) {
+            Entity entity = behavioral$multiparts.get(i);
+            Entity[] parts = entity.getParts();
+            if (parts == null || entity == excluded || entity.boundingBox.intersectsWith(box)) {
+                // No parts now, or vanilla already looked at them.
+                continue;
+            }
+            AxisAlignedBB all = MultipartRegistry.partBounds(entity);
+            if (all != null && !all.intersectsWith(box)) continue;
+            for (Entity part : parts) {
+                if (part != excluded && part.boundingBox.intersectsWith(box)
+                    && (selector == null || selector.isEntityApplicable(part))) {
+                    found.add(part);
                 }
             }
         }

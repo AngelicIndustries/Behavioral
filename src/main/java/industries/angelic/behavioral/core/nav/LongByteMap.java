@@ -61,14 +61,7 @@ final class LongByteMap {
     }
 
     private int index(long key) {
-        // MurmurHash3's finaliser spreads nearby positions over the table.
-        long h = key;
-        h ^= h >>> 33;
-        h *= 0xff51afd7ed558ccdL;
-        h ^= h >>> 33;
-        h *= 0xc4ceb9fe1a85ec53L;
-        h ^= h >>> 33;
-        return (int) h & mask;
+        return Voxel.hash(key) & mask;
     }
 
     private void grow() {

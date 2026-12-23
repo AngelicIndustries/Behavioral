@@ -3,6 +3,7 @@ package industries.angelic.behavioral.entity;
 import java.util.Objects;
 import java.util.function.Predicate;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
@@ -27,6 +28,14 @@ public final class Senses {
     /** Remembers who hurt the entity. Every hit rewrites the entry, so its age is the time since the last hit. */
     public static <E extends EntityLiving> HurtBy<E> hurtBy(Key<EntityLivingBase> key) {
         return new HurtBy<>(key, attacker -> true);
+    }
+
+    /**
+     * Whether an entity met before is still in the world: not dead, and not unloaded with its chunk either, which
+     * leaves it looking alive for good.
+     */
+    public static boolean present(Entity entity) {
+        return !entity.isDead && entity.worldObj.getEntityByID(entity.getEntityId()) == entity;
     }
 
     /** A player who can actually be hurt: not in creative mode. */

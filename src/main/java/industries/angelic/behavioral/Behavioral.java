@@ -18,6 +18,8 @@ import cpw.mods.fml.common.event.FMLServerStartedEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
 import cpw.mods.fml.common.event.FMLServerStoppedEvent;
 import cpw.mods.fml.common.event.FMLServerStoppingEvent;
+import industries.angelic.behavioral.entity.Brain;
+import industries.angelic.behavioral.entity.act.Squad;
 import industries.angelic.behavioral.gametest.GameTestRunner;
 import industries.angelic.behavioral.gametest.GameTests;
 import industries.angelic.behavioral.inspect.PoseService;
@@ -83,6 +85,8 @@ public class Behavioral {
     @Mod.EventHandler
     public void serverStopping(FMLServerStoppingEvent event) {
         PoseService.releaseAll();
+        Brain.forgetWatched();
+        Squad.disbandAll();
     }
 
     @Mod.EventHandler

@@ -18,7 +18,7 @@ public final class Obstacles {
      * @param ground    the body's walking rules, sized to it
      */
     public static void mark(ContextMap map, EntityLiving body, Ground ground, double lookahead) {
-        Terrain terrain = new WorldTerrain(body.worldObj);
+        Terrain terrain = WorldTerrain.cached(body.worldObj);
         int w = ground.footprint();
         int y = Voxel.block(body.boundingBox.minY + 0.5);
         for (int i = 0; i < map.slots(); i++) {

@@ -19,6 +19,7 @@ import industries.angelic.behavioral.core.node.Status;
 import industries.angelic.behavioral.core.node.Task;
 import industries.angelic.behavioral.entity.EventSense;
 import industries.angelic.behavioral.entity.Hurt;
+import industries.angelic.behavioral.entity.Senses;
 import industries.angelic.behavioral.entity.Walker;
 import industries.angelic.behavioral.entity.nav.NavProfile;
 import industries.angelic.behavioral.entity.nav.Navigator;
@@ -47,6 +48,11 @@ public final class Squad {
             .computeIfAbsent(id, Squad::new);
     }
 
+    /** Disbands every squad as the server stops: their members would keep its worlds loaded. */
+    public static void disbandAll() {
+        SQUADS.clear();
+    }
+
     public String id() {
         return id;
     }
@@ -63,7 +69,7 @@ public final class Squad {
 
     /** The living members, in the order they joined; the dead and the departed are dropped. */
     public List<EntityLiving> members() {
-        members.removeIf(m -> !m.isEntityAlive());
+        members.removeIf(m -> !m.isEntityAlive() || !Senses.present(m));
         return Collections.unmodifiableList(members);
     }
 
@@ -88,8 +94,9 @@ public final class Squad {
 
     /** What the squad is after, or null once it is dead or gone. */
     public EntityLivingBase target() {
-        if (target != null
-            && (!target.isEntityAlive() || members().isEmpty() || target.worldObj != members.get(0).worldObj)) {
+        if (target != null && (!target.isEntityAlive() || !Senses.present(target)
+            || members().isEmpty()
+            || target.worldObj != members.get(0).worldObj)) {
             target = null;
         }
         return target;

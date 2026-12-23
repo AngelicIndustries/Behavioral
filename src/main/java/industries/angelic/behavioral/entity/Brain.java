@@ -214,8 +214,8 @@ public final class Brain<E extends EntityLiving> {
     }
 
     /**
-     * Hands queued events to the event senses, then forgets remembered entities that died or left this world, so no
-     * behaviour chases a stale reference.
+     * Hands queued events to the event senses, then forgets remembered entities that died, unloaded or left this world,
+     * so no behaviour chases a stale reference.
      */
     private void perceive(Agent<E> a) {
         while (!events.isEmpty()) {
@@ -228,7 +228,7 @@ public final class Brain<E extends EntityLiving> {
         a.memory()
             .forEach((key, value) -> {
                 if (value instanceof Entity
-                    && (((Entity) value).isDead || ((Entity) value).worldObj != entity.worldObj)) {
+                    && (((Entity) value).worldObj != entity.worldObj || !Senses.present((Entity) value))) {
                     gone.add(key);
                 }
             });
@@ -414,6 +414,11 @@ public final class Brain<E extends EntityLiving> {
             brain.stopWatching();
         }
         Network.CHANNEL.sendTo(new TraceLinesMessage(-1, Collections.emptyList()), player);
+    }
+
+    /** Lets go of every watched brain, and with it its world, as the server stops. */
+    public static void forgetWatched() {
+        WATCHED_BY.clear();
     }
 
     public static Brain<?> watchedBy(EntityPlayerMP player) {

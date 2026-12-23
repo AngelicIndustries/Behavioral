@@ -52,6 +52,33 @@ public class PathSearchTest {
     }
 
     @Test
+    public void stopsAsNearAGoalOutOfRangeAsItCanGet() {
+        PathSearch search = walk(new GridTerrain(), WALKER, 50, GROUND, 0);
+        assertEquals(PathSearch.State.PARTIAL, search.state());
+        assertTrue(
+            "got to " + search.path(),
+            search.path()
+                .endX() >= 31);
+        assertTrue("looked through " + search.expanded(), search.expanded() < 100);
+    }
+
+    @Test
+    public void reachesAGoalAtTheEdgeOfItsRange() {
+        assertEquals(PathSearch.State.FOUND, walk(new GridTerrain(), WALKER, 32, GROUND, 0).state());
+    }
+
+    @Test
+    public void aimsForTheGroundUnderAPointInTheAir() {
+        assertEquals(GROUND, WALKER.settle(new GridTerrain(), 6.5, GROUND + 3.4, 0.5), 0);
+        assertEquals("up out of the ground", GROUND, WALKER.settle(new GridTerrain(), 6.5, GROUND - 3, 0.5), 0);
+        assertEquals(
+            "a slab's height stays",
+            GROUND + 0.4,
+            WALKER.settle(new GridTerrain(), 6.5, GROUND + 0.4, 0.5),
+            0);
+    }
+
+    @Test
     public void walksStraightAcrossFlatGround() {
         PathSearch search = walk(new GridTerrain(), WALKER, 10, GROUND, 0);
         assertEquals(PathSearch.State.FOUND, search.state());

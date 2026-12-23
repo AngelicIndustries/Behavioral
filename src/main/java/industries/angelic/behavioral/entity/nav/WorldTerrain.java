@@ -1,7 +1,6 @@
 package industries.angelic.behavioral.entity.nav;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.lang.ref.WeakReference;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockDoor;
@@ -13,30 +12,43 @@ import net.minecraft.world.World;
 import industries.angelic.behavioral.core.nav.Cell;
 import industries.angelic.behavioral.core.nav.SearchCache;
 import industries.angelic.behavioral.core.nav.Terrain;
-import industries.angelic.behavioral.core.nav.Voxel;
 
 /**
  * A world as navigation cells, classified the way vanilla's path finder sees blocks. Cells in chunks that aren't
- * loaded count as solid, so a search never loads chunks. Caches what it reads; make a new one when the world may
- * have changed.
+ * loaded count as solid, so a search never loads chunks. Reads the world afresh each time;
+ * {@link #cached} remembers.
  */
 public final class WorldTerrain implements Terrain {
 
+    /** Weak, so it never keeps a world loaded. */
+    private static WeakReference<WorldTerrain> latest = new WeakReference<>(null);
+
     private final World world;
-    private final Map<Long, Cell> cells;
+    private final long tick;
+    private Terrain cache;
 
     public WorldTerrain(World world) {
-        this(world, new HashMap<>());
-    }
-
-    private WorldTerrain(World world, Map<Long, Cell> cells) {
         this.world = world;
-        this.cells = cells;
+        this.tick = world.getTotalWorldTime();
     }
 
-    /** PathSearch and TurningSearch already use SearchCache. Keep a single copy of each cell. */
-    static Terrain forSearch(World world) {
-        return SearchCache.of(new WorldTerrain(world, null));
+    /**
+     * The world remembering what was read, shared by everything on the server thread that asks in the same tick, until
+     * a block changes.
+     */
+    public static Terrain cached(World world) {
+        WorldTerrain last = latest.get();
+        if (last == null || last.world != world || last.tick != world.getTotalWorldTime()) {
+            last = new WorldTerrain(world);
+            last.cache = SearchCache.of(last);
+            latest = new WeakReference<>(last);
+        }
+        return last.cache;
+    }
+
+    /** A block changed: the next {@link #cached} terrain starts over. */
+    public static void changed() {
+        latest.clear();
     }
 
     @Override
@@ -44,17 +56,6 @@ public final class WorldTerrain implements Terrain {
         if (y < 0 || y > maxY()) {
             return y < 0 ? Cell.SOLID : Cell.OPEN;
         }
-        if (cells == null) return read(x, y, z);
-        long key = Voxel.pack(x, y, z);
-        Cell cell = cells.get(key);
-        if (cell == null) {
-            cell = read(x, y, z);
-            cells.put(key, cell);
-        }
-        return cell;
-    }
-
-    private Cell read(int x, int y, int z) {
         return world.blockExists(x, y, z) ? classify(world, x, y, z) : Cell.SOLID;
     }
 

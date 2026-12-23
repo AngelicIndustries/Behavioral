@@ -43,20 +43,21 @@ public class NearestAttackableTarget<E extends EntityCreature> extends TargetGoa
             return false;
         }
         double range = targetDistance(entity);
-        IEntitySelector selector = candidate -> candidate instanceof EntityLivingBase
-            && (filter == null || filter.isEntityApplicable(candidate))
-            && isSuitableTarget(agent, (EntityLivingBase) candidate, false);
-        List<?> candidates = entity.worldObj
-            .selectEntitiesWithinAABB(targetClass, entity.boundingBox.expand(range, 4.0D, range), selector);
-        if (candidates.isEmpty()) {
-            return false;
-        }
         @SuppressWarnings("unchecked")
-        List<Entity> sorted = (List<Entity>) candidates;
-        Collections
-            .sort(sorted, (a, b) -> Double.compare(entity.getDistanceSqToEntity(a), entity.getDistanceSqToEntity(b)));
-        found = (EntityLivingBase) sorted.get(0);
-        return true;
+        List<Entity> candidates = (List<Entity>) (List<?>) entity.worldObj
+            .getEntitiesWithinAABB(targetClass, entity.boundingBox.expand(range, 4.0D, range));
+        Collections.sort(
+            candidates,
+            (a, b) -> Double.compare(entity.getDistanceSqToEntity(a), entity.getDistanceSqToEntity(b)));
+        // Nearest first, so a mob in a crowd looks for a line of sight to one or two of them, not to each.
+        for (Entity candidate : candidates) {
+            if (candidate instanceof EntityLivingBase && (filter == null || filter.isEntityApplicable(candidate))
+                && isSuitableTarget(agent, (EntityLivingBase) candidate, false)) {
+                found = (EntityLivingBase) candidate;
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

@@ -36,11 +36,7 @@ final class LongObjectMap<V> {
     }
 
     private static int index(long key, int mask) {
-        long h = key;
-        h ^= h >>> 33;
-        h *= 0xff51afd7ed558ccdL;
-        h ^= h >>> 33;
-        return (int) h & mask;
+        return Voxel.hash(key) & mask;
     }
 
     @SuppressWarnings("unchecked")
