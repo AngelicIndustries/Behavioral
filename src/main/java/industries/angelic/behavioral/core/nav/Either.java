@@ -2,8 +2,10 @@ package industries.angelic.behavioral.core.nav;
 
 /**
  * An amphibious body: valid wherever either mobility is, moving the way each one allows from the nodes valid for it,
- * and changing over with a one-block step up, down or sideways, e.g. diving from the surface. Both have the same
- * footprint and height.
+ * and changing over with a one-block step up, down or sideways. A body taller than one cell also changes over by
+ * rising or sinking straight by up to its height, e.g. diving from the surface: a swimmer must be wholly under water,
+ * while a walker floats with its feet in the top layer or stands on the water, up to a body's height above it. Both
+ * have the same footprint and height.
  */
 public final class Either implements Mobility {
 
@@ -81,6 +83,19 @@ public final class Either implements Mobility {
                 : inSecond && !inFirst && first.valid(terrain, nx, ny, nz);
             if (changesOver) {
                 out.add(nx, ny, nz, 1.0);
+            }
+        }
+        if (inFirst != inSecond) {
+            // No longer than the body, so every cell passed through is one of where it starts or ends.
+            Mobility other = inFirst ? second : first;
+            int most = height();
+            for (int sign = -1; sign <= 1; sign += 2) {
+                for (int k = 2; k <= most; k++) {
+                    if (other.valid(terrain, x, y + sign * k, z)) {
+                        out.add(x, y + sign * k, z, k);
+                        break;
+                    }
+                }
             }
         }
     }

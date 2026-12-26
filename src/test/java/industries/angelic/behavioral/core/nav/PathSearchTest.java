@@ -362,6 +362,29 @@ public class PathSearchTest {
     }
 
     @Test
+    public void tallAmphibiansLeaveAndEnterDeepWater() {
+        // A pond three deep beside a bank. A swimmer three cells tall fits only on the bottom, while a walker that
+        // size floats with its feet in the top layer or stands on the water: two and three blocks up.
+        GridTerrain pond = new GridTerrain().fill(-12, GROUND - 3, -6, 0, GROUND - 1, 6, Cell.WATER);
+        Mobility hippo = Either.of(
+            WALKER.withCells(3, 3),
+            Free.swimmer()
+                .withCells(3, 3));
+        PathSearch out = search(pond, hippo, -8, GROUND - 3, -1, Goal.near(8.5, GROUND, 0.5, 0.5));
+        assertEquals(PathSearch.State.FOUND, out.state());
+        PathSearch in = search(pond, hippo, 8, GROUND, -1, Goal.near(-6.5, GROUND - 3, 0.5, 0.5));
+        assertEquals(PathSearch.State.FOUND, in.state());
+    }
+
+    @Test
+    public void amphibiansDiveFromWhereTheyStandOnWater() {
+        GridTerrain pond = new GridTerrain().fill(-12, GROUND - 4, -6, 0, GROUND - 1, 6, Cell.WATER);
+        Mobility croc = Either.of(WALKER, Free.swimmer());
+        PathSearch dive = search(pond, croc, 6, GROUND, 0, Goal.near(-5.5, GROUND - 4, 0.5, 0.5));
+        assertEquals(PathSearch.State.FOUND, dive.state());
+    }
+
+    @Test
     public void slicedSearchMatchesOneShot() {
         GridTerrain maze = new GridTerrain().fill(3, GROUND, -6, 3, GROUND + 2, 6, Cell.SOLID)
             .fill(7, GROUND, -10, 7, GROUND + 2, 2, Cell.SOLID);
