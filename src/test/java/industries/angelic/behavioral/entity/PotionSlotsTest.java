@@ -42,4 +42,42 @@ public class PotionSlotsTest {
         assertTrue(report.contains("bad=-1 is outside 1..31"));
         assertTrue(report.contains("No free ID in range"));
     }
+
+    @Test
+    public void extendedIdsUseTheActualRegistryAndPreserveLowerBounds() {
+        String[] table = new String[65536];
+        table[127] = "other.effect";
+        PotionSlots slots = new PotionSlots("mm.cfg", true).add("fragility", 280, 1, 127)
+            .add("eclipse", 281, 1, 127)
+            .add("sunbird", 500, 0, 31)
+            .add("oiled", 65535, 0, 255);
+        assertEquals("", slots.conflicts(table));
+        table[500] = "taken";
+        String report = slots.add("duplicate", 280, 1, 127)
+            .add("tooHigh", 65536, 1, 127)
+            .add("zero", 0, 1, 127)
+            .conflicts(table);
+        assertTrue(report.contains("duplicate=280 conflicts with fragility"));
+        assertTrue(report.contains("sunbird=500 conflicts with taken"));
+        assertTrue(report.contains("tooHigh=65536 is outside 1..65535"));
+        assertTrue(report.contains("zero=0 is outside 1..65535"));
+        assertTrue(report.contains("try is 65534."));
+        assertFalse(report.contains("try is 65535."));
+        assertNull(table[280]);
+    }
+
+    @Test
+    public void aLargeArrayAloneDoesNotEnableExtendedIds() {
+        String[] table = new String[65536];
+        String report = new PotionSlots("effects.cfg", false).add("fragility", 280, 1, 127)
+            .add("eclipse", 281, 1, 127)
+            .add("sunbird", 500, 0, 31)
+            .add("oiled", 65535, 0, 255)
+            .conflicts(table);
+        assertTrue(report.contains("fragility=280 is outside 1..127"));
+        assertTrue(report.contains("eclipse=281 is outside 1..127"));
+        assertTrue(report.contains("sunbird=500 is outside 0..31"));
+        assertTrue(report.contains("oiled=65535 is outside 0..255"));
+        assertTrue(report.contains("EndlessIDs potion module"));
+    }
 }

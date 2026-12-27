@@ -7,6 +7,7 @@ import java.util.List;
 
 import net.minecraft.potion.Potion;
 
+import cpw.mods.fml.common.Loader;
 import industries.angelic.behavioral.Behavioral;
 import industries.angelic.behavioral.mixins.early.minecraft.AccessorPotion;
 
@@ -14,10 +15,25 @@ import industries.angelic.behavioral.mixins.early.minecraft.AccessorPotion;
 public final class PotionSlots {
 
     private final String config;
+    private final boolean extended;
     private final List<Slot> slots = new ArrayList<>();
 
     public PotionSlots(String config) {
+        this(config, false);
+    }
+
+    PotionSlots(String config, boolean extended) {
         this.config = config;
+        this.extended = extended;
+    }
+
+    /**
+     * Use the caller's legacy ranges unless EndlessIDs extends both potion storage and packets.
+     * A larger array alone does not make higher IDs safe to save or send.
+     */
+    public static PotionSlots forRegistry(String config, int legacyCapacity) {
+        ensureCapacity(legacyCapacity);
+        return new PotionSlots(config, Loader.isModLoaded("endlessids_potion"));
     }
 
     /** Call in preInit. Preserve every existing entry and larger tables from ID extenders. */
@@ -29,12 +45,12 @@ public final class PotionSlots {
 
     public PotionSlots add(String key, int id, int min, int max) {
         if (min < 0 || min > max || max > 255) throw new IllegalArgumentException("Invalid potion range");
-        slots.add(new Slot(key, id, min, max));
+        slots.add(new Slot(key, id, min, extended ? Integer.MAX_VALUE : max));
         return this;
     }
 
     public void check() {
-        String[] occupied = new String[Math.min(256, Potion.potionTypes.length)];
+        String[] occupied = new String[extended ? Potion.potionTypes.length : Math.min(256, Potion.potionTypes.length)];
         for (int i = 0; i < occupied.length; i++) {
             Potion effect = Potion.potionTypes[i];
             if (effect != null) occupied[i] = effect.getName() + " ("
@@ -67,10 +83,13 @@ public final class PotionSlots {
                 .append(slot.id);
             if (slot.inRange(used.length)) out.append(" conflicts with ")
                 .append(used[slot.id]);
-            else out.append(" is outside ")
-                .append(slot.min)
-                .append("..")
-                .append(Math.min(slot.max, used.length - 1));
+            else {
+                out.append(" is outside ")
+                    .append(slot.min)
+                    .append("..")
+                    .append(Math.min(slot.max, used.length - 1));
+                if (!extended && slot.id > slot.max) out.append(" (higher IDs require the EndlessIDs potion module)");
+            }
             int free = Math.min(slot.max, used.length - 1);
             while (free >= slot.min && used[free] != null) free--;
             if (free < slot.min) out.append(". No free ID in range.");

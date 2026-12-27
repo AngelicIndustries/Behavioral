@@ -346,7 +346,9 @@ The following helpers live in `industries.angelic.behavioral.entity`. Register t
   its hittable parts. Both crosshair and projectile queries check parts outside the parent's box.
 * `MobLocomotion.protectPackage` keeps damage from changing gait for a mob package and its subclasses.
   When custom travel skips vanilla animation, call `MobLocomotion.updateHorizontalGait` once per tick.
-* `PotionSlots.ensureCapacity` grows the table if needed. Before constructing any effects, collect the
-  config keys, IDs and ranges with `new PotionSlots(configPath).add(key, id, min, max)`, then call `check()`.
+* Before constructing effects, use `PotionSlots.forRegistry(configPath, legacyCapacity)` in preInit.
+  Call `add(key, id, min, legacyMax)` for each effect, then `check()`. With the EndlessIDs potion module,
+  the upper limit follows the actual potion table. Leave range annotations off potion IDs so GTNHLib
+  passes the configured numbers through unchanged. Use `new PotionSlots(configPath)` for fixed ranges.
   Conflicts stop startup and list IDs free at that point. Check later mods before choosing replacements.
   Keep the same IDs on both sides. Changing IDs can change the meaning of effects in saved data.
