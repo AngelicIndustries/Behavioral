@@ -352,3 +352,14 @@ The following helpers live in `industries.angelic.behavioral.entity`. Register t
   passes the configured numbers through unchanged. Use `new PotionSlots(configPath)` for fixed ranges.
   Conflicts stop startup and list IDs free at that point. Check later mods before choosing replacements.
   Keep the same IDs on both sides. Changing IDs can change the meaning of effects in saved data.
+
+## Spawn biomes
+
+Give each natural spawn or generated site a string list under `spawning`, with `@default` as its
+only default entry. Build one `new SpawnBiomes(defaultHabitat, entries)` after loading the config.
+Each other entry is a biome name, matched without regard to case. Remove `@default` for a strict
+whitelist. An empty list accepts no biomes. Changes require a restart.
+
+Use the same predicate for spawn list registration and the mob's own biome check. When a spawner
+such as JAS selects biomes, let packs skip the second check. Keep light, terrain, dimension and
+other placement checks separate. A generated site only needs the predicate during generation.
