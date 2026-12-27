@@ -7,6 +7,7 @@ import net.minecraft.block.BlockDoor;
 import net.minecraft.block.BlockFenceGate;
 import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.Chunk;
 
@@ -123,6 +124,17 @@ public final class WorldTerrain implements Terrain {
         if (block.isLadder(world, x, y, z, null)) {
             return Cell.CLIMBABLE;
         }
+        // A plant can say it doesn't block movement yet stand in the way, as Plant Mega Pack's bamboo or a grown
+        // cocoa pod: a body can't stand on it or walk through it.
+        if (standsInTheWay(block, world, x, y, z)) {
+            return Cell.FENCE;
+        }
         return Cell.OPEN;
+    }
+
+    /** Its collision box rises above a step, so a body would bump into it rather than step over it. */
+    private static boolean standsInTheWay(Block block, World world, int x, int y, int z) {
+        AxisAlignedBB box = block.getCollisionBoundingBoxFromPool(world, x, y, z);
+        return box != null && box.maxY - y > 0.5D;
     }
 }

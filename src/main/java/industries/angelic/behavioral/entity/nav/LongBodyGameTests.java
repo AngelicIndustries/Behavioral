@@ -6,11 +6,13 @@ import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.monster.EntityPigZombie;
 import net.minecraft.init.Blocks;
 import net.minecraft.util.MathHelper;
+import net.minecraft.world.World;
 import net.minecraft.world.WorldSettings;
 
 import industries.angelic.behavioral.Behavioral;
 import industries.angelic.behavioral.core.Agent;
 import industries.angelic.behavioral.core.motion.Move;
+import industries.angelic.behavioral.core.nav.Cell;
 import industries.angelic.behavioral.core.node.Nodes;
 import industries.angelic.behavioral.core.node.Status;
 import industries.angelic.behavioral.core.node.Task;
@@ -73,6 +75,63 @@ public final class LongBodyGameTests {
 
     private static float off(float yaw, float from) {
         return Math.abs(MathHelper.wrapAngleTo180_float(yaw - from));
+    }
+
+    /** Block coordinates of a spot in the test, for placing with metadata. */
+    private static int bx(TestContext t, int dx) {
+        return MathHelper.floor_double(t.x(dx));
+    }
+
+    private static int bz(TestContext t, int dz) {
+        return MathHelper.floor_double(t.z(dz));
+    }
+
+    @GameTest(
+        timeout = 20,
+        description = "a plant that says it lets mobs through but has a tall collision box counts as a fence")
+    public static void tallPlantsStandInTheWay(TestContext t) {
+        World world = t.world();
+        int y = MathHelper.floor_double(t.y(0));
+        world.setBlock(bx(t, 0), y, bz(t, 1), Blocks.log, 3, 2);
+        // Grown, facing the jungle log south of it
+        world.setBlock(bx(t, 0), y, bz(t, 0), Blocks.cocoa, 8, 2);
+        world.setBlock(bx(t, 2), y, bz(t, 0), Blocks.carpet, 0, 2);
+        world.setBlock(bx(t, 4), y, bz(t, 0), Blocks.flower_pot, 0, 2);
+        world.setBlock(bx(t, 6), y, bz(t, 0), Blocks.tallgrass, 1, 2);
+        t.check(
+            WorldTerrain.classify(world, bx(t, 0), y, bz(t, 0)) == Cell.FENCE,
+            "a grown cocoa pod is " + WorldTerrain.classify(world, bx(t, 0), y, bz(t, 0)));
+        t.check(
+            WorldTerrain.classify(world, bx(t, 2), y, bz(t, 0)) == Cell.OPEN,
+            "a carpet is " + WorldTerrain.classify(world, bx(t, 2), y, bz(t, 0)));
+        t.check(
+            WorldTerrain.classify(world, bx(t, 4), y, bz(t, 0)) == Cell.OPEN,
+            "a flower pot is " + WorldTerrain.classify(world, bx(t, 4), y, bz(t, 0)));
+        t.check(
+            WorldTerrain.classify(world, bx(t, 6), y, bz(t, 0)) == Cell.OPEN,
+            "tall grass is " + WorldTerrain.classify(world, bx(t, 6), y, bz(t, 0)));
+        t.sequence()
+            .succeed();
+    }
+
+    @GameTest(timeout = 400, description = "a walker goes round a wall rather than into the cocoa pod in its only gap")
+    public static void goesRoundAPlantInTheWay(TestContext t) {
+        t.player("Watcher", 0, 20)
+            .gameMode(WorldSettings.GameType.CREATIVE);
+        World world = t.world();
+        int y = MathHelper.floor_double(t.y(0));
+        for (int dz = -4; dz <= 4; dz++) for (int dy = 0; dy <= 2; dy++) {
+            if (dz != 0) world.setBlock(bx(t, 3), y + dy, bz(t, dz), Blocks.log, 3, 2);
+        }
+        world.setBlock(bx(t, 3), y, bz(t, 0), Blocks.cocoa, 8, 2);
+        int[] arrived = new int[1];
+        EntityPigZombie mob = walker(t, NavProfile.WALKER, 0, 0, EAST, 6, 0, Float.NaN, arrived);
+        t.always(
+            "it keeps out of the pod's cell",
+            () -> !(mob.posX > t.x(2.5) && mob.posX < t.x(3.5) && Math.abs(mob.posZ - t.z(0)) < 0.5));
+        t.sequence()
+            .waitUntil("it arrived", () -> arrived[0] > 0, 380)
+            .succeed();
     }
 
     @GameTest(timeout = 400, description = "a body that turns wide comes round to a point behind it in a loop")
