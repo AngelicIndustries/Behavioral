@@ -30,6 +30,10 @@ public class Config {
             config = new Configuration(configFile);
         }
         config.load();
+        sync();
+    }
+
+    static void sync() {
         config.getCategory(Categories.general)
             .setComment("General settings.");
 
@@ -96,6 +100,7 @@ public class Config {
      */
     public static void applyReplacements() {
         config.getCategory(Categories.replacements)
+            .setRequiresMcRestart(true)
             .setComment(
                 "Which mobs Behavioral drives. Native ports replace a mob's AI with a Behavioral port of it; bridged mobs run their own AI inside a brain, which adds inspection and reflexes without changing what they do.");
         String[] bridged = config.getStringList(
