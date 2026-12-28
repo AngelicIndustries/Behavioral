@@ -10,8 +10,15 @@ import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
 import cpw.mods.fml.common.registry.EntityRegistry;
 import industries.angelic.behavioral.command.CommandBehavioral;
+import industries.angelic.behavioral.compat.modern.Controls;
 import industries.angelic.behavioral.compat.modern.ModernGameTests;
+import industries.angelic.behavioral.compat.modern.RandomPos;
+import industries.angelic.behavioral.core.decide.ActivitySelector;
+import industries.angelic.behavioral.core.memory.Memory;
+import industries.angelic.behavioral.core.node.Status;
 import industries.angelic.behavioral.entity.EventRouter;
+import industries.angelic.behavioral.entity.OwnHelpers;
+import industries.angelic.behavioral.entity.nav.Navigator;
 import industries.angelic.behavioral.entity.tune.TuningFiles;
 import industries.angelic.behavioral.gametest.GameTestRunner;
 import industries.angelic.behavioral.gametest.GameTests;
@@ -43,6 +50,7 @@ import industries.angelic.behavioral.vanilla.SpiderGameTests;
 import industries.angelic.behavioral.vanilla.VanillaReplacements;
 import industries.angelic.behavioral.vanilla.VillageGameTests;
 import industries.angelic.behavioral.vanilla.ZombieGameTests;
+import industries.angelic.behavioral.vanilla.ai.Injected;
 
 public class CommonProxy {
 
@@ -116,6 +124,13 @@ public class CommonProxy {
     }
 
     public void serverStarting(FMLServerStartingEvent event) {
+        // Let LaunchWrapper transform the movement code during startup. Nested tasks and search
+        // nodes would otherwise load individually inside the first server tick that needs them.
+        long start = System.nanoTime();
+        Navigator.prepare();
+        for (Class<?> type : new Class<?>[] { OwnHelpers.class, Memory.class, Status.class, ActivitySelector.class,
+            Controls.class, RandomPos.class, Injected.class }) type.getDeclaredClasses();
+        Behavioral.LOG.debug("Prepared movement classes in {} ms", (System.nanoTime() - start) / 1000000);
         event.registerServerCommand(new CommandBehavioral());
         TuningFiles.loadAll(
             Loader.instance()

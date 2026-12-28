@@ -9,6 +9,7 @@ import net.minecraft.util.MathHelper;
 import industries.angelic.behavioral.core.Agent;
 import industries.angelic.behavioral.core.memory.Key;
 import industries.angelic.behavioral.core.memory.Persistence;
+import industries.angelic.behavioral.core.motion.Angles;
 import industries.angelic.behavioral.core.motion.Move;
 import industries.angelic.behavioral.core.nav.Goal;
 import industries.angelic.behavioral.core.nav.Ground;
@@ -19,9 +20,11 @@ import industries.angelic.behavioral.core.nav.PathSearch;
 import industries.angelic.behavioral.core.nav.Roomy;
 import industries.angelic.behavioral.core.nav.Search;
 import industries.angelic.behavioral.core.nav.SearchBudget;
+import industries.angelic.behavioral.core.nav.SearchCache;
 import industries.angelic.behavioral.core.nav.Terrain;
 import industries.angelic.behavioral.core.nav.TurningSearch;
 import industries.angelic.behavioral.core.nav.Voxel;
+import industries.angelic.behavioral.entity.body.BodyClearance;
 
 /**
  * Gets a body to a goal: searches for a path in slices, follows it, and searches again when the body gets stuck or a
@@ -30,6 +33,15 @@ import industries.angelic.behavioral.core.nav.Voxel;
  * {@link SearchBudgets search budget}; searches finished at once are charged to it.
  */
 public final class Navigator {
+
+    /** Resolve the classes used by the first request without creating a world, actor or path. */
+    public static void prepare() {
+        for (Class<?> type : new Class<?>[] { GroundPlan.class, Mobility.class, Roomy.class, PathSearch.class,
+            SearchCache.class, Path.class, PathFollower.class, BodyClearance.class, Angles.class, Voxel.class,
+            Goal.class, TurningSearch.class }) {
+            type.getDeclaredClasses();
+        }
+    }
 
     public enum State {
         IDLE,
