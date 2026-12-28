@@ -52,11 +52,12 @@ public final class MultipartRegistry {
 
     /** Runs a search, on the server's thread, that has no use for parts, as for mobs to push: nothing pushes a part. */
     public static void withoutDistantParts(Runnable search) {
+        boolean previous = ownBoxesOnly;
         ownBoxesOnly = true;
         try {
             search.run();
         } finally {
-            ownBoxesOnly = false;
+            ownBoxesOnly = previous;
         }
     }
 

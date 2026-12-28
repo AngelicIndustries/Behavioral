@@ -12,6 +12,11 @@ public interface Search {
     /** The result once done, or null if it failed. */
     Path path();
 
+    /** Whether any previously observed cell has changed since it was inspected. */
+    default boolean terrainChanged(Terrain current) {
+        return false;
+    }
+
     /** Nodes expanded so far. */
     int expanded();
 

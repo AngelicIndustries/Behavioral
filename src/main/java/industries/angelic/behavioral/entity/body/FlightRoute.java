@@ -17,6 +17,7 @@ final class FlightRoute implements BodyShape.Parts {
     private static final Move[] BLOCKED = new Move[0];
     private final World world;
     private final List<AxisAlignedBB> hits = new ArrayList<>(1);
+    private AxisAlignedBB blocked;
     private double radius, height, launchX, launchZ;
     private boolean measuringLaunch;
 
@@ -55,12 +56,14 @@ final class FlightRoute implements BodyShape.Parts {
         double dx = end.x() - start.x(), dz = end.z() - start.z();
         double span = Math.hypot(dx, dz);
         double high = Math.max(start.y(), end.y());
-        if (!(span <= 96 && Math.abs(end.y() - start.y()) <= 48 && high <= ceiling) || !clear(end, end)) return BLOCKED;
-        boolean canTurn = clear(start, start);
-        if (canTurn && clear(start, end)) return new Move[] { end };
+        if (!(span <= 96 && Math.abs(end.y() - start.y()) <= 48 && high <= ceiling)) return BLOCKED;
+        // Reject an obstructed goal immediately. The direct sweep already checks
+        // the turning room at the start.
+        if (!clear(end, end)) return BLOCKED;
+        if (clear(start, end)) return new Move[] { end };
 
         // Try a short bypass on either side. Check both legs, including the turn.
-        if (canTurn && span > 1) {
+        if (span > 1 && clear(start, start)) {
             double offset = (radius + Math.min(12, span * .5)) / span;
             for (int side = -1; side <= 1; side += 2) {
                 Move via = Move.toward(
@@ -76,7 +79,7 @@ final class FlightRoute implements BodyShape.Parts {
         // endpoint rules out every higher crossing. Leave room for rounding the corners.
         double top = Math.min(ceiling, high + 24);
         double from = start.y(), to = end.y();
-        for (double y = high;; y = Math.min(top, y + 4)) {
+        for (double y = high; y <= top;) {
             Move up = Move.toward(start.x(), y, start.z(), end.speed());
             Move across = Move.toward(end.x(), y, end.z(), end.speed());
             if (!clear(
@@ -98,9 +101,35 @@ final class FlightRoute implements BodyShape.Parts {
                 break;
             from = to = y + height;
             if (clear(up, across)) return new Move[] { up, across, end };
-            if (y >= top) break;
+            if (y >= top || hits.isEmpty()) break;
+            double above = nextCrossing(top);
+            if (!(above > y)) break;
+            y = above;
         }
         return BLOCKED;
+    }
+
+    // A crossing over a wall may also have a roof. Raise the feet to the top of the
+    // obstruction, including contiguous blocks above it, without jumping past a gap.
+    private double nextCrossing(double top) {
+        AxisAlignedBB hit = hits.get(0);
+        double y = hit.maxY;
+        if (y > top) return y;
+        double x = (Math.max(hit.minX, blocked.minX) + Math.min(hit.maxX, blocked.maxX)) / 2;
+        double z = (Math.max(hit.minZ, blocked.minZ) + Math.min(hit.maxZ, blocked.maxZ)) / 2;
+        // Include a short strip ahead of the first contact. Adjacent steps
+        // can then raise the same bound without rescanning both climb shafts.
+        boolean alongX = blocked.maxX - blocked.minX >= blocked.maxZ - blocked.minZ;
+        double endX = alongX ? Math.min(x + 4, blocked.maxX) : x;
+        double endZ = alongX ? z : Math.min(z + 4, blocked.maxZ);
+        AxisAlignedBB strip = AxisAlignedBB.getBoundingBox(x, y, z, endX, top + height, endZ);
+        hits.clear();
+        BlockBoxes.collect(world, strip, hits, false);
+        for (int i = 0; i < hits.size(); i++) {
+            AxisAlignedBB block = hits.get(i);
+            if (block.minY < y + height) y = Math.max(y, block.maxY);
+        }
+        return y;
     }
 
     private boolean clear(Move a, Move b) {
@@ -116,7 +145,7 @@ final class FlightRoute implements BodyShape.Parts {
         double dy = b.y() - a.y();
         double end = start + length + radius;
         for (double low = start - radius; low < end;) {
-            double high = length == 0 ? end : Math.min(end, Math.floor(low) + 5);
+            double high = length == 0 || ds == 0 && dy == 0 ? end : Math.min(end, Math.floor(low) + 5);
             double begin = length == 0 ? 0 : Math.max(0, (low - radius - start) / length);
             double finish = length == 0 ? 1 : Math.min(1, (high + radius - start) / length);
             double left = side + Math.min(ds * begin, ds * finish) - radius;
@@ -138,6 +167,7 @@ final class FlightRoute implements BodyShape.Parts {
     }
 
     private boolean clear(AxisAlignedBB box) {
+        hits.clear();
         if (box.minY < 0 || box.maxY > world.getHeight()
             || !world.checkChunksExist(
                 MathHelper.floor_double(box.minX),
@@ -147,7 +177,7 @@ final class FlightRoute implements BodyShape.Parts {
                 64,
                 MathHelper.floor_double(box.maxZ)))
             return false;
-        hits.clear();
-        return !BlockBoxes.collect(world, box, hits, true);
+        blocked = box;
+        return WingFlight.emptySky(world, box) || !BlockBoxes.collect(world, box, hits, true);
     }
 }

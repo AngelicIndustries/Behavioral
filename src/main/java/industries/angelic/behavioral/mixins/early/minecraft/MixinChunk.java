@@ -54,6 +54,11 @@ public abstract class MixinChunk {
         }
     }
 
+    @Inject(method = "onChunkUnload", at = @At("HEAD"))
+    private void behavioral$unloaded(CallbackInfo ci) {
+        if (!worldObj.isRemote) WorldTerrain.changed();
+    }
+
     @Inject(method = "getEntitiesWithinAABBForEntity", at = @At("RETURN"))
     @SuppressWarnings({ "unchecked", "rawtypes" })
     private void behavioral$distantParts(Entity excluded, AxisAlignedBB box, List found, IEntitySelector selector,

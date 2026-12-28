@@ -25,6 +25,8 @@ public final class WorldTerrain implements Terrain {
     /** Weak, so it never keeps a world loaded. */
     private static WeakReference<WorldTerrain> latest = new WeakReference<>(null);
 
+    private static long revision;
+
     private final World world;
     private final long tick;
     private Terrain cache;
@@ -51,7 +53,13 @@ public final class WorldTerrain implements Terrain {
 
     /** A block changed: the next {@link #cached} terrain starts over. */
     public static void changed() {
+        revision++;
         latest.clear();
+    }
+
+    /** A search can outlive the tick that supplied its terrain. Only the server thread advances this. */
+    static long revision() {
+        return revision;
     }
 
     @Override

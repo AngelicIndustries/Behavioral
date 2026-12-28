@@ -17,7 +17,7 @@ final class WingSweep implements BodyShape.Parts {
     private BodyPose pose;
     private double dx, dy, dz;
 
-    <E extends EntityLiving> void clip(E mob, BodyPose start, BodyShape<E> open) {
+    <E extends EntityLiving> void clip(E mob, BodyPose start, BodyShape<E> open, float previousYaw) {
         dx = mob.motionX;
         dy = mob.motionY;
         dz = mob.motionZ;
@@ -26,6 +26,7 @@ final class WingSweep implements BodyShape.Parts {
         pose = start;
         try {
             open.parts(mob, start, this);
+            if (previousYaw != start.yaw) open.parts(mob, start.withYaw(previousYaw), this);
             // Resolve a whole axis before the next one. A rejected sideways step must
             // not make the adjacent blocks of a flat wall look like a series of corners.
             for (int i = 0; i < blocks.size() && dx != 0; i++) {
@@ -67,7 +68,7 @@ final class WingSweep implements BodyShape.Parts {
         AxisAlignedBB area = wing.addCoord(dx, dy, dz)
             .expand(GAP, GAP, GAP);
         int first = blocks.size();
-        if (!BlockBoxes.collect(world, area, blocks, false)) return;
+        if (WingFlight.emptySky(world, area) || !BlockBoxes.collect(world, area, blocks, false)) return;
         for (int i = first; i < blocks.size(); i++) {
             wings.add(wing);
             dy = limit(

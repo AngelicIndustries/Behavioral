@@ -7,6 +7,7 @@ import net.minecraft.entity.EntityAgeable;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.passive.EntityChicken;
+import net.minecraft.entity.passive.EntityWaterMob;
 import net.minecraft.entity.player.EntityPlayer;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -72,16 +73,25 @@ public enum Detail {
     public static Detail byDistance(EntityLiving body) {
         double nearest = Double.MAX_VALUE;
         double noticed = Double.MAX_VALUE;
+        double full = (double) fullRange * fullRange, near = (double) nearRange * nearRange;
+        double far = (double) farRange * farRange;
+        double threshold = Math.max(full, near);
         for (Object o : (List<?>) body.worldObj.playerEntities) {
             EntityPlayer player = (EntityPlayer) o;
             double distance = body.getDistanceSqToEntity(player);
             nearest = Math.min(nearest, distance);
-            if (load > 1) noticed = Math.min(noticed, faces(player, body) ? distance : distance * UNSEEN * UNSEEN);
+            if (distance <= full && distance <= far && (load == 1 || distance <= ALWAYS_FULL * ALWAYS_FULL))
+                return FULL;
+            // Facing only matters when a player can still improve the level. At a distance
+            // that already yields FAR, turning away cannot make the mob dormant.
+            if (load > 1 && distance < noticed && distance * load * load <= threshold) {
+                noticed = Math.min(noticed, faces(player, body) ? distance : distance * UNSEEN * UNSEEN);
+            }
         }
-        if (nearest > (double) farRange * farRange) return DORMANT;
+        if (nearest > far) return DORMANT;
         noticed = load > 1 && nearest > ALWAYS_FULL * ALWAYS_FULL ? noticed * load * load : nearest;
-        if (noticed <= (double) fullRange * fullRange) return FULL;
-        return noticed <= (double) nearRange * nearRange ? NEAR : FAR;
+        if (noticed <= full) return FULL;
+        return noticed <= near ? NEAR : FAR;
     }
 
     /** Whether an entity is within 60 degrees of where a player looks, about what their screen shows. */
@@ -154,7 +164,12 @@ public enum Detail {
 
     /** Whether a mob at this level thinks this tick. */
     boolean due(EntityLiving body) {
-        return (body.worldObj.getTotalWorldTime() + body.getEntityId()) % interval == 0;
+        return interval == 1 || (body.worldObj.getTotalWorldTime() + body.getEntityId()) % interval == 0;
+    }
+
+    /** The next tick on this mob's schedule, strictly after now. */
+    long nextUpdate(EntityLiving body, long now) {
+        return now + interval - Math.floorMod(now + body.getEntityId(), (long) interval);
     }
 
     /** Whether a mob pushes those around it this tick: at every one near players, else when it thinks. */
@@ -170,32 +185,41 @@ public enum Detail {
     /**
      * Whether a mob skips its own update this tick, movement, collisions and timers included, as Spigot's entity
      * activation range skips far entities. A dormant mob does, waking once a second so its brain notices a player
-     * coming; a far one that stands still does between its thoughts. Either updates whenever it burns, is hurt, has
-     * a potion effect, moves fast or is engaged. A despawnable one still ages and checks for players every tick, so
-     * despawning, and with it the mob caps, keeps vanilla's pace; babies keep growing up, and chickens laying.
+     * coming. A far one that stands still rests between its thoughts. Both wake for pending events, combat,
+     * movement, potion effects, fire, drowning and death. Despawnable mobs still age and check for players every
+     * tick so despawning and mob caps keep vanilla's pace. Babies keep growing and chickens keep laying eggs.
      */
     public static boolean sleeps(Entity entity) {
         if (!enabled || !dormantSleep || !(entity instanceof EntityLiving) || entity.worldObj.isRemote) return false;
         EntityLiving body = (EntityLiving) entity;
         Brain<?> brain = Hosts.brainOf(body);
         if (brain == null || brain.detail() == FULL
+            || brain.detail() == NEAR
             || brain.behavior()
-                .fullDetail())
-            return false;
-        if (brain.detail()
-            .due(body)) return false;
-        // Near mobs are watched too closely; far ones only rest while they stand on something, going nowhere.
-        if (brain.detail() == NEAR) return false;
+                .fullDetail()
+            || brain.detail()
+                .due(body)
+            || brain.hasPendingEvents()) return false;
+        // Far mobs only rest while they stand on something, going nowhere.
         if (brain.detail() == FAR && (!body.onGround || body.isInWater()
             || body.moveForward != 0
             || body.moveStrafing != 0
             || ((AccessorEntityLivingBase) body).behavioral$isJumping())) return false;
-        if (engaged(body) || body.isBurning()
+        // Only the normal living tick advances death and consumes the remaining air supply.
+        if (body.isInWater() ? !body.canBreatheUnderwater() : body instanceof EntityWaterMob) return false;
+        if (!body.isEntityAlive() || engaged(body)
+            || body.isBurning()
             || body.hurtResistantTime > 0
             || !body.getActivePotionEffects()
                 .isEmpty()
             || Math.abs(body.motionY) > 0.1
             || body.motionX * body.motionX + body.motionZ * body.motionZ > 0.0025) return false;
+        // Let the chicken run its own update on the laying tick. Vanilla checks for an egg
+        // after growing up, and chicken jockeys never lay.
+        if (body instanceof EntityChicken chicken && chicken.getGrowingAge() >= -1 && !chicken.func_152116_bZ()) {
+            if (chicken.timeUntilNextEgg <= 1) return false;
+            chicken.timeUntilNextEgg--;
+        }
         if (((AccessorEntityLiving) body).behavioral$canDespawn() && !body.isNoDespawnRequired()) {
             // Despawning keeps vanilla's pace: it ages and checks for players every tick, as its update would.
             AccessorEntityLivingBase base = (AccessorEntityLivingBase) body;
@@ -203,7 +227,6 @@ public enum Detail {
             ((AccessorEntityLiving) body).behavioral$despawnEntity();
             if (body.isDead) return false;
         }
-        if (body instanceof EntityChicken && !body.isChild()) ((EntityChicken) body).timeUntilNextEgg--;
         if (body instanceof EntityAgeable) {
             EntityAgeable ageable = (EntityAgeable) body;
             int age = ageable.getGrowingAge();

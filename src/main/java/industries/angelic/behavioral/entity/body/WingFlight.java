@@ -6,7 +6,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
 import net.minecraft.entity.EntityLiving;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
+import net.minecraft.world.World;
 
 import industries.angelic.behavioral.Config;
 import industries.angelic.behavioral.core.motion.Move;
@@ -90,6 +92,22 @@ public final class WingFlight {
         return new FlightRoute(mob, wings == null ? null : wings.open).plan(mob, destination, ceiling);
     }
 
+    // Large wings cover hundreds of columns even in empty sky. Skip whole sections
+    // when no block can reach the sweep, including a fence from one block below.
+    static boolean emptySky(World world, AxisAlignedBB box) {
+        if (box.minY < 17 || box.maxY >= 256) return false;
+        int y = (MathHelper.floor_double(box.minY) - 1) & ~15;
+        int top = MathHelper.floor_double(box.maxY);
+        int x1 = MathHelper.floor_double(box.maxX) >> 4, z1 = MathHelper.floor_double(box.maxZ) >> 4;
+        for (int x = MathHelper.floor_double(box.minX) >> 4; x <= x1; x++) {
+            for (int z = MathHelper.floor_double(box.minZ) >> 4; z <= z1; z++) {
+                if (!world.blockExists(x << 4, 64, z << 4) || !world.getChunkFromChunkCoords(x, z)
+                    .getAreLevelsEmpty(y, top)) return false;
+            }
+        }
+        return true;
+    }
+
     private static final class Check<E extends EntityLiving> {
 
         private final BodyShape<E> open;
@@ -123,25 +141,42 @@ public final class WingFlight {
                     mob.rotationPitch,
                     0,
                     0);
-                // Input can turn the rider before the lift check. Keep an established flight
-                // on the clear side of the turn instead of treating a rejected input as a fold.
-                if (mob.ticksExisted - flightTick <= 1 && !mob.onGround) next = turn(mob, next, flightYaw);
-                else if (moving && clear && tick == mob.ticksExisted) next = turn(mob, next, pose.yaw);
+                float start = turnFrom(mob, moving);
+                float delta = MathHelper.wrapAngleTo180_float(next.yaw - start);
                 tick = mob.ticksExisted;
-                pose = next;
-                clear = stroke.applyAsLong(mob, pose) == 0;
+                pose = delta == 0 ? next : turn(mob, next, start, delta);
+                // A complete turn already tested the final pose. Only reuse the probe
+                // when no actual contact timer is running.
+                boolean probed = clear && delta != 0 && pose == next;
+                clear = probed || stroke.applyAsLong(mob, pose) == 0;
             }
             if (moving && clear) {
+                // The spine can still reject a turn after the motor moves. Keep the
+                // previous heading clear too, or the rollback puts a wing through the wall.
+                float previous = tick - flightTick <= 1 && !mob.onGround ? mob.prevRenderYawOffset : pose.yaw;
+                sweep.clip(mob, pose, open, previous);
                 flightTick = tick;
                 flightYaw = pose.yaw;
-                sweep.clip(mob, pose, open);
             }
             return clear;
         }
 
-        private BodyPose turn(E mob, BodyPose target, float start) {
-            float delta = MathHelper.wrapAngleTo180_float(target.yaw - start);
-            if (delta == 0) return target;
+        private float turnFrom(E mob, boolean moving) {
+            // Input may have turned the rider before the lift check.
+            if (!mob.onGround && mob.ticksExisted - flightTick <= 1) return flightYaw;
+            if (!clear) return mob.renderYawOffset;
+            if (moving && tick == mob.ticksExisted) return pose.yaw;
+            // A look goal can turn the body between an approved takeoff and the
+            // first travel tick, before a vertical launch has cleared the wall.
+            if (tick + 1 == mob.ticksExisted && !mob.onGround
+                && pose.x == mob.posX
+                && pose.y == mob.posY
+                && pose.z == mob.posZ
+                && pose.yaw == mob.prevRenderYawOffset) return pose.yaw;
+            return mob.renderYawOffset;
+        }
+
+        private BodyPose turn(E mob, BodyPose target, float start, float delta) {
             int steps = (int) Math.ceil(Math.abs(delta) / 4);
             BodyPose safe = target.withYaw(start);
             for (int i = 1; i <= steps; i++) {

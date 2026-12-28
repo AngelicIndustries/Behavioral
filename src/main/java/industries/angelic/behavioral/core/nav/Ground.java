@@ -574,23 +574,24 @@ public final class Ground implements Mobility {
         if (waterCost != 1.0 && wet(terrain, x, y, z, support)) {
             cost *= waterCost;
         }
-        if (dangerCost > 0) {
-            for (int i = x; i < x + footprint; i++) {
-                for (int k = z; k < z + footprint; k++) {
-                    for (int j = y; j < y + height; j++) {
-                        if (terrain.cell(i, j, k) == Cell.DANGER) {
-                            return cost + dangerCost;
-                        }
-                    }
+        return dangerCost > 0 && danger(terrain, x, y, z) ? cost + dangerCost : cost;
+    }
+
+    private boolean danger(Terrain terrain, int x, int y, int z) {
+        for (int i = x; i < x + footprint; i++) {
+            for (int k = z; k < z + footprint; k++) {
+                for (int j = y; j < y + height; j++) {
+                    if (terrain.cell(i, j, k) == Cell.DANGER) return true;
                 }
             }
         }
-        return cost;
+        return false;
     }
 
     @Override
     public boolean costsExtra(Terrain terrain, int x, int y, int z) {
-        return waterCost > 1.0 && wet(terrain, x, y, z, support(terrain, x, y, z));
+        return waterCost > 1.0 && wet(terrain, x, y, z, support(terrain, x, y, z))
+            || dangerCost > 0 && danger(terrain, x, y, z);
     }
 
     /** How far up or down from a point in the air or the ground a walker looks for somewhere to stand. */
@@ -630,6 +631,11 @@ public final class Ground implements Mobility {
     /** Whether a step to the node is a step in or on water. */
     private boolean wet(Terrain terrain, int x, int y, int z, Support support) {
         return support == Support.LIQUID || wetBelow(terrain, x, y, z) || sinks && feetWet(terrain, x, y, z);
+    }
+
+    /** A floating walker can reach a node in the top water layer by standing on its surface. */
+    boolean canStandOnWater(Terrain terrain, int x, int y, int z) {
+        return !sinks && !avoidWater && feetWet(terrain, x, y, z) && valid(terrain, x, y + 1, z);
     }
 
     private boolean feetWet(Terrain terrain, int x, int y, int z) {

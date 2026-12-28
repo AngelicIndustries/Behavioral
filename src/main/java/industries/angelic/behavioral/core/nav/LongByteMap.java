@@ -51,6 +51,14 @@ final class LongByteMap {
         }
     }
 
+    /** Whether a stored value differs from what its key maps to now. */
+    boolean differs(java.util.function.LongToIntFunction current) {
+        for (int i = 0; i < slots.length; i++) {
+            if (slots[i] != 0 && slots[i] - 1 != current.applyAsInt(keys[i])) return true;
+        }
+        return false;
+    }
+
     int size() {
         return size;
     }

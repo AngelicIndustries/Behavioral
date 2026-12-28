@@ -86,7 +86,35 @@ public final class WalkMotor implements Motor {
         setInputs(speed, jump);
         if (move.strafe() != 0f) {
             body.moveStrafing = (float) (move.strafe() * attribute);
-        }
+        } else if (body.isCollidedHorizontally && profile.floats()
+            && body.isInWater()
+            && move.isTowardPoint()
+            && Math.abs(remainingError) < 45) {
+                slideAlongBank(move, speed);
+            }
+    }
+
+    /**
+     * Water acceleration is small enough that vanilla rounds away the sideways velocity every tick. When the
+     * collision stopped just one axis, spend the same input on the free axis until the body clears the corner.
+     * Keep facing the waypoint. A head-on approach to a ledge still needs the usual forward jump.
+     */
+    private void slideAlongBank(Move move, float speed) {
+        double dx = move.x() - body.posX, dz = move.z() - body.posZ;
+        if (Math.abs(dx) < .125 || Math.abs(dz) < .125) return;
+        // Both velocity components may already have been rounded to zero at the start of the tick.
+        boolean alongZ = !body.worldObj
+            .func_147461_a(body.boundingBox.getOffsetBoundingBox(Math.copySign(.03125, dx), 0, 0))
+            .isEmpty();
+        boolean alongX = !body.worldObj
+            .func_147461_a(body.boundingBox.getOffsetBoundingBox(0, 0, Math.copySign(.03125, dz)))
+            .isEmpty();
+        if (alongZ == alongX) return;
+        double remaining = alongZ ? dz : dx;
+        double yaw = Math.toRadians(body.rotationYaw);
+        double direction = Math.signum(remaining);
+        body.moveForward = (float) (speed * direction * (alongZ ? Math.cos(yaw) : -Math.sin(yaw)));
+        body.moveStrafing = (float) (speed * direction * (alongZ ? Math.sin(yaw) : Math.cos(yaw)));
     }
 
     /**

@@ -2,6 +2,7 @@ package industries.angelic.behavioral.core.nav;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * A terrain for the length of one search: remembers every cell it was asked about, and lets a mobility remember
@@ -15,6 +16,7 @@ public final class SearchCache implements Terrain {
     private final Terrain terrain;
     private final LongByteMap cells = new LongByteMap(128);
     private final Map<Object, LongByteMap> memos = new IdentityHashMap<>();
+    private Map<SearchCache, Boolean> comparisons;
     private Object lastOwner;
     private LongByteMap lastMemo;
 
@@ -25,6 +27,19 @@ public final class SearchCache implements Terrain {
     /** The terrain with a cache in front, or itself if it already has one. */
     public static SearchCache of(Terrain terrain) {
         return terrain instanceof SearchCache ? (SearchCache) terrain : new SearchCache(terrain);
+    }
+
+    /**
+     * A failed search can miss an opening in cells it already inspected. Compare the shared snapshot only once
+     * per fresh terrain, so a crowd finishing together does not reread the same search area for every body.
+     * Keep the reference on the new cache: the old one can be in use for many more ticks.
+     */
+    boolean differsFrom(SearchCache earlier) {
+        if (earlier == this) return false;
+        if (comparisons == null) comparisons = new WeakHashMap<>();
+        return comparisons.computeIfAbsent(
+            earlier,
+            old -> old.cells.differs(key -> cell(Voxel.x(key), Voxel.y(key), Voxel.z(key)).ordinal()));
     }
 
     @Override

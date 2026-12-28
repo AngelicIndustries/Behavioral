@@ -192,24 +192,30 @@ public final class Brain<E extends EntityLiving> {
      */
     private boolean thinksNow() {
         if (!Detail.enabled || behavior.fullDetail()
-            || !events.isEmpty()
+            || hasPendingEvents()
             || Detail.bound(entity)
             || Detail.load() == 1 && Detail.fighting(entity)) {
             detail = Detail.FULL;
+            nextDetailCheck = 0;
             return true;
         }
         long now = entity.worldObj.getTotalWorldTime();
-        if (now >= nextDetailCheck) {
+        if (now >= nextDetailCheck || detail == Detail.DORMANT && Detail.fighting(entity)) {
             Detail was = detail;
             detail = Detail.byDistance(entity);
             if (detail == Detail.DORMANT && Detail.fighting(entity)) detail = Detail.FAR;
-            // Once a second; brains spawned at different times measure in different ticks.
-            nextDetailCheck = now + 20;
+            // Check on the mob's next dormant update. Otherwise the first update can miss
+            // the deadline and leave it asleep for almost two seconds after a player arrives.
+            nextDetailCheck = Detail.DORMANT.nextUpdate(entity, now);
             if (detail == Detail.DORMANT && was != Detail.DORMANT) {
                 rest();
             }
         }
         return detail.due(entity);
+    }
+
+    boolean hasPendingEvents() {
+        return !events.isEmpty();
     }
 
     /** Queues an event, such as {@link Hurt}, for the event senses at the start of the next tick. */

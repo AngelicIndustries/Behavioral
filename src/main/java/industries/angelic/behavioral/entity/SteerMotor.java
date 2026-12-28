@@ -100,6 +100,13 @@ public final class SteerMotor implements Motor {
         } else if (body.motionX * body.motionX + body.motionZ * body.motionZ > 1e-4) {
             target = Angles.yawToward(body.motionX, body.motionZ);
         } else if (move != null) {
+            // A vertical waypoint has no bearing. Inventing one here turns a flyer
+            // into the wall it is trying to climb past. A raw impulse has no yaw either.
+            if (move.isLaunch()) return;
+            if (move.isTowardPoint()) {
+                double dx = move.x() - body.posX, dz = move.z() - body.posZ;
+                if (dx * dx + dz * dz < 1e-12) return;
+            }
             target = move.yawFrom(body.posX, body.posZ);
         } else {
             return;

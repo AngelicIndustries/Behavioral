@@ -33,6 +33,8 @@ public final class EntityIndex {
     private static final ClassValue<Boolean> STOPPED = overriding("getCollisionBox", "func_70114_g");
 
     private final Set<Entity> solid = Collections.newSetFromMap(new IdentityHashMap<>());
+    /** Snapshot of the identities only. Positions must be read live, including moves within a tick. */
+    private Entity[] fewSolid;
     /** Entities that can have parts but had none when last asked; one is asked again at every move. */
     private final List<Entity> partless = new ArrayList<>();
     private int asked;
@@ -47,17 +49,21 @@ public final class EntityIndex {
             matching.clear();
         }
         same.add(entity);
-        if (SOLID.get(entity.getClass())) solid.add(entity);
+        if (SOLID.get(entity.getClass())) rememberSolid(entity);
         else if (MultipartRegistry.hasParts(entity.getClass()) && !settled(entity)) partless.add(entity);
+    }
+
+    private void rememberSolid(Entity entity) {
+        if (solid.add(entity)) fewSolid = null;
     }
 
     /** Whether it has parts, which tell whether it is solid. */
     private boolean settled(Entity entity) {
         Entity[] parts = entity.getParts();
-        if (parts == null) return false;
+        if (parts == null || parts.length == 0) return false;
         for (Entity part : parts) {
             if (part != null && SOLID.get(part.getClass())) {
-                solid.add(entity);
+                rememberSolid(entity);
                 break;
             }
         }
@@ -65,7 +71,7 @@ public final class EntityIndex {
     }
 
     public void remove(Entity entity) {
-        solid.remove(entity);
+        if (solid.remove(entity)) fewSolid = null;
         partless.removeIf(other -> other == entity);
         List<Entity> same = byClass.get(entity.getClass());
         if (same == null) return;
@@ -86,6 +92,24 @@ public final class EntityIndex {
             if (settled(partless.get(asked))) partless.remove(asked);
         }
         return !solid.isEmpty() || STOPPED.get(mover.getClass());
+    }
+
+    /**
+     * A single distant boat should not force every walker in a crowd to scan the whole crowd on every move.
+     * For a few candidates check the same expanded query box the chunks would. A mover with custom collision,
+     * or a solid multipart body whose parts may be far from it, still needs the full query.
+     */
+    public boolean mayStop(Entity mover, AxisAlignedBB query) {
+        if (!mayStop(mover)) return false;
+        if (STOPPED.get(mover.getClass()) || solid.size() > FEW) return true;
+        if (fewSolid == null) fewSolid = solid.toArray(new Entity[solid.size()]);
+        for (Entity candidate : fewSolid) {
+            if (candidate == mover) continue;
+            if (candidate.boundingBox.intersectsWith(query) || MultipartRegistry.hasParts(candidate.getClass())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static ClassValue<Boolean> overriding(String... names) {

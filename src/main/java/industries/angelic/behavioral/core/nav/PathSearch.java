@@ -85,6 +85,12 @@ public final class PathSearch implements Search {
     }
 
     @Override
+    public boolean terrainChanged(Terrain current) {
+        return SearchCache.of(current)
+            .differsFrom((SearchCache) terrain);
+    }
+
+    @Override
     public int expanded() {
         return expanded;
     }

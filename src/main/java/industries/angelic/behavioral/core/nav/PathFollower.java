@@ -14,7 +14,6 @@ public final class PathFollower {
     public static final int LOOKAHEAD = 8;
     /** Ticks between looks for a straight way further along the path, while it heads for the same node. */
     private static final int LOOK_INTERVAL = 4;
-    private static final double SAMPLE_STEP = 0.25;
     /**
      * Degrees off the way a pose faces that count as having turned to it on the spot: under half a search's band of
      * headings, so it doesn't swim on before its turn reaches the band the next pose was planned in.
@@ -125,15 +124,15 @@ public final class PathFollower {
         if (path.hasPoses()) {
             // Node by node, never past where it turns from ahead to astern: nodes beyond lie near ones before it.
             int cusp = path.nextCusp(index);
-            while (index <= cusp
-                && (path.spin(index) ? turned(index, yaw) : reached(index, x, y, z) || passed(index, x, y, z))) {
+            while (index <= cusp && (path.spin(index) ? turned(index, yaw)
+                : reached(terrain, index, x, y, z) || passed(index, x, y, z))) {
                 index++;
                 reached++;
             }
             return index < path.length() && progressingPose(x, y, z, yaw);
         }
         for (int j = Math.min(path.length() - 1, index + 2); j >= index; j--) {
-            if (reached(j, x, y, z)) {
+            if (reached(terrain, j, x, y, z)) {
                 index = j + 1;
                 anchor = index;
                 reached++;
@@ -280,7 +279,7 @@ public final class PathFollower {
         return Math.abs(((yaw - path.yaw(i)) % 360 + 540) % 360 - 180);
     }
 
-    private boolean reached(int i, double x, double y, double z) {
+    private boolean reached(Terrain terrain, int i, double x, double y, double z) {
         double dx = path.centerX(i) - x;
         double dz = path.centerZ(i) - z;
         double dy = path.centerY(i) - y;
@@ -289,52 +288,62 @@ public final class PathFollower {
         // stand out of reach of what it went for. A path of poses ends as near its last pose as its navigator asks.
         double within = i < path.length() - 1 ? reach
             : !path.hasPoses() ? Math.min(reach, FINAL_REACH) : Double.isNaN(finalReach) ? reach : finalReach;
-        return dx * dx + dz * dz < within * within && Math.abs(dy) < vertical;
+        if (dx * dx + dz * dz >= within * within) return false;
+        if (Math.abs(dy) < vertical) return true;
+        // A lily pad holds the feet 1/64 above the water. A walker can't dive to the node underneath.
+        if (dy > -1 || dy <= -1.5) return false;
+        Mobility inner = mobility instanceof Roomy ? ((Roomy) mobility).inner() : mobility;
+        return inner instanceof Ground && ((Ground) inner).canStandOnWater(terrain, path.x(i), path.y(i), path.z(i));
     }
 
-    /** Whether the body can move in a straight line from where it is to node {@code j}. */
+    /** Test the whole swept box, including corners a few rays through the body would miss. */
     private boolean straight(Terrain terrain, double x, double y, double z, int j) {
-        double tx = path.centerX(j);
-        double ty = path.centerY(j);
-        double tz = path.centerZ(j);
-        int floorY = Voxel.block(y + 0.5);
-        if (!mobility.threeDimensional() && path.y(j) != floorY) {
-            return false;
+        boolean inSpace = mobility.threeDimensional();
+        if (!inSpace) {
+            y = Voxel.block(y + .5);
+            if (path.y(j) != y) return false;
         }
-        double dx = tx - x;
-        double dy = ty - y;
-        double dz = tz - z;
-        double length = Math.sqrt(dx * dx + dz * dz + (mobility.threeDimensional() ? dy * dy : 0));
-        if (length < 1e-6) {
-            return true;
-        }
-        double horizontal = Math.sqrt(dx * dx + dz * dz);
-        // Lines along both sides of the body as well as through its middle.
-        double px = horizontal < 1e-6 ? 0 : -dz / horizontal * halfWidth;
-        double pz = horizontal < 1e-6 ? 0 : dx / horizontal * halfWidth;
-        int samples = (int) Math.ceil(length / SAMPLE_STEP);
-        for (int s = 1; s <= samples; s++) {
-            double t = (double) s / samples;
-            double sx = x + dx * t;
-            double sz = z + dz * t;
-            double sy = mobility.threeDimensional() ? y + dy * t : floorY;
-            for (int side = -1; side <= 1; side++) {
-                if (!clearAt(terrain, sx + px * side, sy, sz + pz * side)) {
-                    return false;
+        double dx = path.centerX(j) - x, dy = path.centerY(j) - y, dz = path.centerZ(j) - z;
+        // Mobility.valid already tests the entire footprint starting at the low corner. In that
+        // coordinate system only the width beyond the first w - 1 blocks needs sweeping.
+        double offset = (mobility.footprint() - 1) * .5;
+        double r = Math.max(0, halfWidth - offset);
+        x -= offset;
+        z -= offset;
+        int sx = Voxel.block(x + Math.min(0, dx) - r);
+        int ex = Math.max(sx, lastCell(x + Math.max(0, dx) + r));
+        for (int cx = sx; cx <= ex; cx++) {
+            // The interval of the trip spent in this column. Only visit z rows it intersects.
+            double from = 0, to = 1;
+            if (dx != 0) {
+                double a = (cx - r - x) / dx, b = (cx + 1 + r - x) / dx;
+                from = Math.max(0, Math.min(a, b));
+                to = Math.min(1, Math.max(a, b));
+            }
+            int sz = Voxel.block(z + Math.min(from * dz, to * dz) - r);
+            int ez = Math.max(sz, lastCell(z + Math.max(from * dz, to * dz) + r));
+            for (int cz = sz; cz <= ez; cz++) {
+                double begin = from, end = to;
+                if (dz != 0) {
+                    double a = (cz - r - z) / dz, b = (cz + 1 + r - z) / dz;
+                    begin = Math.max(begin, Math.min(a, b));
+                    end = Math.min(end, Math.max(a, b));
+                    // Rounding the row bounds can include a corner touched only at one instant.
+                    if (begin >= end) continue;
+                }
+                int low = Voxel.block(y + Math.min(begin * dy, end * dy));
+                // A 3D mover pitches into the next layer once its feet rise a tenth of a block.
+                int high = inSpace ? lastCell(y + Math.max(begin * dy, end * dy) + .9) : low;
+                for (int cy = low; cy <= high; cy++) {
+                    if (!mobility.valid(terrain, cx, cy, cz) || mobility.costsExtra(terrain, cx, cy, cz)) return false;
                 }
             }
         }
         return true;
     }
 
-    private boolean clearAt(Terrain terrain, double x, double y, double z) {
-        int w = mobility.footprint();
-        int cx = Voxel.block(x - w / 2.0 + 0.5);
-        int cz = Voxel.block(z - w / 2.0 + 0.5);
-        int cy = Voxel.block(y);
-        if (!mobility.valid(terrain, cx, cy, cz) || mobility.costsExtra(terrain, cx, cy, cz)) {
-            return false;
-        }
-        return !mobility.threeDimensional() || y - cy < 0.1 || mobility.valid(terrain, cx, cy + 1, cz);
+    /** A face touching the next block does not enter it. */
+    private static int lastCell(double high) {
+        return (int) Math.ceil(high) - 1;
     }
 }

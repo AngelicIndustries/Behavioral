@@ -52,7 +52,11 @@ public final class Either implements Mobility {
 
     @Override
     public boolean costsExtra(Terrain terrain, int x, int y, int z) {
-        return first.costsExtra(terrain, x, y, z) && second.costsExtra(terrain, x, y, z);
+        // Only a mode usable at this node can waive another mode's penalty.
+        boolean a = first.costsExtra(terrain, x, y, z);
+        boolean b = second.costsExtra(terrain, x, y, z);
+        if (a == b) return a;
+        return !(a ? second : first).valid(terrain, x, y, z);
     }
 
     @Override

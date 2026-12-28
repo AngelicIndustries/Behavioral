@@ -52,6 +52,46 @@ public final class Path {
         return heading == null ? Float.NaN : TurningSearch.yawOf(heading[i]);
     }
 
+    /**
+     * Whether this route still fits after a terrain edit. Check steps as well as their ends: a new wall across
+     * the inside of a diagonal, or a roof above a step, can close a route without changing any of its nodes.
+     * Turning paths use poses instead of neighbouring cells. As in the search, allow an initially trapped
+     * body to work its way out without increasing its overlap.
+     */
+    public boolean stillOpen(Terrain terrain, Mobility mobility, Footprint shape) {
+        if (hasPoses()) {
+            int overlap = Integer.MAX_VALUE;
+            for (int i = 0; i < length(); i++) {
+                if (!mobility.valid(terrain, x(i), y(i), z(i))) return false;
+                if (shape == null) continue;
+                int limit = i == 0 ? Integer.MAX_VALUE : overlap + 1;
+                overlap = shape.blocked(mobility, terrain, px[i], y(i), pz[i], heading[i], limit);
+                if (overlap >= limit) return false;
+            }
+            return true;
+        }
+        if (!mobility.valid(terrain, x(0), y(0), z(0))) return false;
+        Step step = new Step();
+        for (int i = 1; i < length(); i++) {
+            step.goal = nodes[i];
+            step.open = false;
+            mobility.neighbors(terrain, x(i - 1), y(i - 1), z(i - 1), step);
+            if (!step.open) return false;
+        }
+        return true;
+    }
+
+    private static final class Step implements Mobility.Neighbors {
+
+        long goal;
+        boolean open;
+
+        @Override
+        public void add(int x, int y, int z, double cost) {
+            if (Voxel.pack(x, y, z) == goal) open = true;
+        }
+    }
+
     /** Whether the body turns on the spot to node {@code i} from the one before it, on a path of poses. */
     public boolean spin(int i) {
         return heading != null && i > 0

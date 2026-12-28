@@ -228,6 +228,11 @@ public final class NavProfile {
         return follow == null ? 16 : follow.getAttributeValue();
     }
 
+    /** The profile has no position, weather or state-dependent overrides to a plain walker. */
+    boolean plainGround() {
+        return mobility instanceof Ground && body == Body.NONE && !avoidSun && !direct && when == null;
+    }
+
     /** The mobility for this body as it is now. */
     public Mobility forBody(EntityLiving body) {
         return forBody(body, avoidSun);

@@ -55,7 +55,7 @@ public abstract class MixinWorld {
             value = "INVOKE",
             target = "Lnet/minecraft/world/World;getEntitiesWithinAABBExcludingEntity(Lnet/minecraft/entity/Entity;Lnet/minecraft/util/AxisAlignedBB;)Ljava/util/List;"))
     private List<?> behavioral$solidEntities(World self, Entity mover, AxisAlignedBB box, Operation<List<?>> scan) {
-        return self.isRemote || mover == null || behavioral$index.mayStop(mover) ? scan.call(self, mover, box)
+        return self.isRemote || mover == null || behavioral$index.mayStop(mover, box) ? scan.call(self, mover, box)
             : Collections.emptyList();
     }
 
