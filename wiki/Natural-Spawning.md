@@ -1,0 +1,49 @@
+# Natural spawning
+
+Start the game once with compatible builds of Behavioral and the mods you want to configure.
+Edit `config/<modid>/spawning.cfg` in the server or single-player instance, then restart.
+Each participating mod writes its own file. Use the generated species names.
+
+Adventura Arcana Core uses the same rules as Mob Rewind. Enable `mobs.giraffe` to generate
+`config/adventuraarcanacore/spawning.cfg`. The `giraffe` entry controls natural spawning.
+For an external spawner, use the entity ID `adventuraarcanacore.giraffe`.
+
+For example, to allow built-in Grottol spawns only between Y 5 and 40, edit
+`config/mobrewindmm/spawning.cfg`.
+
+```text
+spawning {
+    grottol {
+        S:mode=builtin
+        I:minY=5
+        I:maxY=40
+    }
+}
+```
+
+| Mode | Spawn selection |
+| --- | --- |
+| `builtin` | Keep the mod's spawn entries, weights and placement rules. Apply the Y range to natural candidates. |
+| `external` | Skip the mod's registration for this species. Add an entry in JAS, RiftFlux or another spawner. Its spawn policy replaces the built-in one, including height limits. |
+| `disabled` | Skip registration and reject the species in the natural candidate list and the mob's placement check. |
+
+Bounds include both endpoints. The defaults are `minY=0` and `maxY=-1` (no upper limit).
+Y is the proposed placement height, before any lift for flying mobs. A height range can
+narrow an existing habitat. It cannot make an otherwise unsuitable biome or cave eligible.
+Check the log for invalid ranges or unrecognized modes. Those entries use the original behavior.
+
+External mode keeps collision and fluid checks. Keep the mob itself enabled, even when an
+external spawner owns its placement. For independent spawners that force placement without
+calling normal checks, disable unwanted entries in that spawner too. Use the mode per species.
+Installing JAS or RiftFlux alone leaves existing settings in effect.
+
+## How the checks work
+
+Behavioral filters the candidate list returned by Forge before weighted selection. It retains
+the order, weights and pack sizes of the remaining entries. It never edits the shared biome
+list. With no active restrictions the list passes through unchanged.
+
+Minecraft chooses a passive pack before finding its height during chunk generation. Each
+placement is checked once the height is known, so a rejected position can be retried.
+Structure generation, breeding, commands, spawn eggs and vanilla spawner blocks keep their
+own rules. This setting does not remove mobs already in the world.

@@ -6,6 +6,8 @@ Mobs, runs on it.
 
 ## Pages
 
+* [Natural spawning](Natural-Spawning.md) covers height limits and external spawners.
+
 * [Commands](Commands.md): the test cow, inspection banners, traces and `/behavioral`.
 * [Cheat sheet](Cheatsheet.md): every command and the inspector screen at a glance.
 * [Porting](Porting.md): putting a mob on Behavioral, from bridging its own AI to a native port, and checking it.
