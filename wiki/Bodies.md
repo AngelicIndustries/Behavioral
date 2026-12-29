@@ -167,3 +167,21 @@ client snaps a head to each turn. A slow mob then reaches clients in bursts and 
 the mobs Behavioral drives that are no vanilla mob, moves and turns go out in fine steps, as modern versions send them,
 and with Salamander installed their heads ease over three ticks. Vanilla mobs keep 1.7.10's steps. See
 `host/FineSync.java`.
+
+## Playing server-timed animations
+
+When a watched action counter stays at 24 for two client ticks, adding the render partial directly can play
+24.9 and then 24.1. Use `industries.angelic.behavioral.client.AnimationClock` in the renderer for that counter.
+
+```java
+float time = AnimationClock.sample(mob, action.name(), mob.frame(), partial);
+```
+
+* Use one increasing frame counter per entity. Convert countdowns to elapsed ticks first. Apply loop lengths,
+  clip offsets and visual effects to the returned time. Body and attachment passes can share the same sample.
+* Use a different action name on transitions. A lower counter restarts the same action. Call
+  `AnimationClock.reset(mob)` on idle, or pass a negative frame to clear the clock and get zero.
+* The clock follows the client between server updates and varies playback speed to correct drift. Prediction
+  stops 2.5 ticks ahead of the last server frame. Keep attacks, drops and despawning on the server counter.
+* Local loops can keep using entity age. Existing interpolation between previous and current poses also works
+  independently of this clock.
