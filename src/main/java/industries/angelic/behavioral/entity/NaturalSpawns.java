@@ -44,6 +44,7 @@ public final class NaturalSpawns {
                         .getConfigDir(),
                     id + "/spawning.cfg"));
             c.load();
+            c.setCategoryRequiresMcRestart("spawning", true);
             c.setCategoryComment(
                 "spawning",
                 "Natural spawn rules. Restart after changes. "
