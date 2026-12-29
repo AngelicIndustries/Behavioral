@@ -4,3 +4,4 @@ entity.behavioral.TestSerpent.name=Test Serpent
 key.categories.behavioral=Behavioral
 key.behavioral.inspect=Inspect mob
 key.behavioral.pose=Pose mob
+key.behavioral.descend=Descend on Mount
