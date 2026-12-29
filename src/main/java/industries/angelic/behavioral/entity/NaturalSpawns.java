@@ -6,6 +6,8 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -13,7 +15,9 @@ import java.util.function.Predicate;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.EnumCreatureType;
 import net.minecraft.util.MathHelper;
+import net.minecraft.world.ChunkPosition;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase.SpawnListEntry;
 import net.minecraftforge.common.config.Configuration;
@@ -26,6 +30,8 @@ public final class NaturalSpawns {
 
     private static final Map<Class<?>, SpawnRule> FILTERS = new IdentityHashMap<>();
     private static final Map<Class<?>, Predicate<EntityLiving>> OVERRIDES = new IdentityHashMap<>();
+    private static final Map<Class<?>, BiPredicate<World, ChunkPosition>> CANDIDATES = new IdentityHashMap<>();
+    private static final Map<EnumCreatureType, List<BiFunction<World, ChunkPosition, List<SpawnListEntry>>>> LAYERS = new IdentityHashMap<>();
     private static final ThreadLocal<Boolean> BLOCK_SPAWNER = new ThreadLocal<>();
     private static final Map<String, Configuration> FILES = new HashMap<>();
 
@@ -144,6 +150,46 @@ public final class NaturalSpawns {
         };
     }
 
+    /**
+     * Register necessary conditions for a built-in species after configure. The position is in blocks.
+     * Tests run before the weighted draw, so keep them cheap and deterministic. Do not roll chance,
+     * load chunks or depend on entity construction. Group members still need final placement checks.
+     */
+    public static BiConsumer<Class<?>, BiPredicate<World, ChunkPosition>> candidateRules() {
+        return (type, test) -> { if (!OVERRIDES.containsKey(type)) CANDIDATES.put(type, test); };
+    }
+
+    /**
+     * Supply entries for vertical layers without a biome object of their own. Run before the Forge event
+     * so other spawners can still remove or reweight them. Never change the provider's shared list.
+     */
+    public static void registerLayer(EnumCreatureType kind,
+        BiFunction<World, ChunkPosition, List<SpawnListEntry>> layer) {
+        LAYERS.computeIfAbsent(kind, ignored -> new ArrayList<>())
+            .add(layer);
+    }
+
+    public static List<SpawnListEntry> withLayers(List<SpawnListEntry> entries, World world, EnumCreatureType kind,
+        int x, int y, int z) {
+        List<BiFunction<World, ChunkPosition, List<SpawnListEntry>>> layers = LAYERS.get(kind);
+        if (layers == null || entries == null || !world.blockExists(x, y, z)) return entries;
+        ChunkPosition pos = new ChunkPosition(x, y, z);
+        List<SpawnListEntry> result = entries;
+        for (BiFunction<World, ChunkPosition, List<SpawnListEntry>> layer : layers) {
+            for (SpawnListEntry extra : layer.apply(world, pos)) {
+                if (OVERRIDES.containsKey(extra.entityClass) || contains(result, extra.entityClass)) continue;
+                if (result == entries) result = new ArrayList<>(entries);
+                result.add(extra);
+            }
+        }
+        return result;
+    }
+
+    private static boolean contains(List<SpawnListEntry> entries, Class<?> type) {
+        for (SpawnListEntry entry : entries) if (entry != null && entry.entityClass == type) return true;
+        return false;
+    }
+
     /** For mods that pick a position themselves instead of selecting through Forge. */
     public static BiPredicate<Class<?>, Integer> placementRule() {
         return NaturalSpawns::allows;
@@ -170,13 +216,37 @@ public final class NaturalSpawns {
 
     static List<SpawnListEntry> filter(List<SpawnListEntry> entries, int y, Integer dimension,
         Map<Class<?>, SpawnRule> rules) {
-        if (rules.isEmpty() || entries == null) return entries;
+        return filter(entries, y, dimension, rules, null, 0, 0);
+    }
+
+    public static List<SpawnListEntry> filter(List<SpawnListEntry> entries, World world, int x, int y, int z) {
+        return filter(entries, y, world.provider.dimensionId, FILTERS, world, x, z);
+    }
+
+    private static List<SpawnListEntry> filter(List<SpawnListEntry> entries, int y, Integer dimension,
+        Map<Class<?>, SpawnRule> rules, World world, int x, int z) {
+        boolean contextual = world != null && !CANDIDATES.isEmpty();
+        if (entries == null || rules.isEmpty() && !contextual) return entries;
+        ChunkPosition pos = null;
         List<SpawnListEntry> result = null;
         int size = entries.size();
         for (int i = 0; i < size; i++) {
             SpawnListEntry entry = entries.get(i);
             SpawnRule rule = entry == null ? null : rules.get(entry.entityClass);
-            if (rule != null && (!rule.allows(y) || dimension != null && !rule.allowsDimension(dimension, true))) {
+            boolean valid = rule == null
+                || rule.allows(y) && (dimension == null || rule.allowsDimension(dimension, true));
+            if (valid && contextual && entry != null) {
+                BiPredicate<World, ChunkPosition> test = CANDIDATES.get(entry.entityClass);
+                if (test != null) {
+                    // Some list queries are previews outside loaded terrain. Never provision a chunk for one.
+                    if (pos == null) {
+                        if (world.blockExists(x, y, z)) pos = new ChunkPosition(x, y, z);
+                        else contextual = false;
+                    }
+                    if (pos != null) valid = test.test(world, pos);
+                }
+            }
+            if (!valid) {
                 if (result == null) {
                     result = new ArrayList<>(size - 1);
                     for (int j = 0; j < i; j++) result.add(entries.get(j));

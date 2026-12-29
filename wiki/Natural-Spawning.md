@@ -54,6 +54,19 @@ Behavioral filters the candidate list returned by Forge before weighted selectio
 the order, weights and pack sizes of the remaining entries. It never edits the shared biome
 list. With no active restrictions the list passes through unchanged.
 
+With matching builds, a mod can register additional built-in checks through
+`NaturalSpawns.candidateRules()` after configuring its species. For example, a night-only
+fish contributes no weight during the day. These checks run at the proposed block in a
+loaded chunk. Keep them deterministic and cheap. Leave random rolls, group spacing and
+collision checks on the entity, since later pack members can land at different positions.
+External species skip the built-in checks.
+
+Some Biomic layers share a biome's spawn list. A mod can use `NaturalSpawns.registerLayer`
+to supply entries for the stored key at the proposed position. Behavioral offers these
+entries to Forge listeners before filtering the result. Listeners can remove entries,
+change weights or cancel the event. A spawner that reads the raw biome list directly
+will miss these position-specific changes.
+
 Minecraft chooses a passive pack before finding its height during chunk generation. Each
 placement is checked once the height is known, so a rejected position can be retried.
 Structure generation, breeding, commands, spawn eggs and vanilla spawner blocks keep their
