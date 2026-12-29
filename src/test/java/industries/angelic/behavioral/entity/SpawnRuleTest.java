@@ -43,21 +43,44 @@ public class SpawnRuleTest {
     }
 
     @Test
+    public void explicitDimensionsReplaceNativeChecks() {
+        SpawnRule original = new SpawnRule("builtin", 0, -1, " Default ");
+        assertFalse(original.filters());
+        assertTrue(original.allowsDimension(0, true));
+        assertFalse(original.allowsDimension(7, false));
+        SpawnRule list = new SpawnRule("builtin", 0, -1, "0, -15, 300");
+        assertTrue(list.filters());
+        assertTrue(list.allowsDimension(-15, false));
+        assertTrue(list.allowsDimension(300, false));
+        assertFalse(list.allowsDimension(7, true));
+        assertTrue(new SpawnRule("builtin", 0, -1, "*").allowsDimension(-1, false));
+        assertFalse(new SpawnRule("external", 0, -1, "0").filters());
+        assertTrue(new SpawnRule("external", 0, -1, "0").allowsDimension(7, true));
+        for (String bad : new String[] { "", "0,", "*,2", "7.5", "1,,2", "2147483648" }) {
+            assertThrows(NumberFormatException.class, () -> new SpawnRule("builtin", 0, -1, bad));
+        }
+    }
+
+    @Test
     public void preserveEntriesAndWeightsIncludingDuplicates() {
         SpawnListEntry a = new SpawnListEntry(EntityZombie.class, 8, 2, 4);
         SpawnListEntry b = new SpawnListEntry(EntityPig.class, 20, 1, 2);
         SpawnListEntry c = new SpawnListEntry(EntityZombie.class, 3, 1, 1);
         List<SpawnListEntry> original = Collections.unmodifiableList(Arrays.asList(a, b, c, b));
-        Map<Class<?>, SpawnRule> rules = Collections.singletonMap(EntityPig.class, new SpawnRule("builtin", 8, 45));
-        assertSame(original, NaturalSpawns.filter(original, 45, rules));
-        List<SpawnListEntry> result = NaturalSpawns.filter(original, 46, rules);
+        Map<Class<?>, SpawnRule> rules = Collections
+            .singletonMap(EntityPig.class, new SpawnRule("builtin", 8, 45, "0,-15"));
+        assertSame(original, NaturalSpawns.filter(original, 45, 0, rules));
+        List<SpawnListEntry> result = NaturalSpawns.filter(original, 46, 0, rules);
         assertEquals(Arrays.asList(a, c), result);
+        assertSame(original, NaturalSpawns.filter(original, 45, -15, rules));
+        assertEquals(result, NaturalSpawns.filter(original, 45, 7, rules));
+        assertEquals(result, NaturalSpawns.filter(original, 46, -15, rules));
         assertEquals(4, original.size());
         assertEquals(20, b.itemWeight);
         assertEquals(2, b.maxGroupCount);
         assertTrue(
-            NaturalSpawns.filter(Collections.singletonList(b), 7, rules)
+            NaturalSpawns.filter(Collections.singletonList(b), 7, 0, rules)
                 .isEmpty());
-        assertSame(original, NaturalSpawns.filter(original, 8, rules));
+        assertSame(original, NaturalSpawns.filter(original, 8, 0, rules));
     }
 }

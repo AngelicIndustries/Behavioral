@@ -21,6 +21,6 @@ public abstract class MixinPotentialSpawns {
     @ModifyReturnValue(method = "getPotentialSpawns", at = @At("RETURN"), require = 1)
     private static List<SpawnListEntry> behavioral$filter(List<SpawnListEntry> entries, WorldServer world,
         EnumCreatureType type, int x, int y, int z) {
-        return NaturalSpawns.filter(entries, y);
+        return NaturalSpawns.filter(entries, y, world.provider.dimensionId);
     }
 }

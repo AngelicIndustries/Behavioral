@@ -26,6 +26,7 @@ public abstract class MixinPassiveSpawns {
         require = 1)
     private static boolean behavioral$placement(EnumCreatureType type, World world, int x, int y, int z,
         Operation<Boolean> original, @Local SpawnListEntry entry) {
-        return NaturalSpawns.allows(entry.entityClass, y) && original.call(type, world, x, y, z);
+        return NaturalSpawns.allows(entry.entityClass, y, world.provider.dimensionId)
+            && original.call(type, world, x, y, z);
     }
 }
