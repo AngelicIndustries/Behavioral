@@ -12,6 +12,8 @@ import net.minecraft.world.World;
 
 import industries.angelic.behavioral.Config;
 import industries.angelic.behavioral.core.motion.Move;
+import industries.angelic.behavioral.entity.Brain;
+import industries.angelic.behavioral.host.Hosts;
 
 /** Server-side room for lift. A wing can fold to walk through a gap, but cannot produce lift there. */
 public final class WingFlight {
@@ -183,8 +185,11 @@ public final class WingFlight {
                 BodyPose next = i == steps ? target : target.withYaw(start + delta * i / steps);
                 // Hypothetical contact must never start the real wing's recovery timer.
                 if (probe.applyAsLong(mob, next) != 0) {
-                    if (mob.rotationYawHead == target.yaw) mob.rotationYawHead = safe.yaw;
+                    float yaw = mob.rotationYaw, headYaw = mob.rotationYawHead;
+                    if (headYaw == target.yaw) mob.rotationYawHead = safe.yaw;
                     mob.rotationYaw = mob.renderYawOffset = safe.yaw;
+                    Brain<?> brain = Hosts.attachedBrain(mob);
+                    if (brain != null) brain.noteClippedTurn(yaw, headYaw);
                     return safe;
                 }
                 safe = next;

@@ -39,20 +39,16 @@ public final class Hosts {
         return resolve((EntityLiving) entity);
     }
 
-    /**
-     * Halts the entity's brain, if it has one, as it leaves its world, unloaded with its chunk or dead. Never makes
-     * a brain.
-     */
+    /** The current server brain, without resolving a replacement or creating a brain. */
+    public static Brain<?> attachedBrain(Entity entity) {
+        if (entity.worldObj == null || entity.worldObj.isRemote) return null;
+        if (entity instanceof BehavioralHost) return ((BehavioralHost) entity).behavioralBrain();
+        return entity instanceof BrainSlot ? ((BrainSlot) entity).behavioral$brain() : null;
+    }
+
+    /** Halt the existing brain when its entity dies or unloads with its chunk. */
     public static void removed(Entity entity) {
-        if (entity.worldObj == null || entity.worldObj.isRemote) {
-            return;
-        }
-        Brain<?> brain = null;
-        if (entity instanceof BehavioralHost) {
-            brain = ((BehavioralHost) entity).behavioralBrain();
-        } else if (entity instanceof BrainSlot) {
-            brain = ((BrainSlot) entity).behavioral$brain();
-        }
+        Brain<?> brain = attachedBrain(entity);
         if (brain != null) {
             brain.halt(entity.isDead ? "removed from the world" : "unloaded");
         }

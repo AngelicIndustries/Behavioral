@@ -18,6 +18,7 @@ import industries.angelic.behavioral.core.motion.Angles;
 import industries.angelic.behavioral.core.motion.WalkProfile;
 import industries.angelic.behavioral.core.node.Nodes;
 import industries.angelic.behavioral.entity.Behavior;
+import industries.angelic.behavioral.entity.Brain;
 import industries.angelic.behavioral.entity.nav.NavProfile;
 import industries.angelic.behavioral.gametest.GameTest;
 import industries.angelic.behavioral.gametest.TestContext;
@@ -33,6 +34,36 @@ public final class BodyClearanceGameTests {
         double x = -MathHelper.sin((float) Math.toRadians(yaw)) * reach,
             z = MathHelper.cos((float) Math.toRadians(yaw)) * reach;
         out.add(x - .3, low, z - .3, x + .3, low + .6, z + .3);
+    }
+
+    @GameTest(description = "A wing clipping a committed turn preserves rotation ownership")
+    public static void wingTurn(TestContext t) {
+        // A private type keeps the wing registration off ordinary cows.
+        EntityCow flyer = new EntityCow(t.world()) {};
+        WingFlight.<EntityCow>register((mob, pose, out) -> part(out, pose.yaw - 90, 5, .2), flyer.getClass());
+        flyer.setPosition(t.x(0), t.y(2), t.z(0));
+        flyer.rotationYaw = flyer.rotationYawHead = flyer.renderYawOffset = 0;
+        t.setBlock(5, 2, 1, Blocks.stone);
+        t.onEnd(() -> t.setBlock(5, 2, 1, Blocks.air));
+        Brain<EntityCow> brain = Hosts.drive(
+            flyer,
+            Behavior.builder(Nodes.<EntityCow>condition("idle", a -> true))
+                .fullDetail()
+                .build());
+        t.check(WingFlight.prepare(flyer), "initial wing blocked");
+        flyer.ticksExisted++;
+        flyer.rotationYaw = flyer.rotationYawHead = flyer.renderYawOffset = 4;
+        brain.tick();
+        t.check(flyer.rotationYaw == 4 && flyer.rotationYawHead == 4, "turn lost before travel");
+        t.check(WingFlight.prepare(flyer), "lost lift instead of clipping turn");
+        t.check(flyer.rotationYaw == 0 && flyer.rotationYawHead == 0, "wing passed through stone");
+        brain.tick();
+        t.check(brain.foreignWrites() == 0, "wing correction reported as a foreign turn");
+        flyer.rotationYaw += 4;
+        brain.tick();
+        t.check(brain.foreignWrites() == 1, "missed a real four-degree turn");
+        t.sequence()
+            .succeed();
     }
 
     /** A tail 2.5 blocks behind. */

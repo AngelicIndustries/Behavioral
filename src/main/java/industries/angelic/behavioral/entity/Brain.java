@@ -181,6 +181,19 @@ public final class Brain<E extends EntityLiving> {
         committedPitch = entity.rotationPitch;
     }
 
+    /**
+     * Wing clearance can shorten a motor turn during travel, after the channels have committed.
+     * Follow only the fields that clearance changed from the brain's own heading.
+     */
+    public void noteClippedTurn(float previousYaw, float previousHeadYaw) {
+        if (!hasCommitted) return;
+        if (previousYaw != entity.rotationYaw && Math.abs(Angles.difference(committedYaw, previousYaw)) < 1e-3f)
+            committedYaw = entity.rotationYaw;
+        if (previousHeadYaw != entity.rotationYawHead
+            && Math.abs(Angles.difference(committedHeadYaw, previousHeadYaw)) < 1e-3f)
+            committedHeadYaw = entity.rotationYawHead;
+    }
+
     /** How often the brain thinks now. */
     public Detail detail() {
         return detail;
