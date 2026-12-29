@@ -18,7 +18,14 @@ public final class Move {
     private final double z;
     private final float speed;
     private final float strafe;
-    private final boolean jump;
+
+    private enum Jump {
+        NONE,
+        FLOAT,
+        JUMP
+    }
+
+    private final Jump jump;
     private final float facing;
     private final double launchX;
     private final double launchY;
@@ -28,7 +35,7 @@ public final class Move {
     private final boolean planned;
 
     private Move(boolean towardPoint, float yaw, float pitch, double x, double y, double z, float speed, float strafe,
-        boolean jump) {
+        Jump jump) {
         this(
             towardPoint,
             yaw,
@@ -49,8 +56,8 @@ public final class Move {
     }
 
     private Move(boolean towardPoint, float yaw, float pitch, double x, double y, double z, float speed, float strafe,
-        boolean jump, float facing, double launchX, double launchY, double launchZ, float forwardInput,
-        boolean arriving, boolean planned) {
+        Jump jump, float facing, double launchX, double launchY, double launchZ, float forwardInput, boolean arriving,
+        boolean planned) {
         if (speed < 0f || Float.isNaN(speed) || Float.isNaN(strafe)) {
             throw new IllegalArgumentException("Speed must be zero or positive: " + speed);
         }
@@ -73,17 +80,17 @@ public final class Move {
     }
 
     public static Move heading(float yaw, float speed) {
-        return new Move(false, yaw, 0f, 0, 0, 0, speed, 0f, false);
+        return new Move(false, yaw, 0f, 0, 0, 0, speed, 0f, Jump.NONE);
     }
 
     /** A heading in three dimensions, for flyers and swimmers; pitch is negative going up. */
     public static Move heading(float yaw, float pitch, float speed) {
-        return new Move(false, yaw, pitch, 0, 0, 0, speed, 0f, false);
+        return new Move(false, yaw, pitch, 0, 0, 0, speed, 0f, Jump.NONE);
     }
 
     /** The heading is recomputed from the body's position when the request is committed. */
     public static Move toward(double x, double y, double z, float speed) {
-        return new Move(true, 0f, 0f, x, y, z, speed, 0f, false);
+        return new Move(true, 0f, 0f, x, y, z, speed, 0f, Jump.NONE);
     }
 
     /**
@@ -105,7 +112,7 @@ public final class Move {
             0,
             0f,
             0f,
-            false,
+            Jump.NONE,
             facing,
             motionX,
             motionY,
@@ -130,7 +137,7 @@ public final class Move {
             0,
             speed,
             left,
-            false,
+            Jump.NONE,
             facing,
             Double.NaN,
             0,
@@ -171,30 +178,21 @@ public final class Move {
 
     /** The same request, also jumping this tick, e.g. a slime's hop or a leap. */
     public Move jumping() {
-        return new Move(
-            towardPoint,
-            yaw,
-            pitch,
-            x,
-            y,
-            z,
-            speed,
-            strafe,
-            true,
-            facing,
-            launchX,
-            launchY,
-            launchZ,
-            forwardInput,
-            arriving,
-            planned);
+        return withJump(Jump.JUMP);
+    }
+
+    /** A swim stroke. Walking motors regulate lift at the waterline. Other motors see the usual jump. */
+    public Move floating() {
+        return jump == Jump.JUMP ? this : withJump(Jump.FLOAT);
     }
 
     /** The same request without its jump, to repeat it on later ticks without hopping each time. */
     public Move withoutJump() {
-        if (!jump) {
-            return this;
-        }
+        return withJump(Jump.NONE);
+    }
+
+    private Move withJump(Jump next) {
+        if (jump == next) return this;
         return new Move(
             towardPoint,
             yaw,
@@ -204,7 +202,7 @@ public final class Move {
             z,
             speed,
             strafe,
-            false,
+            next,
             facing,
             launchX,
             launchY,
@@ -368,7 +366,11 @@ public final class Move {
     }
 
     public boolean jump() {
-        return jump;
+        return jump != Jump.NONE;
+    }
+
+    public boolean isFloating() {
+        return jump == Jump.FLOAT;
     }
 
     @Override
@@ -386,6 +388,6 @@ public final class Move {
         if (arriving) {
             text += " arriving";
         }
-        return jump ? text + " jump" : text;
+        return isFloating() ? text + " float" : jump() ? text + " jump" : text;
     }
 }

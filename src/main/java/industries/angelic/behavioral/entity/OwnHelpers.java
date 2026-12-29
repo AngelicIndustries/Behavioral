@@ -8,6 +8,7 @@ import industries.angelic.behavioral.core.channel.ChannelSink;
 import industries.angelic.behavioral.core.motion.Look;
 import industries.angelic.behavioral.core.motion.Move;
 import industries.angelic.behavioral.host.Hosts;
+import industries.angelic.behavioral.mixins.early.minecraft.AccessorEntityLivingBase;
 
 /**
  * Moves a mob by the navigator and the move and look helpers another mod gave it, such as Nimble Spiders', which walk
@@ -16,8 +17,6 @@ import industries.angelic.behavioral.host.Hosts;
  * {@link Behavior.Builder#ownHelpers()}.
  */
 public final class OwnHelpers {
-
-    private static final float FLOAT_CHANCE = 0.8f;
 
     private OwnHelpers() {}
 
@@ -62,11 +61,8 @@ public final class OwnHelpers {
             helper.onUpdateMoveHelper();
             body.getJumpHelper()
                 .doJump();
-            if (move.jump() || floats && (body.isInWater() || body.handleLavaMovement())
-                && body.getRNG()
-                    .nextFloat() < FLOAT_CHANCE) {
-                body.setJumping(true);
-            }
+            boolean helperJump = ((AccessorEntityLivingBase) body).behavioral$isJumping();
+            WalkerBuoyancy.apply(body, floats, helperJump || WalkerBuoyancy.jump(move, floats));
         }
 
         @Override

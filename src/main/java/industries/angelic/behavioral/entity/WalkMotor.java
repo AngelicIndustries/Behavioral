@@ -21,8 +21,6 @@ import industries.angelic.behavioral.mixins.early.minecraft.AccessorEntityLiving
  */
 public final class WalkMotor implements Motor {
 
-    private static final float FLOAT_CHANCE = 0.8f;
-
     private final EntityLiving body;
     private final WalkProfile profile;
     private double turnThrottle = 1.0;
@@ -39,7 +37,7 @@ public final class WalkMotor implements Motor {
             return;
         }
         if (move.isLaunch()) {
-            setInputs(0f, false);
+            rest();
             body.motionX = move.launchX();
             body.motionY = move.launchY();
             body.motionZ = move.launchZ();
@@ -48,11 +46,12 @@ public final class WalkMotor implements Motor {
             }
             return;
         }
+        boolean requestedJump = WalkerBuoyancy.jump(move, profile.floats());
         double attribute = body.getEntityAttribute(SharedMonsterAttributes.movementSpeed)
             .getAttributeValue();
         if (move.isInputs()) {
             body.rotationYaw = Angles.approach(body.rotationYaw, move.facingYaw(), profile.turnRate(body.width));
-            setInputs((float) (move.speed() * attribute), move.jump());
+            setInputs((float) (move.speed() * attribute), requestedJump);
             body.moveForward = move.forwardInput();
             body.moveStrafing = move.strafe();
             return;
@@ -65,7 +64,7 @@ public final class WalkMotor implements Motor {
             double relative = Math.toRadians(target - body.rotationYaw);
             setInputs(
                 speed,
-                move.jump()
+                requestedJump
                     || speed > 0f && body.onGround && profile.jumpsWhenBlocked() && body.isCollidedHorizontally);
             body.moveForward = (float) (speed * Math.cos(relative));
             body.moveStrafing = (float) (-speed * Math.sin(relative) + move.strafe() * attribute);
@@ -82,7 +81,7 @@ public final class WalkMotor implements Motor {
         }
         // Step up onto a block in the way, the way vanilla mobs hop up ledges.
         boolean blocked = profile.jumpsWhenBlocked() && body.isCollidedHorizontally;
-        boolean jump = move.jump() || speed > 0f && body.onGround && (blocked || pointAbove(move));
+        boolean jump = requestedJump || speed > 0f && body.onGround && (blocked || pointAbove(move));
         setInputs(speed, jump);
         if (move.strafe() != 0f) {
             body.moveStrafing = (float) (move.strafe() * attribute);
@@ -179,10 +178,6 @@ public final class WalkMotor implements Motor {
     private void setInputs(float speed, boolean stepUp) {
         setSpeed(speed);
         body.moveStrafing = 0f;
-        // Walkers keep their head above water and lava, like vanilla's swimming goal.
-        boolean floating = profile.floats() && (body.isInWater() || body.handleLavaMovement())
-            && body.getRNG()
-                .nextFloat() < FLOAT_CHANCE;
-        body.setJumping(stepUp || floating);
+        WalkerBuoyancy.apply(body, profile.floats(), stepUp);
     }
 }

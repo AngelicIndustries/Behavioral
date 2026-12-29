@@ -24,7 +24,7 @@ public class FloatGoal<E extends EntityLiving> extends ModernGoal<E> {
     @Override
     public void tick() {
         if (random().nextFloat() < 0.8F) {
-            jumpControl().jump();
+            jumpControl().swim();
         }
     }
 

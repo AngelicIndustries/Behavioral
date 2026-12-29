@@ -491,15 +491,22 @@ public final class Controls {
     public static final class JumpControl {
 
         private boolean jump;
+        private boolean stroke;
 
         public void jump() {
             jump = true;
         }
 
-        boolean take() {
-            boolean taken = jump;
-            jump = false;
-            return taken;
+        public void swim() {
+            stroke = true;
+        }
+
+        Move apply(Move move, float yaw) {
+            if (!jump && !stroke) return move;
+            Move base = move != null ? move : Move.face(yaw);
+            Move result = jump ? base.jumping() : base.floating();
+            jump = stroke = false;
+            return result;
         }
     }
 
@@ -518,9 +525,7 @@ public final class Controls {
         if (move == null || wanted != null && wanted.isLaunch()) {
             move = wanted;
         }
-        if (jump.take()) {
-            move = (move != null ? move : Move.face(mob.rotationYaw)).jumping();
-        }
+        move = jump.apply(move, mob.rotationYaw);
         if (move != null && !still) {
             task.submit(agent, Walker.MOVE, move);
         }

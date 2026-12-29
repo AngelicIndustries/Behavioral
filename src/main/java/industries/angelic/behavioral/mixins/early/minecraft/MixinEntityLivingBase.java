@@ -1,19 +1,24 @@
 package industries.angelic.behavioral.mixins.early.minecraft;
 
+import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
+import industries.angelic.behavioral.entity.Behavior;
 import industries.angelic.behavioral.entity.Detail;
 import industries.angelic.behavioral.entity.body.MultipartRegistry;
 import industries.angelic.behavioral.host.Hosts;
+import industries.angelic.behavioral.host.Replacements;
 
 /**
  * Runs a replacing brain instead of a mob's whole AI tick, on both of 1.7.10's AI paths. Replacing at the call site
@@ -45,6 +50,19 @@ public abstract class MixinEntityLivingBase {
         if (!Hosts.replaceAiTick(self)) {
             updateEntityActionState();
         }
+    }
+
+    // The tracker already interpolated the server's height. The client has no motor to
+    // counter water gravity, so applying that velocity again sinks a resting mob between packets.
+    @Inject(method = "moveEntityWithHeading", at = @At("HEAD"))
+    private void behavioral$trackSwimHeight(float strafe, float forward, CallbackInfo ci) {
+        EntityLivingBase self = (EntityLivingBase) (Object) this;
+        if (!self.worldObj.isRemote || !(self instanceof EntityLiving)
+            || !self.isInWater()
+            || self.riddenByEntity != null
+            || self.ridingEntity != null) return;
+        Behavior<?> behavior = Replacements.forClass(self.getClass());
+        if (behavior != null && behavior.floatsAtSurface()) self.motionY = 0;
     }
 
     /** Pushing the mobs around it is a scan of them all; a far one does it when it thinks. */

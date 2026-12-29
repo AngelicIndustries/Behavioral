@@ -216,9 +216,14 @@ public final class Behavior<E extends EntityLiving> {
         }
     }
 
+    /** Whether the default walking motor supplies buoyancy on the server. */
+    public boolean floatsAtSurface() {
+        return motor == null && walk.floats() && !bridge;
+    }
+
     /** Makes the body's motor; walkers by default. */
     public Motor createMotor(E body) {
-        Motor usual = motor.create(body, this);
+        Motor usual = motor == null ? new WalkMotor(body, walk) : motor.create(body, this);
         return ownHelpers ? new OwnHelpers.Moves(body, usual, walk.floats()) : usual;
     }
 
@@ -237,7 +242,7 @@ public final class Behavior<E extends EntityLiving> {
         private final List<Key<?>> persisted = new ArrayList<>();
         private final Set<String> persistedNames = new HashSet<>();
         private boolean keepsMobTick = true;
-        private Motor.Factory<E> motor = (body, behavior) -> new WalkMotor(body, behavior.walk());
+        private Motor.Factory<E> motor;
         private boolean ownBookkeeping;
         private boolean fullDetail;
         private industries.angelic.behavioral.entity.body.BodyClearance<E> clearance;
