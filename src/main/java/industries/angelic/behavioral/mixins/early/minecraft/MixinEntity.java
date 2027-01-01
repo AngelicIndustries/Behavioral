@@ -2,14 +2,17 @@ package industries.angelic.behavioral.mixins.early.minecraft;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.item.ItemStack;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 
 import industries.angelic.behavioral.entity.Behavior;
+import industries.angelic.behavioral.entity.ItemMobSpawnEgg;
 import industries.angelic.behavioral.host.Hosts;
 import industries.angelic.behavioral.host.Replacements;
 
@@ -24,6 +27,12 @@ import industries.angelic.behavioral.host.Replacements;
  */
 @Mixin(Entity.class)
 public abstract class MixinEntity {
+
+    // ForgeHooks.onPickBlock checks creative mode and handles hotbar selection. Keep any existing result.
+    @ModifyReturnValue(method = "getPickedResult", at = @At("RETURN"), remap = false)
+    private ItemStack behavioral$pickEgg(ItemStack original) {
+        return original != null ? original : ItemMobSpawnEgg.pick((Entity) (Object) this);
+    }
 
     @ModifyArg(
         method = "handleWaterMovement",

@@ -1,11 +1,15 @@
 package industries.angelic.behavioral.entity;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Function;
 
 import net.minecraft.block.BlockDispenser;
 import net.minecraft.block.BlockLiquid;
 import net.minecraft.dispenser.BehaviorDefaultDispenseItem;
 import net.minecraft.dispenser.IBlockSource;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
@@ -23,6 +27,26 @@ import cpw.mods.fml.relauncher.SideOnly;
 
 /** New ports share liquid/dispenser/permissions handling without consuming global egg IDs. */
 public class ItemMobSpawnEgg extends Item {
+
+    private static final Map<String, ItemMobSpawnEgg> EGGS = new HashMap<>();
+
+    /** Index the actual items after all mods have registered, including eggs with custom item names and icons. */
+    public static void indexRegisteredEggs() {
+        EGGS.clear();
+        for (Object item : Item.itemRegistry) {
+            if (item instanceof ItemMobSpawnEgg) {
+                ItemMobSpawnEgg egg = (ItemMobSpawnEgg) item;
+                EGGS.put(egg.entityName, egg);
+            }
+        }
+    }
+
+    /** Forge's default pick only knows global numeric egg IDs. Use the same name we write to spawners. */
+    public static ItemStack pick(Entity entity) {
+        if (!(entity instanceof EntityLiving)) return null;
+        ItemMobSpawnEgg egg = EGGS.get(EntityList.getEntityString(entity));
+        return egg != null && egg.available.getAsBoolean() ? new ItemStack(egg) : null;
+    }
 
     protected final String entityName;
     private final Function<World, ? extends EntityLiving> factory;
