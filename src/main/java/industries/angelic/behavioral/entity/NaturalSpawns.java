@@ -3,9 +3,11 @@ package industries.angelic.behavioral.entity;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
@@ -16,6 +18,7 @@ import net.minecraft.block.material.Material;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EnumCreatureType;
+import net.minecraft.entity.passive.EntityWaterMob;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.ChunkPosition;
 import net.minecraft.world.World;
@@ -32,6 +35,7 @@ public final class NaturalSpawns {
     private static final Map<Class<?>, Predicate<EntityLiving>> OVERRIDES = new IdentityHashMap<>();
     private static final Map<Class<?>, BiPredicate<World, ChunkPosition>> CANDIDATES = new IdentityHashMap<>();
     private static final Map<EnumCreatureType, List<BiFunction<World, ChunkPosition, List<SpawnListEntry>>>> LAYERS = new IdentityHashMap<>();
+    private static final Set<Class<?>> SHORE = new HashSet<>();
     private static final ThreadLocal<Boolean> BLOCK_SPAWNER = new ThreadLocal<>();
     private static final Map<String, Configuration> FILES = new HashMap<>();
 
@@ -105,7 +109,11 @@ public final class NaturalSpawns {
             }
             if (rule.filters()) FILTERS.put(type, rule);
             if (rule.mode == SpawnRule.Mode.DISABLED) OVERRIDES.put(type, mob -> false);
-            if (rule.mode == SpawnRule.Mode.EXTERNAL) OVERRIDES.put(type, mob -> fits(mob, fluid));
+            if (rule.mode == SpawnRule.Mode.EXTERNAL) {
+                OVERRIDES.put(type, mob -> fits(mob, fluid));
+                if (fluid == Material.water && !EntityWaterMob.class.isAssignableFrom(type)
+                    && Loader.isModLoaded("riftflux")) RiftFluxSpawns.waterCreature(type);
+            }
         }
     }
 
@@ -123,6 +131,11 @@ public final class NaturalSpawns {
         }
     }
 
+    /** Aquatic profiles that can also be placed on dry, solid ground by an external spawner. */
+    public static void allowShore(Class<?> type) {
+        SHORE.add(type);
+    }
+
     // Delegate light, biome, altitude, substrate and population policy, never collision or breathing medium.
     private static boolean fits(EntityLiving mob, Material fluid) {
         World world = mob.worldObj;
@@ -135,10 +148,15 @@ public final class NaturalSpawns {
             return false;
         if (fluid == null) return !world.isAnyLiquid(mob.boundingBox);
         int x = MathHelper.floor_double(mob.posX), z = MathHelper.floor_double(mob.posZ);
-        return world.getBlock(x, MathHelper.floor_double(mob.boundingBox.minY), z)
-            .getMaterial() == fluid
-            && world.getBlock(x, MathHelper.floor_double(mob.boundingBox.maxY - .001), z)
-                .getMaterial() == fluid;
+        int bottom = MathHelper.floor_double(mob.boundingBox.minY);
+        int top = MathHelper.floor_double(mob.boundingBox.maxY - .001);
+        if (SHORE.contains(mob.getClass()) && !world.isAnyLiquid(mob.boundingBox))
+            return World.doesBlockHaveSolidTopSurface(world, x, bottom - 1, z);
+        for (int y = bottom; y <= top; y++) {
+            if (world.getBlock(x, y, z)
+                .getMaterial() != fluid) return false;
+        }
+        return true;
     }
 
     /** For getCanSpawnHere. Supply the species' original dimension check as the second argument. */

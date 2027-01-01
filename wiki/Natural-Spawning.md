@@ -48,6 +48,15 @@ external spawner owns its placement. For independent spawners that force placeme
 calling normal checks, disable unwanted entries in that spawner too. Use the mode per species.
 Installing JAS or RiftFlux alone leaves existing settings in effect.
 
+For aquatic mobs, Behavioral checks every block in the center column of the hitbox for
+water. Shore species can also use dry ground with solid support if the mod calls
+`NaturalSpawns.allowShore`. These checks do not measure the size of the pool.
+
+With Rift Flux 1.5.5B, Behavioral identifies external swimmers that use land mob classes
+as water creatures. This adds no spawn entries. Supply the species, biomes and dimensions
+in the Rift Flux whitelist. If another mod forces a spawn and skips the entity check,
+it also skips these safeguards.
+
 ## How the checks work
 
 Behavioral filters the candidate list returned by Forge before weighted selection. It retains
